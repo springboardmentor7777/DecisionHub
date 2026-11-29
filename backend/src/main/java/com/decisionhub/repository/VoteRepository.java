@@ -33,6 +33,12 @@ public interface VoteRepository extends JpaRepository<Vote, Long> {
      */
     long countByOption_OptionId(Long optionId);
 
+    long countByDecision_DecisionId(Long decisionId);
+
+    @Query("SELECT COALESCE(AVG(v.rating), 0), COUNT(v.rating) " +
+           "FROM Vote v WHERE v.decision.decisionId = :decisionId AND v.rating IS NOT NULL")
+    Object[] summarizeRatingsByDecisionId(@Param("decisionId") Long decisionId);
+
     /**
      * Bulk vote-count query: returns one Object[]{optionId, count} row per option
      * that has at least one vote, restricted to the given option-ID set.

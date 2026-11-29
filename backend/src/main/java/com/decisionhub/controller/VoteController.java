@@ -2,6 +2,7 @@ package com.decisionhub.controller;
 
 import com.decisionhub.dto.VoteRequest;
 import com.decisionhub.dto.VoteResponse;
+import com.decisionhub.dto.DecisionResultsResponse;
 import com.decisionhub.entity.Vote;
 import com.decisionhub.service.VoteService;
 
@@ -31,6 +32,11 @@ public class VoteController {
                 request.getRating());
 
         return ResponseEntity.status(HttpStatus.CREATED).body(toResponse(vote));
+    }
+
+    @GetMapping("/results")
+    public ResponseEntity<DecisionResultsResponse> getResults(@PathVariable Long decisionId) {
+        return ResponseEntity.ok(voteService.getResults(decisionId));
     }
 
     private VoteResponse toResponse(Vote v) {
