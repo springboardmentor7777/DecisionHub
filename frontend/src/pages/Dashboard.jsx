@@ -38,7 +38,7 @@ const dashboardConfig = {
       { label: 'Overview', path: 'overview' },
       { label: 'My Communities', path: 'communities' },
       { label: 'Decisions', path: 'decisions' },
-      { label: 'Disussions', path: 'discussions' },
+      { label: 'Discussions', path: 'discussions' },
       { label: 'Moderation', path: 'moderation' },
       { label: 'Notifications', path: 'notifications' },
     ],
@@ -155,6 +155,7 @@ function Dashboard() {
       Object.prototype.hasOwnProperty.call(ballots, poll.id)
   )
 
+  // User dashboard statistics
   const userStats = [
     {
       label: 'Available Decisions',
@@ -176,6 +177,7 @@ function Dashboard() {
     },
   ]
 
+  // Admin dashboard statistics
   const adminStats = [
     {
       label: 'Total Users',
@@ -197,6 +199,7 @@ function Dashboard() {
     },
   ]
 
+  // Moderator dashboard statistics
   const moderatorStats = [
     {
       label: 'Communities Joined',
@@ -225,6 +228,7 @@ function Dashboard() {
               ? moderatorStats
               : userStats
 
+  // Generate workspace activities
   const activities = [
     ...decisions.map((decision) => ({
       id: `decision-${decision.id}`,
@@ -264,6 +268,7 @@ function Dashboard() {
 
   const notificationCount = activities.length
 
+  // Handle dashboard navigation
   const handleNavigation = (path) => {
     if (path === 'overview') {
       navigate('/dashboard')
@@ -289,6 +294,7 @@ function Dashboard() {
           </Link>
 
           <div className="mt-10">
+
             <p className="mb-4 text-xs font-semibold uppercase tracking-wider text-slate-400">
               Workspace
             </p>
@@ -303,7 +309,9 @@ function Dashboard() {
                       type="button"
                       onClick={() => handleNavigation(item.path)}
                       aria-current={
-                        activeSection === item.path ? 'page' : undefined
+                        activeSection === item.path
+                            ? 'page'
+                            : undefined
                       }
                       className={`flex w-full items-center justify-between rounded-lg px-4 py-3 text-left text-sm font-medium transition ${
                           activeSection === item.path
@@ -316,8 +324,8 @@ function Dashboard() {
                     {item.path === 'notifications' &&
                         notificationCount > 0 && (
                             <span className="rounded-full bg-indigo-600 px-2 py-0.5 text-xs text-white">
-                      {notificationCount}
-                    </span>
+                                            {notificationCount}
+                                        </span>
                         )}
                   </button>
               ))}
@@ -360,6 +368,7 @@ function Dashboard() {
           <header className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 bg-white px-5 py-5 sm:px-8">
 
             <div>
+
               <p className="text-sm text-slate-500">
                 DecisionHub / {selectedNavigation?.label || 'Overview'}
               </p>
@@ -367,10 +376,12 @@ function Dashboard() {
               <h1 className="mt-1 text-xl font-bold text-slate-900">
                 {currentConfig.title}
               </h1>
+
             </div>
 
             <div className="flex flex-wrap items-center gap-3">
 
+              {/* Notifications */}
               <Link
                   to="/notifications"
                   className="relative rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
@@ -379,11 +390,12 @@ function Dashboard() {
 
                 {notificationCount > 0 && (
                     <span className="ml-2 rounded-full bg-indigo-600 px-2 py-0.5 text-xs text-white">
-                  {notificationCount}
-                </span>
+                                    {notificationCount}
+                                </span>
                 )}
               </Link>
 
+              {/* Role Preview */}
               <label
                   htmlFor="role-preview"
                   className="text-sm font-medium text-slate-600"
@@ -400,8 +412,14 @@ function Dashboard() {
                   }}
                   className="max-w-52 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
               >
-                <option value="USER">User</option>
-                <option value="ADMIN">Admin</option>
+                <option value="USER">
+                  User
+                </option>
+
+                <option value="ADMIN">
+                  Admin
+                </option>
+
                 <option value="COMMUNITY_MODERATOR">
                   Community Moderator
                 </option>
@@ -439,7 +457,9 @@ function Dashboard() {
                     type="button"
                     onClick={() => handleNavigation(item.path)}
                     aria-current={
-                      activeSection === item.path ? 'page' : undefined
+                      activeSection === item.path
+                          ? 'page'
+                          : undefined
                     }
                     className={`shrink-0 rounded-lg px-4 py-2 text-sm font-medium transition ${
                         activeSection === item.path
@@ -461,7 +481,9 @@ function Dashboard() {
 
             {activeSection === 'overview' ? (
                 <>
+
                   <div className="mb-8">
+
                     <h2 className="text-2xl font-bold text-slate-900">
                       Overview
                     </h2>
@@ -469,6 +491,7 @@ function Dashboard() {
                     <p className="mt-2 text-sm text-slate-500">
                       {currentConfig.subtitle}
                     </p>
+
                   </div>
 
                   {/* Dynamic Statistics */}
@@ -479,11 +502,13 @@ function Dashboard() {
                             key={stat.label}
                             className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm"
                         >
+
                           <p className="text-sm font-medium text-slate-500">
                             {stat.label}
                           </p>
 
                           <div className="mt-4 flex items-center justify-between">
+
                             <p className="text-3xl font-bold text-slate-900">
                               {stat.value}
                             </p>
@@ -493,6 +518,7 @@ function Dashboard() {
                             >
                               {stat.icon}
                             </div>
+
                           </div>
                         </div>
                     ))}
@@ -518,6 +544,7 @@ function Dashboard() {
                               to={action.path}
                               className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm transition hover:border-indigo-300 hover:shadow-md"
                           >
+
                             <div
                                 className={`flex h-12 w-12 items-center justify-center rounded-xl text-xl font-bold ${action.color}`}
                             >
@@ -535,6 +562,7 @@ function Dashboard() {
                             <p className="mt-4 text-sm font-semibold text-indigo-600">
                               Open Module →
                             </p>
+
                           </Link>
                       ))}
 
@@ -547,6 +575,7 @@ function Dashboard() {
                     <div className="flex flex-wrap items-center justify-between gap-3">
 
                       <div>
+
                         <h3 className="text-lg font-bold text-slate-900">
                           Activity Summary
                         </h3>
@@ -554,6 +583,7 @@ function Dashboard() {
                         <p className="mt-1 text-sm text-slate-500">
                           Updates from your current workspace.
                         </p>
+
                       </div>
 
                       <Link
@@ -566,7 +596,9 @@ function Dashboard() {
                     </div>
 
                     {activities.length === 0 ? (
+
                         <div className="mt-6 rounded-lg border border-dashed border-slate-300 bg-slate-50 p-8 text-center">
+
                           <p className="font-semibold text-slate-700">
                             No activity yet
                           </p>
@@ -574,8 +606,11 @@ function Dashboard() {
                           <p className="mt-2 text-sm text-slate-500">
                             Create a decision, vote in a poll or join a community to get started.
                           </p>
+
                         </div>
+
                     ) : (
+
                         <div className="mt-6 divide-y divide-slate-100">
 
                           {activities.slice(0, 6).map((activity) => (
@@ -584,9 +619,11 @@ function Dashboard() {
                                   to={activity.path}
                                   className="flex items-start gap-4 rounded-lg px-2 py-4 transition hover:bg-slate-50"
                               >
+
                                 <div className="mt-2 h-2.5 w-2.5 shrink-0 rounded-full bg-indigo-500" />
 
                                 <div>
+
                                   <p className="text-sm font-medium text-slate-700">
                                     {activity.message}
                                   </p>
@@ -594,7 +631,9 @@ function Dashboard() {
                                   <p className="mt-1 text-xs text-slate-500">
                                     {activity.category}
                                   </p>
+
                                 </div>
+
                               </Link>
                           ))}
 
@@ -613,6 +652,7 @@ function Dashboard() {
                   </p>
 
                 </>
+
             ) : currentModule ? (
 
                 /* Preserve existing dashboard section URLs */
@@ -691,6 +731,7 @@ function Dashboard() {
 
             ) : (
 
+                /* Invalid dashboard section */
                 <section className="rounded-xl border border-slate-200 bg-white p-8 shadow-sm">
 
                   <h2 className="text-2xl font-bold text-slate-900">
@@ -713,6 +754,7 @@ function Dashboard() {
 
             )}
 
+            {/* Footer */}
             <footer className="mt-10 border-t border-slate-200 py-5 text-center text-xs text-slate-400">
               DecisionHub — Collaborative Decision-Making Platform
             </footer>
