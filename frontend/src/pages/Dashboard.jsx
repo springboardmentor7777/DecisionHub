@@ -1,8 +1,8 @@
-
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import Brand from '../components/Brand'
 import { useDecisionContext } from '../context/DecisionContext'
+import { useAuth } from '../context/AuthContext'
 
 const dashboardConfig = {
   USER: {
@@ -38,7 +38,7 @@ const dashboardConfig = {
       { label: 'Overview', path: 'overview' },
       { label: 'My Communities', path: 'communities' },
       { label: 'Decisions', path: 'decisions' },
-      { label: 'Discussions', path: 'discussions' },
+      { label: 'Disussions', path: 'discussions' },
       { label: 'Moderation', path: 'moderation' },
       { label: 'Notifications', path: 'notifications' },
     ],
@@ -115,7 +115,11 @@ const quickActions = [
 ]
 
 function Dashboard() {
-  const [previewRole, setPreviewRole] = useState('USER')
+  const { user, logout, isAuthenticated } = useAuth()
+
+  const [previewRole, setPreviewRole] = useState(
+      dashboardConfig[user?.role] ? user.role : 'USER'
+  )
 
   const navigate = useNavigate()
   const { section } = useParams()
@@ -127,22 +131,28 @@ function Dashboard() {
     ballots,
   } = useDecisionContext()
 
+  // Logout functionality
+  const handleLogout = () => {
+    logout()
+    navigate('/login', { replace: true })
+  }
+
   const currentConfig = dashboardConfig[previewRole]
   const activeSection = section || 'overview'
 
   const selectedNavigation = currentConfig.navigation.find(
-    (item) => item.path === activeSection
+      (item) => item.path === activeSection
   )
 
   const currentSection = sectionContent[activeSection]
   const currentModule = moduleRoutes[activeSection]
 
   const joinedCommunities = communities.filter(
-    (community) => community.joined
+      (community) => community.joined
   )
 
   const votedPolls = polls.filter((poll) =>
-    Object.prototype.hasOwnProperty.call(ballots, poll.id)
+      Object.prototype.hasOwnProperty.call(ballots, poll.id)
   )
 
   const userStats = [
@@ -209,11 +219,11 @@ function Dashboard() {
   ]
 
   const stats =
-    previewRole === 'ADMIN'
-      ? adminStats
-      : previewRole === 'COMMUNITY_MODERATOR'
-        ? moderatorStats
-        : userStats
+      previewRole === 'ADMIN'
+          ? adminStats
+          : previewRole === 'COMMUNITY_MODERATOR'
+              ? moderatorStats
+              : userStats
 
   const activities = [
     ...decisions.map((decision) => ({
@@ -265,418 +275,451 @@ function Dashboard() {
   }
 
   return (
-    <div className="flex min-h-screen bg-slate-50">
+      <div className="flex min-h-screen bg-slate-50">
 
-      {/* Sidebar */}
-      <aside className="hidden w-64 shrink-0 flex-col border-r border-slate-200 bg-white p-6 lg:flex">
-
-        <Link
-          to="/"
-          aria-label="DecisionHub home"
-          className="shrink-0 transition hover:opacity-90"
-        >
-          <Brand />
-        </Link>
-
-        <div className="mt-10">
-          <p className="mb-4 text-xs font-semibold uppercase tracking-wider text-slate-400">
-            Workspace
-          </p>
-
-          <nav
-            aria-label="Sidebar navigation"
-            className="space-y-2"
-          >
-            {currentConfig.navigation.map((item) => (
-              <button
-                key={item.path}
-                type="button"
-                onClick={() => handleNavigation(item.path)}
-                aria-current={
-                  activeSection === item.path ? 'page' : undefined
-                }
-                className={`flex w-full items-center justify-between rounded-lg px-4 py-3 text-left text-sm font-medium transition ${
-                  activeSection === item.path
-                    ? 'bg-indigo-50 text-indigo-700'
-                    : 'text-slate-600 hover:bg-slate-50'
-                }`}
-              >
-                <span>{item.label}</span>
-
-                {item.path === 'notifications' &&
-                  notificationCount > 0 && (
-                    <span className="rounded-full bg-indigo-600 px-2 py-0.5 text-xs text-white">
-                      {notificationCount}
-                    </span>
-                  )}
-              </button>
-            ))}
-          </nav>
-        </div>
-
-        <div className="mt-auto border-t border-slate-100 pt-5">
-          <p className="text-sm font-semibold text-slate-800">
-            Preview Account
-          </p>
-
-          <p className="mt-1 text-xs text-slate-500">
-            Frontend development mode
-          </p>
+        {/* Sidebar */}
+        <aside className="hidden w-64 shrink-0 flex-col border-r border-slate-200 bg-white p-6 lg:flex">
 
           <Link
-            to="/"
-            className="mt-4 block text-sm font-medium text-indigo-600 hover:text-indigo-700"
+              to="/"
+              aria-label="DecisionHub home"
+              className="shrink-0 transition hover:opacity-90"
           >
-            Back to home
+            <Brand />
           </Link>
-        </div>
-      </aside>
 
-      {/* Main Content */}
-      <main className="min-w-0 flex-1">
-
-        {/* Header */}
-        <header className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 bg-white px-5 py-5 sm:px-8">
-
-          <div>
-            <p className="text-sm text-slate-500">
-              DecisionHub / {selectedNavigation?.label || 'Overview'}
+          <div className="mt-10">
+            <p className="mb-4 text-xs font-semibold uppercase tracking-wider text-slate-400">
+              Workspace
             </p>
 
-            <h1 className="mt-1 text-xl font-bold text-slate-900">
-              {currentConfig.title}
-            </h1>
+            <nav
+                aria-label="Sidebar navigation"
+                className="space-y-2"
+            >
+              {currentConfig.navigation.map((item) => (
+                  <button
+                      key={item.path}
+                      type="button"
+                      onClick={() => handleNavigation(item.path)}
+                      aria-current={
+                        activeSection === item.path ? 'page' : undefined
+                      }
+                      className={`flex w-full items-center justify-between rounded-lg px-4 py-3 text-left text-sm font-medium transition ${
+                          activeSection === item.path
+                              ? 'bg-indigo-50 text-indigo-700'
+                              : 'text-slate-600 hover:bg-slate-50'
+                      }`}
+                  >
+                    <span>{item.label}</span>
+
+                    {item.path === 'notifications' &&
+                        notificationCount > 0 && (
+                            <span className="rounded-full bg-indigo-600 px-2 py-0.5 text-xs text-white">
+                      {notificationCount}
+                    </span>
+                        )}
+                  </button>
+              ))}
+            </nav>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3">
+          {/* Account Information */}
+          <div className="mt-auto border-t border-slate-100 pt-5">
+
+            <p className="break-all text-sm font-semibold text-slate-800">
+              {user?.email || 'Preview Account'}
+            </p>
+
+            <p className="mt-1 text-xs text-slate-500">
+              {isAuthenticated
+                  ? `Account role: ${user?.role || 'USER'}`
+                  : 'Frontend development mode'}
+            </p>
+
+            {isAuthenticated && (
+                <p className="mt-2 text-xs font-medium text-emerald-600">
+                  ● Signed in
+                </p>
+            )}
 
             <Link
-              to="/notifications"
-              className="relative rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                to="/"
+                className="mt-4 block text-sm font-medium text-indigo-600 hover:text-indigo-700"
             >
-              🔔 Notifications
-
-              {notificationCount > 0 && (
-                <span className="ml-2 rounded-full bg-indigo-600 px-2 py-0.5 text-xs text-white">
-                  {notificationCount}
-                </span>
-              )}
+              Back to home
             </Link>
 
-            <label
-              htmlFor="role-preview"
-              className="text-sm font-medium text-slate-600"
-            >
-              Preview role
-            </label>
-
-            <select
-              id="role-preview"
-              value={previewRole}
-              onChange={(event) => {
-                setPreviewRole(event.target.value)
-                navigate('/dashboard')
-              }}
-              className="max-w-52 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
-            >
-              <option value="USER">User</option>
-              <option value="ADMIN">Admin</option>
-              <option value="COMMUNITY_MODERATOR">
-                Community Moderator
-              </option>
-            </select>
-
           </div>
-        </header>
+        </aside>
 
-        {/* Mobile Navigation */}
-        <nav
-          aria-label="Dashboard navigation"
-          className="flex gap-2 overflow-x-auto border-b border-slate-200 bg-white px-4 py-3 lg:hidden"
-        >
-          {currentConfig.navigation.map((item) => (
-            <button
-              key={item.path}
-              type="button"
-              onClick={() => handleNavigation(item.path)}
-              aria-current={
-                activeSection === item.path ? 'page' : undefined
-              }
-              className={`shrink-0 rounded-lg px-4 py-2 text-sm font-medium transition ${
-                activeSection === item.path
-                  ? 'bg-indigo-50 text-indigo-700'
-                  : 'text-slate-600 hover:bg-slate-50'
-              }`}
-            >
-              {item.label}
+        {/* Main Content */}
+        <main className="min-w-0 flex-1">
 
-              {item.path === 'notifications' &&
-                notificationCount > 0 &&
-                ` (${notificationCount})`}
-            </button>
-          ))}
-        </nav>
+          {/* Header */}
+          <header className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 bg-white px-5 py-5 sm:px-8">
 
-        {/* Dashboard Body */}
-        <div className="mx-auto max-w-7xl p-5 sm:p-8">
+            <div>
+              <p className="text-sm text-slate-500">
+                DecisionHub / {selectedNavigation?.label || 'Overview'}
+              </p>
 
-          {activeSection === 'overview' ? (
-            <>
-              <div className="mb-8">
-                <h2 className="text-2xl font-bold text-slate-900">
-                  Overview
-                </h2>
+              <h1 className="mt-1 text-xl font-bold text-slate-900">
+                {currentConfig.title}
+              </h1>
+            </div>
 
-                <p className="mt-2 text-sm text-slate-500">
-                  {currentConfig.subtitle}
-                </p>
-              </div>
+            <div className="flex flex-wrap items-center gap-3">
 
-              {/* Dynamic Statistics */}
-              <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+              <Link
+                  to="/notifications"
+                  className="relative rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+              >
+                🔔 Notifications
 
-                {stats.map((stat) => (
-                  <div
-                    key={stat.label}
-                    className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm"
+                {notificationCount > 0 && (
+                    <span className="ml-2 rounded-full bg-indigo-600 px-2 py-0.5 text-xs text-white">
+                  {notificationCount}
+                </span>
+                )}
+              </Link>
+
+              <label
+                  htmlFor="role-preview"
+                  className="text-sm font-medium text-slate-600"
+              >
+                Preview role
+              </label>
+
+              <select
+                  id="role-preview"
+                  value={previewRole}
+                  onChange={(event) => {
+                    setPreviewRole(event.target.value)
+                    navigate('/dashboard')
+                  }}
+                  className="max-w-52 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
+              >
+                <option value="USER">User</option>
+                <option value="ADMIN">Admin</option>
+                <option value="COMMUNITY_MODERATOR">
+                  Community Moderator
+                </option>
+              </select>
+
+              {/* Logout Button */}
+              {isAuthenticated ? (
+                  <button
+                      type="button"
+                      onClick={handleLogout}
+                      className="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-red-700"
                   >
-                    <p className="text-sm font-medium text-slate-500">
-                      {stat.label}
-                    </p>
-
-                    <div className="mt-4 flex items-center justify-between">
-                      <p className="text-3xl font-bold text-slate-900">
-                        {stat.value}
-                      </p>
-
-                      <div
-                        className={`flex h-11 w-11 items-center justify-center rounded-xl text-lg font-bold ${stat.color}`}
-                      >
-                        {stat.icon}
-                      </div>
-                    </div>
-                  </div>
-                ))}
-
-              </div>
-
-              {/* Quick Actions */}
-              <section className="mt-8">
-
-                <h3 className="text-lg font-bold text-slate-900">
-                  Quick Actions
-                </h3>
-
-                <p className="mt-1 text-sm text-slate-500">
-                  Access the DecisionHub workspace modules.
-                </p>
-
-                <div className="mt-5 grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
-
-                  {quickActions.map((action) => (
-                    <Link
-                      key={action.path}
-                      to={action.path}
-                      className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm transition hover:border-indigo-300 hover:shadow-md"
-                    >
-                      <div
-                        className={`flex h-12 w-12 items-center justify-center rounded-xl text-xl font-bold ${action.color}`}
-                      >
-                        {action.icon}
-                      </div>
-
-                      <h4 className="mt-4 font-bold text-slate-900">
-                        {action.title}
-                      </h4>
-
-                      <p className="mt-2 text-sm leading-6 text-slate-500">
-                        {action.description}
-                      </p>
-
-                      <p className="mt-4 text-sm font-semibold text-indigo-600">
-                        Open Module →
-                      </p>
-                    </Link>
-                  ))}
-
-                </div>
-              </section>
-
-              {/* Activity Summary */}
-              <section className="mt-8 rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-
-                <div className="flex flex-wrap items-center justify-between gap-3">
-
-                  <div>
-                    <h3 className="text-lg font-bold text-slate-900">
-                      Activity Summary
-                    </h3>
-
-                    <p className="mt-1 text-sm text-slate-500">
-                      Updates from your current workspace.
-                    </p>
-                  </div>
-
+                    Logout
+                  </button>
+              ) : (
                   <Link
-                    to="/notifications"
-                    className="text-sm font-semibold text-indigo-600 hover:text-indigo-700"
+                      to="/login"
+                      className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-indigo-700"
                   >
-                    View All Updates →
+                    Sign In
                   </Link>
+              )}
 
-                </div>
+            </div>
+          </header>
 
-                {activities.length === 0 ? (
-                  <div className="mt-6 rounded-lg border border-dashed border-slate-300 bg-slate-50 p-8 text-center">
-                    <p className="font-semibold text-slate-700">
-                      No activity yet
-                    </p>
+          {/* Mobile Navigation */}
+          <nav
+              aria-label="Dashboard navigation"
+              className="flex gap-2 overflow-x-auto border-b border-slate-200 bg-white px-4 py-3 lg:hidden"
+          >
+            {currentConfig.navigation.map((item) => (
+                <button
+                    key={item.path}
+                    type="button"
+                    onClick={() => handleNavigation(item.path)}
+                    aria-current={
+                      activeSection === item.path ? 'page' : undefined
+                    }
+                    className={`shrink-0 rounded-lg px-4 py-2 text-sm font-medium transition ${
+                        activeSection === item.path
+                            ? 'bg-indigo-50 text-indigo-700'
+                            : 'text-slate-600 hover:bg-slate-50'
+                    }`}
+                >
+                  {item.label}
+
+                  {item.path === 'notifications' &&
+                      notificationCount > 0 &&
+                      ` (${notificationCount})`}
+                </button>
+            ))}
+          </nav>
+
+          {/* Dashboard Body */}
+          <div className="mx-auto max-w-7xl p-5 sm:p-8">
+
+            {activeSection === 'overview' ? (
+                <>
+                  <div className="mb-8">
+                    <h2 className="text-2xl font-bold text-slate-900">
+                      Overview
+                    </h2>
 
                     <p className="mt-2 text-sm text-slate-500">
-                      Create a decision, vote in a poll or join a community to get started.
+                      {currentConfig.subtitle}
                     </p>
                   </div>
-                ) : (
-                  <div className="mt-6 divide-y divide-slate-100">
 
-                    {activities.slice(0, 6).map((activity) => (
-                      <Link
-                        key={activity.id}
-                        to={activity.path}
-                        className="flex items-start gap-4 rounded-lg px-2 py-4 transition hover:bg-slate-50"
-                      >
-                        <div className="mt-2 h-2.5 w-2.5 shrink-0 rounded-full bg-indigo-500" />
+                  {/* Dynamic Statistics */}
+                  <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
 
-                        <div>
-                          <p className="text-sm font-medium text-slate-700">
-                            {activity.message}
+                    {stats.map((stat) => (
+                        <div
+                            key={stat.label}
+                            className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm"
+                        >
+                          <p className="text-sm font-medium text-slate-500">
+                            {stat.label}
                           </p>
 
-                          <p className="mt-1 text-xs text-slate-500">
-                            {activity.category}
-                          </p>
+                          <div className="mt-4 flex items-center justify-between">
+                            <p className="text-3xl font-bold text-slate-900">
+                              {stat.value}
+                            </p>
+
+                            <div
+                                className={`flex h-11 w-11 items-center justify-center rounded-xl text-lg font-bold ${stat.color}`}
+                            >
+                              {stat.icon}
+                            </div>
+                          </div>
                         </div>
-                      </Link>
                     ))}
 
                   </div>
-                )}
 
-              </section>
+                  {/* Quick Actions */}
+                  <section className="mt-8">
 
-              <p className="mt-6 text-xs leading-6 text-slate-500">
-                Demo mode — statistics and notifications are generated
-                from current React Context data. Role selection is for
-                preview only. Authentication, role permissions, platform
-                statistics and permanent storage require backend integration.
-              </p>
+                    <h3 className="text-lg font-bold text-slate-900">
+                      Quick Actions
+                    </h3>
 
-            </>
-          ) : currentModule ? (
+                    <p className="mt-1 text-sm text-slate-500">
+                      Access the DecisionHub workspace modules.
+                    </p>
 
-            /* Preserve existing dashboard section URLs */
-            <section className="rounded-xl border border-slate-200 bg-white p-8 shadow-sm">
+                    <div className="mt-5 grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
 
-              <h2 className="text-2xl font-bold text-slate-900">
-                {selectedNavigation?.label ||
-                  quickActions.find(
-                    (action) => action.path === currentModule
-                  )?.title ||
-                  'Workspace Module'}
-              </h2>
+                      {quickActions.map((action) => (
+                          <Link
+                              key={action.path}
+                              to={action.path}
+                              className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm transition hover:border-indigo-300 hover:shadow-md"
+                          >
+                            <div
+                                className={`flex h-12 w-12 items-center justify-center rounded-xl text-xl font-bold ${action.color}`}
+                            >
+                              {action.icon}
+                            </div>
 
-              <p className="mt-2 text-sm text-slate-500">
-                This module is available in the DecisionHub workspace.
-              </p>
+                            <h4 className="mt-4 font-bold text-slate-900">
+                              {action.title}
+                            </h4>
 
-              <div className="mt-6 flex flex-wrap gap-3">
-                <Link
-                  to={currentModule}
-                  className="rounded-lg bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700"
-                >
-                  Open Module
-                </Link>
+                            <p className="mt-2 text-sm leading-6 text-slate-500">
+                              {action.description}
+                            </p>
 
-                <Link
-                  to="/dashboard"
-                  className="rounded-lg border border-slate-300 px-5 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
-                >
-                  Back to Overview
-                </Link>
-              </div>
+                            <p className="mt-4 text-sm font-semibold text-indigo-600">
+                              Open Module →
+                            </p>
+                          </Link>
+                      ))}
 
-            </section>
+                    </div>
+                  </section>
 
-          ) : currentSection ? (
+                  {/* Activity Summary */}
+                  <section className="mt-8 rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
 
-            /* Preserve teammate's upcoming sections */
-            <section className="rounded-xl border border-slate-200 bg-white p-8 shadow-sm">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
 
-              <p className="text-sm font-medium text-indigo-600">
-                DecisionHub Workspace
-              </p>
+                      <div>
+                        <h3 className="text-lg font-bold text-slate-900">
+                          Activity Summary
+                        </h3>
 
-              <h2 className="mt-3 text-2xl font-bold text-slate-900">
-                {currentSection.title}
-              </h2>
+                        <p className="mt-1 text-sm text-slate-500">
+                          Updates from your current workspace.
+                        </p>
+                      </div>
 
-              <p className="mt-2 text-sm leading-6 text-slate-500">
-                {currentSection.description}
-              </p>
+                      <Link
+                          to="/notifications"
+                          className="text-sm font-semibold text-indigo-600 hover:text-indigo-700"
+                      >
+                        View All Updates →
+                      </Link>
 
-              <div className="mt-8 rounded-lg border border-dashed border-slate-300 bg-slate-50 p-6 text-center">
+                    </div>
 
-                <p className="font-medium text-slate-700">
-                  This section is under development.
-                </p>
+                    {activities.length === 0 ? (
+                        <div className="mt-6 rounded-lg border border-dashed border-slate-300 bg-slate-50 p-8 text-center">
+                          <p className="font-semibold text-slate-700">
+                            No activity yet
+                          </p>
 
-                <p className="mt-2 text-sm text-slate-500">
-                  This feature will be implemented in upcoming milestones.
-                </p>
+                          <p className="mt-2 text-sm text-slate-500">
+                            Create a decision, vote in a poll or join a community to get started.
+                          </p>
+                        </div>
+                    ) : (
+                        <div className="mt-6 divide-y divide-slate-100">
 
-              </div>
+                          {activities.slice(0, 6).map((activity) => (
+                              <Link
+                                  key={activity.id}
+                                  to={activity.path}
+                                  className="flex items-start gap-4 rounded-lg px-2 py-4 transition hover:bg-slate-50"
+                              >
+                                <div className="mt-2 h-2.5 w-2.5 shrink-0 rounded-full bg-indigo-500" />
 
-              <button
-                type="button"
-                onClick={() => navigate('/dashboard')}
-                className="mt-6 rounded-lg bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-700"
-              >
-                Back to Overview
-              </button>
+                                <div>
+                                  <p className="text-sm font-medium text-slate-700">
+                                    {activity.message}
+                                  </p>
 
-            </section>
+                                  <p className="mt-1 text-xs text-slate-500">
+                                    {activity.category}
+                                  </p>
+                                </div>
+                              </Link>
+                          ))}
 
-          ) : (
+                        </div>
+                    )}
 
-            <section className="rounded-xl border border-slate-200 bg-white p-8 shadow-sm">
+                  </section>
 
-              <h2 className="text-2xl font-bold text-slate-900">
-                Page not found
-              </h2>
+                  <p className="mt-6 text-xs leading-6 text-slate-500">
+                    Workspace demo mode — statistics and notifications
+                    are generated from current React Context data.
+                    Email and password authentication is connected
+                    to the backend. Role selection is for preview only.
+                    Role permissions, platform statistics and permanent
+                    workspace storage require further backend integration.
+                  </p>
 
-              <p className="mt-2 text-sm text-slate-500">
-                This Dashboard section does not exist.
-              </p>
+                </>
+            ) : currentModule ? (
 
-              <button
-                type="button"
-                onClick={() => navigate('/dashboard')}
-                className="mt-6 rounded-lg bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-700"
-              >
-                Back to Overview
-              </button>
+                /* Preserve existing dashboard section URLs */
+                <section className="rounded-xl border border-slate-200 bg-white p-8 shadow-sm">
 
-            </section>
+                  <h2 className="text-2xl font-bold text-slate-900">
+                    {selectedNavigation?.label ||
+                        quickActions.find(
+                            (action) => action.path === currentModule
+                        )?.title ||
+                        'Workspace Module'}
+                  </h2>
 
-          )}
+                  <p className="mt-2 text-sm text-slate-500">
+                    This module is available in the DecisionHub workspace.
+                  </p>
 
-          <footer className="mt-10 border-t border-slate-200 py-5 text-center text-xs text-slate-400">
-            DecisionHub — Collaborative Decision-Making Platform
-          </footer>
+                  <div className="mt-6 flex flex-wrap gap-3">
 
-        </div>
-      </main>
-    </div>
+                    <Link
+                        to={currentModule}
+                        className="rounded-lg bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700"
+                    >
+                      Open Module
+                    </Link>
+
+                    <Link
+                        to="/dashboard"
+                        className="rounded-lg border border-slate-300 px-5 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+                    >
+                      Back to Overview
+                    </Link>
+
+                  </div>
+
+                </section>
+
+            ) : currentSection ? (
+
+                /* Preserve teammate's upcoming sections */
+                <section className="rounded-xl border border-slate-200 bg-white p-8 shadow-sm">
+
+                  <p className="text-sm font-medium text-indigo-600">
+                    DecisionHub Workspace
+                  </p>
+
+                  <h2 className="mt-3 text-2xl font-bold text-slate-900">
+                    {currentSection.title}
+                  </h2>
+
+                  <p className="mt-2 text-sm leading-6 text-slate-500">
+                    {currentSection.description}
+                  </p>
+
+                  <div className="mt-8 rounded-lg border border-dashed border-slate-300 bg-slate-50 p-6 text-center">
+
+                    <p className="font-medium text-slate-700">
+                      This section is under development.
+                    </p>
+
+                    <p className="mt-2 text-sm text-slate-500">
+                      This feature will be implemented in upcoming milestones.
+                    </p>
+
+                  </div>
+
+                  <button
+                      type="button"
+                      onClick={() => navigate('/dashboard')}
+                      className="mt-6 rounded-lg bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-700"
+                  >
+                    Back to Overview
+                  </button>
+
+                </section>
+
+            ) : (
+
+                <section className="rounded-xl border border-slate-200 bg-white p-8 shadow-sm">
+
+                  <h2 className="text-2xl font-bold text-slate-900">
+                    Page not found
+                  </h2>
+
+                  <p className="mt-2 text-sm text-slate-500">
+                    This Dashboard section does not exist.
+                  </p>
+
+                  <button
+                      type="button"
+                      onClick={() => navigate('/dashboard')}
+                      className="mt-6 rounded-lg bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-700"
+                  >
+                    Back to Overview
+                  </button>
+
+                </section>
+
+            )}
+
+            <footer className="mt-10 border-t border-slate-200 py-5 text-center text-xs text-slate-400">
+              DecisionHub — Collaborative Decision-Making Platform
+            </footer>
+
+          </div>
+        </main>
+      </div>
   )
 }
 

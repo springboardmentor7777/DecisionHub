@@ -1,6 +1,13 @@
+import {
+    BrowserRouter,
+    Routes,
+    Route,
+    Navigate,
+    Outlet
+} from 'react-router-dom'
 
-import { BrowserRouter, Routes, Route } from 'react-router-dom'
 import { DecisionProvider } from './context/DecisionContext'
+import { AuthProvider, useAuth } from './context/AuthContext'
 
 import Home from './pages/Home'
 import Login from './pages/Login'
@@ -12,9 +19,24 @@ import OptionComparison from './pages/OptionComparison'
 import Communities from './pages/Communities'
 import Notifications from './pages/Notifications'
 
-function App() {
+// Protected Routes
+function ProtectedRoute() {
+    const { isAuthenticated } = useAuth()
+
+    if (!isAuthenticated) {
+        return <Navigate to="/login" replace />
+    }
+
     return (
         <DecisionProvider>
+            <Outlet />
+        </DecisionProvider>
+    )
+}
+
+function App() {
+    return (
+        <AuthProvider>
             <BrowserRouter>
                 <Routes>
 
@@ -23,20 +45,57 @@ function App() {
                     <Route path="/login" element={<Login />} />
                     <Route path="/register" element={<Register />} />
 
-                    {/* Dashboard and its sections */}
-                    <Route path="/dashboard" element={<Dashboard />} />
-                    <Route path="/dashboard/:section" element={<Dashboard />} />
+                    {/* Protected Pages */}
+                    <Route element={<ProtectedRoute />}>
 
-                    {/* Milestone 2 Modules */}
-                    <Route path="/decisions" element={<DecisionBoard />} />
-                    <Route path="/voting" element={<Voting />} />
-                    <Route path="/compare" element={<OptionComparison />} />
-                    <Route path="/communities" element={<Communities />} />
-                    <Route path="/notifications" element={<Notifications />} />
+                        {/* Dashboard and its sections */}
+                        <Route
+                            path="/dashboard"
+                            element={<Dashboard />}
+                        />
+
+                        <Route
+                            path="/dashboard/:section"
+                            element={<Dashboard />}
+                        />
+
+                        {/* Milestone 2 Modules */}
+                        <Route
+                            path="/decisions"
+                            element={<DecisionBoard />}
+                        />
+
+                        <Route
+                            path="/voting"
+                            element={<Voting />}
+                        />
+
+                        <Route
+                            path="/compare"
+                            element={<OptionComparison />}
+                        />
+
+                        <Route
+                            path="/communities"
+                            element={<Communities />}
+                        />
+
+                        <Route
+                            path="/notifications"
+                            element={<Notifications />}
+                        />
+
+                    </Route>
+
+                    {/* Invalid URL */}
+                    <Route
+                        path="*"
+                        element={<Navigate to="/" replace />}
+                    />
 
                 </Routes>
             </BrowserRouter>
-        </DecisionProvider>
+        </AuthProvider>
     )
 }
 
