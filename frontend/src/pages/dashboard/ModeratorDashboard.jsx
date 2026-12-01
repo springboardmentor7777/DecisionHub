@@ -1,10 +1,10 @@
-import React, { useState, useEffect } from "react";
+import { useState, useEffect } from "react";
 import {
-    FileWarning, MessageSquare, ShieldCheck, CheckCircle2,
+    MessageSquare, ShieldCheck, CheckCircle2,
     XCircle, Clock, AlertTriangle, Flag,
 } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
-import api from "../../api/axios.js";
+import { decisionApi } from "../../api/domain";
 import { getFlagged, updateFlagStatus } from "../../hooks/useFlagged";
 
 function StatCard({ icon: Icon, label, value, color }) {
@@ -36,7 +36,7 @@ function useDecisions() {
     const [loading, setLoading]     = useState(true);
     const [error, setError]         = useState("");
     useEffect(() => {
-        api.get("/api/moderator/decisions")
+        decisionApi.getAll()
             .then(({ data }) => setDecisions(Array.isArray(data) ? data : []))
             .catch(() => setError("Could not load decisions from server."))
             .finally(() => setLoading(false));
@@ -311,3 +311,4 @@ export function ModeratorDecisions() {
         </div>
     );
 }
+

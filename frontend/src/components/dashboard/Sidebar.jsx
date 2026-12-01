@@ -1,4 +1,3 @@
-import React from "react";
 import { NavLink, useNavigate } from "react-router-dom";
 import {
     LayoutDashboard, Vote, GitCompare, MessageSquare, ClipboardList,
@@ -33,7 +32,8 @@ const NAV_BY_ROLE = {
 };
 
 function Avatar({ user }) {
-    const initials = user.name.split(" ").map((n) => n[0]).join("").slice(0, 2).toUpperCase();
+    const displayName = user?.name || user?.email || "User";
+    const initials = displayName.split(" ").filter(Boolean).map((n) => n[0]).join("").slice(0, 2).toUpperCase();
     return (
         <span className="h-10 w-10 flex shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-sunset to-orange font-bold text-white shadow text-base">
             {initials}

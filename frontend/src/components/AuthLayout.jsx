@@ -1,4 +1,3 @@
-import React from "react";
 import authLandscape from "../assets/auth-landscape.png";
 
 export default function AuthLayout({

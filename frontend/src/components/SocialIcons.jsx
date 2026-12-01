@@ -1,5 +1,4 @@
-import React from "react";
-
+﻿
 export function GoogleIcon({ className = "h-4.5 w-4.5" }) {
     return (
         <svg viewBox="0 0 24 24" className={className}>

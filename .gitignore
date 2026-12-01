@@ -1,7 +1,22 @@
 .idea/
 
 node_modules/
+target/
+dist/
 
 .env
 .env.*
 !.env.example
+
+*.log
+*.log.err
+hs_err_pid*.log
+replay_pid*.log
+
+.vscode/
+.postman/
+postman/
+backend/postman/
+backend/cors_test.ps1
+backend/smoke_test.ps1
+backend/start-backend.bat

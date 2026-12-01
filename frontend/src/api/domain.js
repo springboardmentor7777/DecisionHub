@@ -55,6 +55,34 @@ export const optionApi = {
 export const voteApi = {
   cast: (decisionId, payload) =>
     api.post(`/api/decisions/${decisionId}/votes`, payload),
+
+  /** GET /api/decisions/{id}/votes/results — full results with counts, percentages, rating stats */
+  getResults: (decisionId) =>
+    api.get(`/api/decisions/${decisionId}/votes/results`),
+};
+
+// ── Comparisons ───────────────────────────────────────────────────────────────
+
+export const comparisonApi = {
+  /** POST /api/comparisons — create a new comparison session */
+  create: (payload) =>
+    api.post("/api/comparisons", payload),
+
+  /** GET /api/comparisons — get all comparisons for the current user */
+  getAll: () =>
+    api.get("/api/comparisons"),
+
+  /** GET /api/comparisons/{id} */
+  getById: (id) =>
+    api.get(`/api/comparisons/${id}`),
+
+  /** PUT /api/comparisons/{id}/scores — upsert a score */
+  updateScore: (id, itemId, criterionId, score) =>
+    api.put(`/api/comparisons/${id}/scores`, { itemId, criterionId, score }),
+
+  /** DELETE /api/comparisons/{id} */
+  delete: (id) =>
+    api.delete(`/api/comparisons/${id}`),
 };
 
 // ── Comments ─────────────────────────────────────────────────────────────────

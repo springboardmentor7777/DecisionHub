@@ -1,5 +1,5 @@
 
-import React, { useState } from "react";
+import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { ArrowLeft, Users, Check } from "lucide-react";
 
@@ -61,7 +61,7 @@ export default function CommunityDetails() {
         },
     ];
 
-    let communities = [];
+    let communities;
 
     try {
         communities = JSON.parse(

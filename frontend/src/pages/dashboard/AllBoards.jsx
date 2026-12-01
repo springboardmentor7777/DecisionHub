@@ -1,5 +1,5 @@
 
-import React, { useState } from "react";
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import { Plus, Clock, Search, Flag, Pencil, Trash2 } from "lucide-react";
 import { useBoards } from "../../hooks/useBoards";
@@ -22,8 +22,6 @@ function BoardCard({ board, onDelete }) {
         createdAt,
         visibility = "public",
     } = board;
-
-    const totalVotes = options?.reduce((sum, option) => sum + option.votes, 0) ?? 0;
 
     const [flagged, setFlagged] = useState(false);
     const [showModal, setShowModal] = useState(false);

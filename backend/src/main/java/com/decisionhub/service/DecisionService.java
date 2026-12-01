@@ -42,6 +42,17 @@ public class DecisionService {
         User creator = userRepository.findByEmail(email)
                 .orElseThrow(() -> new IllegalStateException("User not found"));
 
+        // Validate poll type
+        java.util.List<String> validPollTypes = java.util.List.of("SINGLE_CHOICE", "MULTIPLE_CHOICE", "RATING");
+        if (pollType != null && !validPollTypes.contains(pollType)) {
+            throw new IllegalArgumentException("Invalid poll type: " + pollType);
+        }
+        // Validate visibility (now includes ANONYMOUS via V3 migration)
+        java.util.List<String> validVisibilities = java.util.List.of("PUBLIC", "PRIVATE", "ANONYMOUS");
+        if (visibility != null && !validVisibilities.contains(visibility)) {
+            throw new IllegalArgumentException("Invalid visibility: " + visibility);
+        }
+
         Decision decision = new Decision();
         decision.setTitle(title);
         decision.setDescription(description);
@@ -66,7 +77,13 @@ public class DecisionService {
     }
 
     public List<Decision> getAllDecisions() {
-        return decisionRepository.findAll();
+        // Return only PUBLIC and ANONYMOUS decisions in the public list.
+        // PRIVATE decisions are only visible to their creator.
+        String email = SecurityContextHolder.getContext().getAuthentication().getName();
+        return decisionRepository.findAll().stream()
+                .filter(d -> !"PRIVATE".equals(d.getVisibility())
+                        || (d.getCreatedBy() != null && d.getCreatedBy().getEmail().equals(email)))
+                .collect(java.util.stream.Collectors.toList());
     }
 
     public Decision getDecisionById(Long id) {

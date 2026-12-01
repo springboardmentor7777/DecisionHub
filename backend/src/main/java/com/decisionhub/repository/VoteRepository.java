@@ -51,4 +51,10 @@ public interface VoteRepository extends JpaRepository<Vote, Long> {
            "WHERE v.option.optionId IN :optionIds " +
            "GROUP BY v.option.optionId")
     List<Object[]> countVotesGroupedByOptionIds(@Param("optionIds") Collection<Long> optionIds);
+
+    /**
+     * Find all votes for a decision (used for RATING results calculation).
+     */
+    @Query("SELECT v FROM Vote v WHERE v.decision.decisionId = :decisionId")
+    List<Vote> findByDecisionId(@Param("decisionId") Long decisionId);
 }

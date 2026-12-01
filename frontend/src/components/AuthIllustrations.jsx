@@ -1,5 +1,4 @@
-import React from "react";
-
+﻿
 /* Simple, original line-art — a figure cresting a hill with a flag.
    Stands in for "decision-making journey" without pulling in image assets. */
 export function JourneyIllustration() {

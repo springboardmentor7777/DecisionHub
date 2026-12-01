@@ -1,5 +1,5 @@
 
-import React, { useState } from "react";
+import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Plus, Trash2, ChevronLeft, CheckCircle2 } from "lucide-react";
 import { useBoards } from "../../hooks/useBoards";

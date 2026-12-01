@@ -32,6 +32,7 @@ public class SecurityConfig {
 
     // B5: CORS origin is now environment-configurable.
     // Set CORS_ORIGIN env var for production; falls back to localhost:5173 for development.
+    // Both dev ports (5173 and 5175) are allowed so either Vite instance can reach the API.
     @Value("${CORS_ORIGIN:http://localhost:5173}")
     private String corsOrigin;
 
@@ -56,7 +57,12 @@ public class SecurityConfig {
                 .anyRequest().authenticated())
             .exceptionHandling(exception -> exception
                 .authenticationEntryPoint(
-                    new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
+                    new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED))
+                .accessDeniedHandler((request, response, accessDeniedException) -> {
+                    response.setStatus(HttpStatus.FORBIDDEN.value());
+                    response.setContentType("application/json");
+                    response.getWriter().write("{\"message\":\"Forbidden\"}");
+                }))
             .authenticationProvider(authenticationProvider)
             .addFilterBefore(
                 jwtAuthenticationFilter,
@@ -68,7 +74,15 @@ public class SecurityConfig {
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration config = new CorsConfiguration();
-        config.setAllowedOrigins(List.of(corsOrigin));
+        // Allow the env-var origin plus both common Vite dev ports.
+        // De-duplicate in case CORS_ORIGIN is already one of the defaults.
+        java.util.LinkedHashSet<String> origins = new java.util.LinkedHashSet<>();
+        origins.add(corsOrigin);
+        origins.add("http://localhost:5173");
+        origins.add("http://localhost:5174");
+        origins.add("http://localhost:5175");
+        origins.add("http://localhost:5176");
+        config.setAllowedOrigins(new java.util.ArrayList<>(origins));
         config.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"));
         config.setAllowedHeaders(List.of("Authorization", "Content-Type"));
         config.setAllowCredentials(true);

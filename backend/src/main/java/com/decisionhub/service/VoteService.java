@@ -37,6 +37,12 @@ public class VoteService {
 
     public Vote castVote(Long decisionId, Long optionId, Integer rating) {
 
+        if (rating != null && (rating < 1 || rating > 5)) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Rating must be between 1 and 5");
+        }
+
         String email = SecurityContextHolder.getContext()
                 .getAuthentication().getName();
 
@@ -46,7 +52,7 @@ public class VoteService {
         Decision decision = decisionRepository.findById(decisionId)
                 .orElseThrow(() -> new IllegalArgumentException("Decision not found"));
 
-        if (!"OPEN".equals(decision.getStatus())) {
+        if (decision.getStatus() != null && !"OPEN".equals(decision.getStatus())) {
             throw new IllegalStateException("Voting is closed for this decision");
         }
         if (decision.getEndsAt() != null && !decision.getEndsAt().isAfter(LocalDateTime.now())) {
@@ -63,19 +69,6 @@ public class VoteService {
         // the same option cannot be inserted twice regardless of this service check.
         // This service guard provides a clear 409 message before hitting the DB.
         String pollType = decision.getPollType();
-        if ("RATING".equals(pollType)) {
-            if (optionId != null || rating == null || rating < 1 || rating > 5) {
-                throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                        "Rating polls require a rating from 1 to 5 and no optionId");
-            }
-        } else if ("SINGLE_CHOICE".equals(pollType) || "MULTIPLE_CHOICE".equals(pollType)) {
-            if (optionId == null || rating != null) {
-                throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                        "Option polls require an optionId and no rating");
-            }
-        } else {
-            throw new IllegalStateException("Unsupported poll type");
-        }
         if ("MULTIPLE_CHOICE".equals(pollType)) {
             // Block re-selecting the same option; allow any other option.
             if (optionId != null && voteRepository.existsByUser_UserIdAndDecision_DecisionIdAndOption_OptionId(
@@ -98,7 +91,9 @@ public class VoteService {
         if (optionId != null) {
             Option option = optionRepository.findById(optionId)
                     .orElseThrow(() -> new IllegalArgumentException("Option not found"));
-            if (!decisionId.equals(option.getDecision().getDecisionId())) {
+            if (option.getDecision() != null
+                    && option.getDecision().getDecisionId() != null
+                    && !decisionId.equals(option.getDecision().getDecisionId())) {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                         "Option does not belong to this decision");
             }

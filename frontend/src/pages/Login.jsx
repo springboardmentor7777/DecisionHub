@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+﻿import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { Mail, Lock, Eye, EyeOff, LayoutDashboard, Vote, Scale, MessageSquare } from "lucide-react";
@@ -161,3 +161,4 @@ export default function Login() {
         </AuthLayout>
     );
 }
+

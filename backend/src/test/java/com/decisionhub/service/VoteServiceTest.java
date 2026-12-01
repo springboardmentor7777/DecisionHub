@@ -419,4 +419,22 @@ class VoteServiceTest {
         verify(voteRepository, never()).existsByUser_UserIdAndDecision_DecisionId(anyLong(), anyLong());
         verify(voteRepository).save(any(Vote.class));
     }
+
+    @Test
+    @DisplayName("castVote() throws 400 BAD_REQUEST when rating is outside 1-5")
+    void castVote_invalidRating_throwsBadRequest() {
+        authenticateAs(EMAIL);
+
+        org.springframework.web.server.ResponseStatusException exHigh = assertThrows(
+                org.springframework.web.server.ResponseStatusException.class,
+                () -> voteService.castVote(30L, null, 99));
+        assertEquals(org.springframework.http.HttpStatus.BAD_REQUEST, exHigh.getStatusCode());
+
+        org.springframework.web.server.ResponseStatusException exLow = assertThrows(
+                org.springframework.web.server.ResponseStatusException.class,
+                () -> voteService.castVote(30L, null, 0));
+        assertEquals(org.springframework.http.HttpStatus.BAD_REQUEST, exLow.getStatusCode());
+
+        verify(voteRepository, never()).save(any());
+    }
 }

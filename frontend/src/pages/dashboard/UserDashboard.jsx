@@ -1,8 +1,8 @@
-import React, { useState, useEffect } from "react";
+import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import {
     Vote, GitCompare, MessageSquare, Plus,
-    Clock, CheckCircle2, Star, TrendingUp,
+    Clock, Star,
 } from "lucide-react";
 import {
     Chart as ChartJS,
@@ -13,6 +13,7 @@ import {
 import { Doughnut, Bar, Line } from "react-chartjs-2";
 import { useAuth } from "../../context/AuthContext";
 import { useBoards } from "../../hooks/useBoards";
+import { communityApi, comparisonApi, decisionApi } from "../../api/domain";
 
 ChartJS.register(
     ArcElement, Tooltip, Legend,
@@ -22,7 +23,6 @@ ChartJS.register(
 
 // ── localStorage helpers ──────────────────────────────────────────────────────
 const loadKey = (key) => { try { return JSON.parse(localStorage.getItem(key)) ?? []; } catch { return []; } };
-const saveKey  = (key, data) => localStorage.setItem(key, JSON.stringify(data));
 
 // ── Quick Actions ─────────────────────────────────────────────────────────────
 const QUICK_ACTIONS = [
@@ -82,50 +82,6 @@ function BoardCard({ title, category, options, status, createdAt }) {
     );
 }
 
-function PollCard({ poll, onVote }) {
-    const totalVotes = poll.options.reduce((s, o) => s + o.votes, 0);
-    return (
-        <div className="rounded-xl border border-plum/8 bg-white p-4 hover:border-sunset/30 transition-all">
-            <div className="flex items-start justify-between gap-2">
-                <p className="text-sm font-semibold text-plum leading-snug">{poll.question}</p>
-                {poll.voted && (
-                    <span className="flex shrink-0 items-center gap-1 rounded-full bg-sunset/10 px-2 py-0.5 text-[11px] font-semibold text-sunset">
-                        <CheckCircle2 className="h-3 w-3" /> Voted
-                    </span>
-                )}
-            </div>
-            <div className="mt-3 space-y-2">
-                {poll.options.map((opt, i) => {
-                    const pct = totalVotes > 0 ? Math.round((opt.votes / totalVotes) * 100) : 0;
-                    return (
-                        <button
-                            key={i}
-                            onClick={() => !poll.voted && onVote(poll.id, i)}
-                            disabled={poll.voted}
-                            className={`relative w-full overflow-hidden rounded-lg border px-3 py-2 text-left text-xs font-medium transition
-                                ${poll.voted
-                                    ? "border-plum/8 cursor-default"
-                                    : "border-plum/12 hover:border-sunset hover:bg-sunset/5 cursor-pointer"}`}
-                        >
-                            {poll.voted && (
-                                <span
-                                    className="absolute inset-y-0 left-0 bg-sunset/10 transition-all"
-                                    style={{ width: `${pct}%` }}
-                                />
-                            )}
-                            <span className="relative flex justify-between">
-                                <span className={poll.voted ? "text-plum/70" : "text-plum/70"}>{opt.label}</span>
-                                {poll.voted && <span className="font-bold text-sunset">{pct}%</span>}
-                            </span>
-                        </button>
-                    );
-                })}
-            </div>
-            <p className="mt-2 text-[11px] text-plum/30">{totalVotes} vote{totalVotes !== 1 ? "s" : ""}</p>
-        </div>
-    );
-}
-
 function DiscussionCard({ title, category, tags, replies, createdAt }) {
     return (
         <div className="rounded-xl border border-plum/8 bg-white p-4 hover:border-sunset/30 transition-all">
@@ -148,32 +104,45 @@ function DiscussionCard({ title, category, tags, replies, createdAt }) {
 export default function UserDashboard() {
     const { user } = useAuth();
     const { boards } = useBoards();
-    const [polls, setPolls]             = useState(() => loadKey("dh_polls"));
-    const [comparisons]                 = useState(() => loadKey("dh_comparisons"));
+    const [polls, setPolls]             = useState([]);
+    const [comparisons, setComparisons] = useState([]);
+    const [communities, setCommunities] = useState([]);
+    const [loadingData, setLoadingData] = useState(true);
+    const [dataError, setDataError]     = useState("");
     const [discussions]                 = useState(() => loadKey("dh_discussions"));
+
+    useEffect(() => {
+        let active = true;
+        Promise.all([
+            decisionApi.getAll(),
+            comparisonApi.getAll(),
+            communityApi.getAll(),
+        ])
+            .then(([decRes, cmpRes, comRes]) => {
+                if (!active) return;
+                setPolls(Array.isArray(decRes.data) ? decRes.data : []);
+                setComparisons(Array.isArray(cmpRes.data) ? cmpRes.data : []);
+                setCommunities(Array.isArray(comRes.data) ? comRes.data : []);
+            })
+            .catch((err) => {
+                if (!active) return;
+                setDataError(err.response?.data?.message || "Could not load live dashboard summary.");
+            })
+            .finally(() => {
+                if (active) setLoadingData(false);
+            });
+        return () => { active = false; };
+    }, []);
 
     const hour     = new Date().getHours();
     const greeting = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
 
-    // Vote on a poll — update localStorage + state
-    const handleVote = (pollId, optionIndex) => {
-        const updated = polls.map((p) => {
-            if (p.id !== pollId) return p;
-            const options = p.options.map((o, i) =>
-                i === optionIndex ? { ...o, votes: o.votes + 1 } : o
-            );
-            return { ...p, options, voted: true };
-        });
-        saveKey("dh_polls", updated);
-        setPolls(updated);
-    };
-
-    // Stats derived from real data
+    // Stats derived from live backend + local data
     const stats = [
-        { icon: Vote,          label: "Polls Created",    value: polls.length,       color: "from-sunset to-orange" },
-        { icon: GitCompare,    label: "Comparisons",      value: comparisons.length, color: "from-coral to-sunset" },
-        { icon: MessageSquare, label: "Discussions",      value: discussions.length, color: "from-orange to-coral" },
-        { icon: Star,          label: "Boards Created",   value: boards.length,      color: "from-burgundy to-plum" },
+        { icon: Vote,          label: "Decisions / Polls", value: loadingData ? "…" : polls.length,       color: "from-sunset to-orange" },
+        { icon: GitCompare,    label: "Comparisons",       value: loadingData ? "…" : comparisons.length, color: "from-coral to-sunset" },
+        { icon: MessageSquare, label: "Communities",       value: loadingData ? "…" : communities.length, color: "from-orange to-coral" },
+        { icon: Star,          label: "Boards Created",    value: boards.length,                          color: "from-burgundy to-plum" },
     ];
 
     // ── Chart data ────────────────────────────────────────────────────────────
@@ -263,7 +232,7 @@ export default function UserDashboard() {
                 <div className="relative z-10">
                     <p className="text-sm font-medium text-ivory/70">{greeting} 👋</p>
                     <h1 className="mt-1 text-2xl font-extrabold tracking-tight sm:text-3xl">
-                        Welcome back, <span className="text-coral">{user?.name.split(" ")[0]}!</span>
+                        Welcome back, <span className="text-coral">{(user?.name || "Member").split(" ")[0]}!</span>
                     </h1>
                     <p className="mt-2 max-w-lg text-sm text-ivory/70">
                         {hasAnyActivity
@@ -278,6 +247,12 @@ export default function UserDashboard() {
                     </Link>
                 </div>
             </div>
+
+            {dataError && (
+                <div className="rounded-xl border border-coral/30 bg-coral/5 p-3 text-xs text-coral">
+                    {dataError}
+                </div>
+            )}
 
             {/* Stats */}
             <div>
@@ -362,7 +337,23 @@ export default function UserDashboard() {
                         <EmptyState icon="🗳️" label="No polls yet" to="/dashboard/polls/new" cta="Start your first poll" />
                     ) : (
                         <div className="space-y-3">
-                            {polls.slice(0, 3).map((p) => <PollCard key={p.id} poll={p} onVote={handleVote} />)}
+                            {polls.slice(0, 3).map((p) => (
+                                <Link
+                                    key={p.decisionId}
+                                    to="/dashboard/votes"
+                                    className="block rounded-xl border border-plum/8 bg-white p-4 hover:border-sunset/30 hover:shadow-sm transition-all"
+                                >
+                                    <div className="flex items-start justify-between gap-2">
+                                        <p className="text-sm font-semibold text-plum leading-snug">{p.title}</p>
+                                        <span className="shrink-0 rounded-full bg-sunset/10 px-2 py-0.5 text-[10px] font-bold text-sunset">
+                                            {p.pollType}
+                                        </span>
+                                    </div>
+                                    <p className="mt-2 text-[11px] text-plum/40">
+                                        {p.visibility} · {p.status} · Vote in My Polls →
+                                    </p>
+                                </Link>
+                            ))}
                         </div>
                     )}
                 </div>
@@ -401,3 +392,4 @@ function EmptyState({ icon, label, to, cta }) {
         </div>
     );
 }
+

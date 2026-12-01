@@ -1,5 +1,5 @@
 
-import React, {
+import {
     createContext,
     useContext,
     useEffect,
@@ -46,7 +46,7 @@ export function AuthProvider({ children }) {
                 );
 
                 setUser(userData);
-            } catch (error) {
+            } catch {
                 localStorage.removeItem("token");
                 localStorage.removeItem("dh_user");
                 setUser(null);
@@ -105,4 +105,5 @@ export function AuthProvider({ children }) {
     );
 }
 
+// eslint-disable-next-line react-refresh/only-export-components
 export const useAuth = () => useContext(AuthContext);

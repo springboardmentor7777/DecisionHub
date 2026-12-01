@@ -1,8 +1,19 @@
 
-import React, { useEffect, useState } from "react";
+import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { ChevronLeft, Plus, Trash2, Save } from "lucide-react";
 import { useBoards } from "../../hooks/useBoards";
+
+function buildBoardForm(board) {
+    return {
+        title: board?.title || "",
+        description: board?.description || "",
+        category: board?.category || "",
+        duration: board?.duration || "",
+        visibility: board?.visibility || "public",
+        options: board?.options?.map((option) => option.label) || ["", ""],
+    };
+}
 
 export default function EditBoard() {
     const { id } = useParams();
@@ -11,27 +22,13 @@ export default function EditBoard() {
 
     const board = boards.find((item) => String(item.id) === id);
 
-    const [form, setForm] = useState({
-        title: "",
-        description: "",
-        category: "",
-        duration: "",
-        visibility: "public",
-        options: ["", ""],
-    });
+    const [syncedBoardId, setSyncedBoardId] = useState(board?.id ?? null);
+    const [form, setForm] = useState(() => buildBoardForm(board));
 
-    useEffect(() => {
-        if (board) {
-            setForm({
-                title: board.title || "",
-                description: board.description || "",
-                category: board.category || "",
-                duration: board.duration || "",
-                visibility: board.visibility || "public",
-                options: board.options?.map((option) => option.label) || ["", ""],
-            });
-        }
-    }, [board]);
+    if (board && board.id !== syncedBoardId) {
+        setSyncedBoardId(board.id);
+        setForm(buildBoardForm(board));
+    }
 
     const set = (field, value) => {
         setForm((previous) => ({

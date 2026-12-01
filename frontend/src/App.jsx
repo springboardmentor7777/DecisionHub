@@ -35,6 +35,14 @@ function RequireAuth({ children }) {
     return user ? children : <Navigate to="/login" replace />;
 }
 
+function RequireRole({ allowed, children }) {
+    const { user, loading } = useAuth();
+    if (loading) return null;
+    if (!user) return <Navigate to="/login" replace />;
+    const role = String(user.role || "").toLowerCase();
+    return allowed.includes(role) ? children : <Navigate to="/dashboard" replace />;
+}
+
 function DashboardIndex() {
     const { user, loading } = useAuth();
 
@@ -66,32 +74,33 @@ export default function App() {
                         <Route index element={<DashboardIndex />} />
 
                         {/* User routes */}
-                        <Route path="boards" element={<AllBoards />} />
-                        <Route path="boards/new" element={<CreateBoard />} />
-                        <Route path="boards/:id/edit" element={<EditBoard />} />
-                        <Route path="polls/new" element={<CreatePoll />} />
-                        <Route path="compare/new" element={<CompareOptions />} />
-                        <Route path="discuss/new" element={<OpenDiscussion />} />
-                        <Route path="votes" element={<MyVotes />} />
-                        <Route path="compare" element={<Compare />} />
-                        <Route path="discuss" element={<Discuss />} />
-                        <Route path="communities" element={<Communities />} />
-                        <Route path="communities/new" element={<CreateCommunity />} />
-                        <Route path="communities/:id" element={<CommunityDetails />} />
+                        <Route path="boards" element={<RequireRole allowed={["user"]}><AllBoards /></RequireRole>} />
+                        <Route path="boards/new" element={<RequireRole allowed={["user"]}><CreateBoard /></RequireRole>} />
+                        <Route path="boards/:id/edit" element={<RequireRole allowed={["user"]}><EditBoard /></RequireRole>} />
+                        <Route path="polls/new" element={<RequireRole allowed={["user"]}><CreatePoll /></RequireRole>} />
+                        <Route path="compare/new" element={<RequireRole allowed={["user"]}><CompareOptions /></RequireRole>} />
+                        <Route path="discuss/new" element={<RequireRole allowed={["user"]}><OpenDiscussion /></RequireRole>} />
+                        <Route path="votes" element={<RequireRole allowed={["user"]}><MyVotes /></RequireRole>} />
+                        <Route path="compare" element={<RequireRole allowed={["user"]}><Compare /></RequireRole>} />
+                        <Route path="discuss" element={<RequireRole allowed={["user"]}><Discuss /></RequireRole>} />
+                        <Route path="communities" element={<RequireRole allowed={["user"]}><Communities /></RequireRole>} />
+                        <Route path="communities/new" element={<RequireRole allowed={["user"]}><CreateCommunity /></RequireRole>} />
+                        <Route path="communities/:id" element={<RequireRole allowed={["user"]}><CommunityDetails /></RequireRole>} />
 
+                        {/* Admin routes — protected by role */}
+                        <Route path="admin" element={<RequireRole allowed={["admin"]}><AdminDashboard /></RequireRole>} />
+                        <Route path="admin/users" element={<RequireRole allowed={["admin"]}><AdminUsers /></RequireRole>} />
+                        <Route path="admin/analytics" element={<RequireRole allowed={["admin"]}><AdminAnalytics /></RequireRole>} />
+                        <Route path="admin/reports" element={<RequireRole allowed={["admin"]}><AdminReports /></RequireRole>} />
 
-                        {/* Admin routes — each sidebar link → its own page */}
-                        <Route path="admin" element={<AdminDashboard />} />
-                        <Route path="admin/users" element={<AdminUsers />} />
-                        <Route path="admin/analytics" element={<AdminAnalytics />} />
-                        <Route path="admin/reports" element={<AdminReports />} />
-
-                        {/* Moderator routes — each sidebar link → its own page */}
-                        <Route path="moderator" element={<ModeratorDashboard />} />
-                        <Route path="moderator/flagged" element={<ModeratorFlagged />} />
-                        <Route path="moderator/discussions" element={<ModeratorDiscussions />} />
-                        <Route path="moderator/decisions" element={<ModeratorDecisions />} />
+                        {/* Moderator routes — protected by role */}
+                        <Route path="moderator" element={<RequireRole allowed={["moderator"]}><ModeratorDashboard /></RequireRole>} />
+                        <Route path="moderator/flagged" element={<RequireRole allowed={["moderator"]}><ModeratorFlagged /></RequireRole>} />
+                        <Route path="moderator/discussions" element={<RequireRole allowed={["moderator"]}><ModeratorDiscussions /></RequireRole>} />
+                        <Route path="moderator/decisions" element={<RequireRole allowed={["moderator"]}><ModeratorDecisions /></RequireRole>} />
                     </Route>
+
+                    <Route path="*" element={<Navigate to="/login" replace />} />
                 </Routes>
             </BrowserRouter>
         </AuthProvider>
