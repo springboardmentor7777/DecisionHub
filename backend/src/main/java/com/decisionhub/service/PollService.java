@@ -25,6 +25,7 @@ public class PollService {
     private final PollVoteRepository voteRepository;
     private final DecisionBoardService boardService;
     private final UserRepository userRepository;
+    private final NotificationService notificationService;
 
     @Transactional
     public PollResponse create(String email, Long boardId, CreatePollRequest request) {
@@ -108,6 +109,16 @@ public class PollService {
             vote.getSelections().add(selection);
         }
         voteRepository.save(vote);
+        if (!poll.getCreatedBy().getId().equals(voter.getId())) {
+            String message = poll.isAnonymous()
+                    ? "Your poll received a new vote."
+                    : voter.getName() + " voted in " + poll.getQuestion();
+            notificationService.create(
+                    poll.getCreatedBy(),
+                    "New poll vote",
+                    message,
+                    "POLL_VOTE");
+        }
     }
 
     @Transactional(readOnly = true)

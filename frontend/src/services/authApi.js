@@ -11,7 +11,7 @@ export class ApiError extends Error {
   }
 }
 
-async function request(path, { body, token } = {}) {
+async function request(path, { body, method, token } = {}) {
   const headers = { Accept: "application/json" };
 
   if (body !== undefined) {
@@ -25,7 +25,7 @@ async function request(path, { body, token } = {}) {
   let response;
   try {
     response = await fetch(`${API_BASE_URL}${path}`, {
-      method: body === undefined ? "GET" : "POST",
+      method: method ?? (body === undefined ? "GET" : "POST"),
       headers,
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     });
@@ -63,6 +63,14 @@ export function register(details) {
 
 export function getCurrentUser(token) {
   return request("/api/auth/me", { token });
+}
+
+export function updateProfile(token, profile) {
+  return request("/api/users/me", {
+    method: "PUT",
+    body: profile,
+    token,
+  });
 }
 
 export function requestPasswordReset(email) {

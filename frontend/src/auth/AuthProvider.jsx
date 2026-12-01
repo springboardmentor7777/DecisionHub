@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { AuthContext } from "./authContext.js";
 import {
   ApiError,
   getCurrentUser,
   login as loginRequest,
   register as registerRequest,
+  updateProfile as updateProfileRequest,
 } from "../services/authApi.js";
 
 const TOKEN_KEY = "decisionhub.accessToken";
@@ -76,6 +77,12 @@ export function AuthProvider({ children }) {
     setAuthError("");
   }
 
+  const updateProfile = useCallback(async (profile) => {
+    const updatedProfile = await updateProfileRequest(token, profile);
+    setUser(updatedProfile);
+    return updatedProfile;
+  }, [token]);
+
   function signOut() {
     sessionStorage.removeItem(TOKEN_KEY);
     setToken(null);
@@ -85,8 +92,8 @@ export function AuthProvider({ children }) {
   }
 
   const value = useMemo(
-    () => ({ authError, signIn, signOut, signUp, status, token, user }),
-    [authError, status, token, user],
+    () => ({ authError, signIn, signOut, signUp, status, token, updateProfile, user }),
+    [authError, status, token, updateProfile, user],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

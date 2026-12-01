@@ -1,0 +1,140 @@
+import { useEffect, useState } from "react";
+import { Bell, CheckCheck } from "lucide-react";
+import { useAuth } from "../../auth/useAuth.js";
+import {
+  listNotifications,
+  markAllNotificationsRead,
+  markNotificationRead,
+} from "../../services/decisionApi.js";
+
+function Notifications() {
+  const { token } = useAuth();
+  const [items, setItems] = useState([]);
+  const [unreadCount, setUnreadCount] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    listNotifications(token)
+      .then((response) => {
+        if (active) {
+          setItems(response.notifications);
+          setUnreadCount(response.unreadCount);
+          setError("");
+        }
+      })
+      .catch((requestError) => {
+        if (active) setError(requestError.message);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [token]);
+
+  async function handleRead(item) {
+    setBusy(true);
+    setError("");
+    try {
+      const updated = await markNotificationRead(token, item.id);
+      setItems((current) => current.map((notification) =>
+        notification.id === item.id ? updated : notification,
+      ));
+      setUnreadCount((count) => Math.max(0, count - (item.read ? 0 : 1)));
+    } catch (requestError) {
+      setError(requestError.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleReadAll() {
+    setBusy(true);
+    setError("");
+    try {
+      const response = await markAllNotificationsRead(token);
+      setItems(response.notifications);
+      setUnreadCount(response.unreadCount);
+    } catch (requestError) {
+      setError(requestError.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section className="min-h-full space-y-7 pb-8">
+      <div className="flex flex-wrap items-center justify-between gap-4 rounded-3xl bg-gradient-to-br from-amber-600 via-orange-600 to-rose-600 p-7 text-white shadow-xl sm:p-9">
+        <div>
+          <p className="text-sm font-medium text-orange-100">WORKSPACE / NOTIFICATIONS</p>
+          <h1 className="mt-3 text-3xl font-bold sm:text-4xl">Notifications</h1>
+          <p className="mt-2 text-sm text-orange-100">
+            {unreadCount} unread notification{unreadCount === 1 ? "" : "s"}
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={handleReadAll}
+          disabled={busy || unreadCount === 0}
+          className="inline-flex items-center gap-2 rounded-xl bg-white px-5 py-3 font-semibold text-orange-700 disabled:opacity-50"
+        >
+          <CheckCheck size={18} />
+          Mark all read
+        </button>
+      </div>
+
+      {error && (
+        <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+          {error}
+        </p>
+      )}
+
+      {loading ? (
+        <p className="rounded-2xl bg-white p-8 text-center text-slate-500">Loading notifications...</p>
+      ) : items.length ? (
+        <div className="space-y-3">
+          {items.map((item) => (
+            <article
+              key={item.id}
+              className={`flex items-start gap-4 rounded-2xl border p-5 ${
+                item.read ? "border-slate-200 bg-white" : "border-orange-200 bg-orange-50"
+              }`}
+            >
+              <Bell size={20} className={item.read ? "mt-1 text-slate-400" : "mt-1 text-orange-600"} />
+              <div className="min-w-0 flex-1">
+                <h2 className="font-semibold text-slate-900">{item.title}</h2>
+                <p className="mt-1 text-sm leading-6 text-slate-600">{item.message}</p>
+                <time className="mt-2 block text-xs text-slate-500">
+                  {new Date(item.createdAt).toLocaleString()}
+                </time>
+              </div>
+              {!item.read && (
+                <button
+                  type="button"
+                  onClick={() => handleRead(item)}
+                  disabled={busy}
+                  className="shrink-0 rounded-lg border border-orange-200 px-3 py-2 text-sm font-semibold text-orange-800 disabled:opacity-50"
+                >
+                  Mark read
+                </button>
+              )}
+            </article>
+          ))}
+        </div>
+      ) : (
+        <div className="rounded-3xl border border-slate-200 bg-white p-10 text-center">
+          <Bell size={40} className="mx-auto text-orange-600" />
+          <h2 className="mt-4 text-xl font-bold text-slate-900">You’re all caught up</h2>
+          <p className="mt-2 text-sm text-slate-500">Notifications about poll votes, comments, and community joins will appear here.</p>
+        </div>
+      )}
+    </section>
+  );
+}
+
+export default Notifications;

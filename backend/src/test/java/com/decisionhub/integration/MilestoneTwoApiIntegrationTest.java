@@ -114,6 +114,20 @@ class MilestoneTwoApiIntegrationTest {
         assertEquals(1, results.get("totalVotes").asInt());
         assertEquals(100.00, results.get("options").get(0).get("percentage").asDouble(), 0.001);
         assertFalse(results.has("voters"));
+
+        JsonNode notifications = get("/api/notifications", ownerHeaders, HttpStatus.OK);
+        assertEquals(1, notifications.get("unreadCount").asInt());
+        assertEquals("New poll vote",
+                notifications.get("notifications").get(0).get("title").asText());
+        assertFalse(notifications.get("notifications").get(0)
+                .get("message").asText().contains("poll-voter"));
+
+        JsonNode report = get("/api/decisions/" + boardId + "/report",
+                ownerHeaders, HttpStatus.OK);
+        assertEquals(1, report.get("pollCount").asInt());
+        assertEquals(1, report.get("totalVotes").asInt());
+        assertEquals(1, report.get("polls").get(0).get("options").get(0)
+                .get("votes").asInt());
     }
 
     @Test
@@ -136,6 +150,10 @@ class MilestoneTwoApiIntegrationTest {
         JsonNode members = get("/api/communities/" + communityId + "/members",
                 bearer(memberToken), HttpStatus.OK);
         assertEquals(2, members.size());
+        JsonNode notifications = get("/api/notifications", ownerHeaders, HttpStatus.OK);
+        assertEquals(1, notifications.get("unreadCount").asInt());
+        assertEquals("New community member",
+                notifications.get("notifications").get(0).get("title").asText());
 
         JsonNode filtered = get("/api/communities?category=Education",
                 bearer(memberToken), HttpStatus.OK);
@@ -148,6 +166,69 @@ class MilestoneTwoApiIntegrationTest {
                 ownerHeaders, HttpStatus.CREATED);
         get("/api/communities/" + privateCommunity.get("id").asLong(),
                 bearer(memberToken), HttpStatus.NOT_FOUND);
+    }
+
+    @Test
+    void supportsDiscussionsAnalyticsReportsNotificationsAndProfile() throws Exception {
+        String ownerToken = register("dashboard-owner");
+        HttpHeaders ownerHeaders = bearer(ownerToken);
+        JsonNode board = post("/api/decisions", Map.of(
+                "title", "Dashboard feature review",
+                "category", "Technology",
+                "visibility", "PUBLIC",
+                "options", List.of()), ownerHeaders, HttpStatus.CREATED);
+        long boardId = board.get("id").asLong();
+
+        String commenterToken = register("dashboard-commenter");
+        JsonNode comment = post("/api/decisions/" + boardId + "/comments",
+                Map.of("text", "A useful opening comment."),
+                bearer(commenterToken), HttpStatus.CREATED);
+        post("/api/decisions/" + boardId + "/comments", Map.of(
+                "text", "A reply from the board owner.",
+                "parentCommentId", comment.get("id").asLong()),
+                ownerHeaders, HttpStatus.CREATED);
+        post("/api/decisions/" + boardId + "/comments",
+                Map.of("text", "Another comment for notification testing."),
+                bearer(commenterToken), HttpStatus.CREATED);
+
+        JsonNode comments = get("/api/decisions/" + boardId + "/comments",
+                ownerHeaders, HttpStatus.OK);
+        assertEquals(3, comments.size());
+        assertEquals(comment.get("id").asLong(), comments.get(1).get("parentCommentId").asLong());
+
+        JsonNode analytics = get("/api/analytics/summary", ownerHeaders, HttpStatus.OK);
+        assertEquals(1, analytics.get("decisionBoards").asInt());
+        assertEquals(3, analytics.get("discussionComments").asInt());
+
+        JsonNode report = get("/api/decisions/" + boardId + "/report",
+                ownerHeaders, HttpStatus.OK);
+        assertEquals("Dashboard feature review", report.get("title").asText());
+        assertEquals(3, report.get("discussionComments").asInt());
+        assertEquals(0, report.get("pollCount").asInt());
+
+        JsonNode notifications = get("/api/notifications", ownerHeaders, HttpStatus.OK);
+        assertEquals(2, notifications.get("unreadCount").asInt());
+        long notificationId = notifications.get("notifications").get(0).get("id").asLong();
+        JsonNode readNotification = exchange(
+                "/api/notifications/" + notificationId + "/read",
+                HttpMethod.PATCH, null, ownerHeaders, HttpStatus.OK);
+        assertTrue(readNotification.get("read").asBoolean());
+        exchange("/api/notifications/read-all", HttpMethod.PATCH,
+                null, ownerHeaders, HttpStatus.OK);
+        JsonNode updatedNotifications = get("/api/notifications", ownerHeaders, HttpStatus.OK);
+        assertEquals(0, updatedNotifications.get("unreadCount").asInt());
+
+        JsonNode profile = exchange("/api/users/me", HttpMethod.PUT, Map.of(
+                "name", "Updated Dashboard Owner",
+                "bio", "DecisionHub test profile",
+                "interests", "Technology"),
+                ownerHeaders, HttpStatus.OK);
+        assertEquals("Updated Dashboard Owner", profile.get("name").asText());
+
+        exchange("/api/decisions/" + boardId + "/comments/" + comment.get("id").asLong(),
+                HttpMethod.DELETE, null, ownerHeaders, HttpStatus.NO_CONTENT);
+        assertEquals(1, get("/api/decisions/" + boardId + "/comments",
+                ownerHeaders, HttpStatus.OK).size());
     }
 
     private String register(String prefix) throws Exception {

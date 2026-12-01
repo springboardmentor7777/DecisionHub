@@ -44,7 +44,8 @@ class PollVotingTest {
         when(votes.existsByPollIdAndVoterId(2L, 4L)).thenReturn(true);
 
         PollService service = new PollService(
-                polls, mock(PollOptionRepository.class), votes, boards, users);
+                polls, mock(PollOptionRepository.class), votes, boards, users,
+                mock(NotificationService.class));
 
         assertThrows(BadRequestException.class,
                 () -> service.castVote("voter@example.com", 2L,

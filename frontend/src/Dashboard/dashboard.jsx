@@ -4,6 +4,12 @@ import DecisionBoards from "./pages/DecisionBoards.jsx";
 import OptionComparison from "./pages/OptionComparison.jsx";
 import PollsVoting from "./pages/PollsVoting.jsx";
 import Communities from "./pages/Communities.jsx";
+import Analytics from "./pages/Analytics.jsx";
+import Discussions from "./pages/Discussions.jsx";
+import MyProfile from "./pages/MyProfile.jsx";
+import Notifications from "./pages/Notifications.jsx";
+import Overview from "./pages/Overview.jsx";
+import Reports from "./pages/Reports.jsx";
 
 function Dashboard({ onLogout, user }) {
   const [activePage, setActivePage] = useState("Overview");
@@ -84,7 +90,12 @@ function Dashboard({ onLogout, user }) {
 
           <div className="dh-top-right">
             <input placeholder="Search decisions..." />
-            <button type="button" className="dh-bell">
+            <button
+              type="button"
+              className="dh-bell"
+              aria-label="Open notifications"
+              onClick={() => setActivePage("Notifications")}
+            >
               ♧
             </button>
             <div className="dh-avatar">{avatar}</div>
@@ -100,52 +111,18 @@ function Dashboard({ onLogout, user }) {
             <PollsVoting />
           ) : activePage === "Communities" ? (
             <Communities />
+          ) : activePage === "Discussions" ? (
+            <Discussions />
+          ) : activePage === "Analytics" ? (
+            <Analytics />
+          ) : activePage === "Notifications" ? (
+            <Notifications />
+          ) : activePage === "Reports" ? (
+            <Reports />
+          ) : activePage === "My Profile" ? (
+            <MyProfile />
           ) : (
-            <>
-              <div className="dh-welcome">
-                <div>
-                  <h1>Welcome back! 👋</h1>
-                  <p>
-                    Here's what's happening with your decisions today.
-                  </p>
-                </div>
-
-                <button className="dh-create" type="button">
-                  + Create Decision
-                </button>
-              </div>
-
-              <div className="dh-stats">
-                <div className="dh-card">
-                  <span>Total Decisions</span>
-                  <h2>0</h2>
-                  <small>Across all categories</small>
-                </div>
-
-                <div className="dh-card">
-                  <span>Active Polls</span>
-                  <h2>0</h2>
-                  <small>Currently accepting votes</small>
-                </div>
-
-                <div className="dh-card">
-                  <span>Communities</span>
-                  <h2>0</h2>
-                  <small>Groups you're connected to</small>
-                </div>
-
-                <div className="dh-card">
-                  <span>Votes Received</span>
-                  <h2>0</h2>
-                  <small>Total participation</small>
-                </div>
-              </div>
-
-              <div className="dh-section">
-                <h2>Recent Decisions</h2>
-                <p>Your latest decision boards will appear here.</p>
-              </div>
-            </>
+            <Overview onCreateDecision={() => setActivePage("My Decisions")} />
           )}
         </section>
       </main>

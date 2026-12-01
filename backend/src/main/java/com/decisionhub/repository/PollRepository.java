@@ -7,4 +7,7 @@ import java.util.List;
 
 public interface PollRepository extends JpaRepository<Poll, Long> {
     List<Poll> findAllByBoardIdOrderByCreatedAtDesc(Long boardId);
+    long countByCreatedBy_Email(String email);
+    long countByCreatedBy_EmailAndActiveTrue(String email);
+    List<Poll> findAllByCreatedBy_EmailOrderByCreatedAtDesc(String email);
 }

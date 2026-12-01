@@ -1,0 +1,52 @@
+package com.decisionhub.service;
+
+import com.decisionhub.dto.NotificationDtos.NotificationListResponse;
+import com.decisionhub.dto.NotificationDtos.NotificationResponse;
+import com.decisionhub.entity.User;
+import com.decisionhub.entity.UserNotification;
+import com.decisionhub.exception.ResourceNotFoundException;
+import com.decisionhub.repository.UserNotificationRepository;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+@RequiredArgsConstructor
+public class NotificationService {
+    private final UserNotificationRepository notificationRepository;
+
+    @Transactional
+    public void create(User recipient, String title, String message, String type) {
+        UserNotification notification = new UserNotification();
+        notification.setRecipient(recipient);
+        notification.setTitle(title);
+        notification.setMessage(message);
+        notification.setType(type);
+        notificationRepository.save(notification);
+    }
+
+    @Transactional(readOnly = true)
+    public NotificationListResponse list(String email) {
+        return new NotificationListResponse(
+                notificationRepository.findAllByRecipient_EmailOrderByCreatedAtDesc(email)
+                        .stream().map(NotificationResponse::from).toList(),
+                notificationRepository.countByRecipient_EmailAndReadFalse(email));
+    }
+
+    @Transactional
+    public NotificationResponse markRead(String email, Long notificationId) {
+        UserNotification notification = notificationRepository
+                .findByIdAndRecipient_Email(notificationId, email)
+                .orElseThrow(() -> new ResourceNotFoundException("Notification not found"));
+        notification.setRead(true);
+        return NotificationResponse.from(notificationRepository.save(notification));
+    }
+
+    @Transactional
+    public NotificationListResponse markAllRead(String email) {
+        var unread = notificationRepository.findAllByRecipient_EmailAndReadFalse(email);
+        unread.forEach(notification -> notification.setRead(true));
+        notificationRepository.saveAll(unread);
+        return list(email);
+    }
+}

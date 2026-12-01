@@ -20,6 +20,7 @@ public class CommunityService {
     private final CommunityRepository communityRepository;
     private final CommunityMembershipRepository membershipRepository;
     private final UserRepository userRepository;
+    private final NotificationService notificationService;
 
     @Transactional
     public CommunityResponse create(String email, CommunityRequest request) {
@@ -91,7 +92,15 @@ public class CommunityService {
         if (community.getVisibility() == BoardVisibility.PRIVATE) {
             throw new ForbiddenException("This community is private");
         }
-        return MemberResponse.from(addMember(community, user, CommunityRole.MEMBER));
+        CommunityMembership added = addMember(community, user, CommunityRole.MEMBER);
+        if (!community.getCreatedBy().getId().equals(user.getId())) {
+            notificationService.create(
+                    community.getCreatedBy(),
+                    "New community member",
+                    user.getName() + " joined " + community.getName(),
+                    "COMMUNITY");
+        }
+        return MemberResponse.from(added);
     }
 
     @Transactional

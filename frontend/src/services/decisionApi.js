@@ -125,3 +125,42 @@ export function leaveCommunity(token, communityId) {
 export function listCommunityMembers(token, communityId) {
   return request(`/api/communities/${communityId}/members`, token);
 }
+
+export function listDiscussionComments(token, decisionId) {
+  return request(`/api/decisions/${decisionId}/comments`, token);
+}
+
+export function createDiscussionComment(token, decisionId, comment) {
+  return request(`/api/decisions/${decisionId}/comments`, token, {
+    method: "POST",
+    body: comment,
+  });
+}
+
+export function deleteDiscussionComment(token, decisionId, commentId) {
+  return request(`/api/decisions/${decisionId}/comments/${commentId}`, token, {
+    method: "DELETE",
+  });
+}
+
+export function getAnalyticsSummary(token) {
+  return request("/api/analytics/summary", token);
+}
+
+export function listNotifications(token) {
+  return request("/api/notifications", token);
+}
+
+export function markNotificationRead(token, notificationId) {
+  return request(`/api/notifications/${notificationId}/read`, token, {
+    method: "PATCH",
+  });
+}
+
+export function markAllNotificationsRead(token) {
+  return request("/api/notifications/read-all", token, { method: "PATCH" });
+}
+
+export function getDecisionReport(token, decisionId) {
+  return request(`/api/decisions/${decisionId}/report`, token);
+}

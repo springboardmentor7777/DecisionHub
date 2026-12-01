@@ -8,5 +8,8 @@ import java.util.Optional;
 
 public interface DecisionBoardRepository extends JpaRepository<DecisionBoard, Long> {
     List<DecisionBoard> findAllByOrderByCreatedAtDesc();
+    long countByCreatedBy_Email(String email);
+    long countByCreatedBy_EmailAndStatusIgnoreCase(String email, String status);
+    List<DecisionBoard> findAllByCreatedBy_EmailOrderByCreatedAtDesc(String email);
     Optional<DecisionBoard> findByIdAndCreatedByEmail(Long id, String email);
 }
