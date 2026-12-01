@@ -268,6 +268,7 @@ class CommentServiceTest {
         c2.setCommentId(2L);
         c2.setCreatedAt(LocalDateTime.of(2025, 1, 1, 10, 0));
 
+        when(decisionRepository.findById(10L)).thenReturn(Optional.of(decision));
         when(commentRepository.findByDecision_DecisionIdOrderByCreatedAtAsc(10L))
                 .thenReturn(List.of(c1, c2));
 
@@ -286,6 +287,7 @@ class CommentServiceTest {
     @DisplayName("getComments() returns empty list when no comments exist for the decision")
     void getComments_noComments_returnsEmptyList() {
 
+        when(decisionRepository.findById(10L)).thenReturn(Optional.of(decision));
         when(commentRepository.findByDecision_DecisionIdOrderByCreatedAtAsc(10L))
                 .thenReturn(Collections.emptyList());
 

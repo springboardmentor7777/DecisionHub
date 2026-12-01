@@ -4,6 +4,8 @@ package com.decisionhub.service;
 import com.decisionhub.dto.DecisionResultsResponse;
 import com.decisionhub.entity.*;
 import com.decisionhub.repository.*;
+import com.decisionhub.security.DecisionAccess;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
@@ -51,6 +53,7 @@ public class VoteService {
 
         Decision decision = decisionRepository.findById(decisionId)
                 .orElseThrow(() -> new IllegalArgumentException("Decision not found"));
+        DecisionAccess.requireView(decision);
 
         if (decision.getStatus() != null && !"OPEN".equals(decision.getStatus())) {
             throw new IllegalStateException("Voting is closed for this decision");
@@ -105,9 +108,11 @@ public class VoteService {
         return voteRepository.save(vote);
     }
 
+    @Transactional(readOnly = true)
     public DecisionResultsResponse getResults(Long decisionId) {
         Decision decision = decisionRepository.findById(decisionId)
                 .orElseThrow(() -> new IllegalArgumentException("Decision not found"));
+        DecisionAccess.requireView(decision);
         long totalVotes = voteRepository.countByDecision_DecisionId(decisionId);
         Object[] ratingSummary = voteRepository.summarizeRatingsByDecisionId(decisionId);
         double average = ((Number) ratingSummary[0]).doubleValue();

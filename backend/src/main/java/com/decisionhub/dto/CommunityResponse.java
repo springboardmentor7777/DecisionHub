@@ -8,6 +8,7 @@ public class CommunityResponse {
     private Long communityId;
     private String communityName;
     private String description;
+    private String category;
     private String createdByEmail;
     private LocalDateTime createdAt;
 
@@ -17,9 +18,16 @@ public class CommunityResponse {
     public CommunityResponse(Long communityId, String communityName,
                              String description, String createdByEmail,
                              LocalDateTime createdAt) {
+        this(communityId, communityName, description, "General", createdByEmail, createdAt);
+    }
+
+    public CommunityResponse(Long communityId, String communityName,
+                             String description, String category,
+                             String createdByEmail, LocalDateTime createdAt) {
         this.communityId = communityId;
         this.communityName = communityName;
         this.description = description;
+        this.category = category;
         this.createdByEmail = createdByEmail;
         this.createdAt = createdAt;
     }
@@ -46,6 +54,14 @@ public class CommunityResponse {
 
     public void setDescription(String description) {
         this.description = description;
+    }
+
+    public String getCategory() {
+        return category;
+    }
+
+    public void setCategory(String category) {
+        this.category = category;
     }
 
     public String getCreatedByEmail() {

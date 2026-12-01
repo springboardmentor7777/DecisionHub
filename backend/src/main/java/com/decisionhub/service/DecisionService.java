@@ -6,11 +6,16 @@ import com.decisionhub.repository.*;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.PageImpl;
 import org.springframework.stereotype.Service;
 import org.springframework.security.core.context.SecurityContextHolder;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import org.springframework.http.HttpStatus;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+import com.decisionhub.security.DecisionAccess;
 
 @Service
 public class DecisionService {
@@ -71,24 +76,29 @@ public class DecisionService {
         return decisionRepository.save(decision);
     }
 
-    // B10 — Pageable overload
+    // B10 — Pageable overload, filtered with the same visibility rule as the list API.
+    @Transactional(readOnly = true)
     public Page<Decision> getAllDecisions(Pageable pageable) {
-        return decisionRepository.findAll(pageable);
+        List<Decision> visible = decisionRepository.findAll().stream()
+                .filter(DecisionAccess::canView).toList();
+        int start = (int) Math.min(pageable.getOffset(), visible.size());
+        int end = Math.min(start + pageable.getPageSize(), visible.size());
+        return new PageImpl<>(visible.subList(start, end), pageable, visible.size());
     }
 
+    @Transactional(readOnly = true)
     public List<Decision> getAllDecisions() {
-        // Return only PUBLIC and ANONYMOUS decisions in the public list.
-        // PRIVATE decisions are only visible to their creator.
-        String email = SecurityContextHolder.getContext().getAuthentication().getName();
         return decisionRepository.findAll().stream()
-                .filter(d -> !"PRIVATE".equals(d.getVisibility())
-                        || (d.getCreatedBy() != null && d.getCreatedBy().getEmail().equals(email)))
+                .filter(DecisionAccess::canView)
                 .collect(java.util.stream.Collectors.toList());
     }
 
+    @Transactional(readOnly = true)
     public Decision getDecisionById(Long id) {
-        return decisionRepository.findById(id)
-                .orElseThrow(() -> new IllegalArgumentException("Decision not found"));
+        Decision decision = decisionRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Decision not found"));
+        DecisionAccess.requireView(decision);
+        return decision;
     }
 
     public Decision updateDecision(Long id, String title, String description,
@@ -124,5 +134,23 @@ public class DecisionService {
         }
 
         return decisionRepository.save(decision);
+    }
+    @Transactional
+    public void deleteDecision(Long id) {
+        Decision decision = decisionRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND, "Decision not found"));
+
+        String currentEmail = SecurityContextHolder.getContext()
+                .getAuthentication().getName();
+
+        if (decision.getCreatedBy() == null
+                || !decision.getCreatedBy().getEmail().equals(currentEmail)) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "You are not the owner of this decision");
+        }
+
+        decisionRepository.delete(decision);
     }
 }

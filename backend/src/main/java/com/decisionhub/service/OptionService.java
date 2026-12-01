@@ -6,6 +6,8 @@ import com.decisionhub.entity.Option;
 import com.decisionhub.repository.DecisionRepository;
 import com.decisionhub.repository.OptionRepository;
 import com.decisionhub.repository.VoteRepository;
+import com.decisionhub.security.DecisionAccess;
+import org.springframework.transaction.annotation.Transactional;
 
 import org.springframework.stereotype.Service;
 
@@ -33,6 +35,7 @@ public class OptionService {
     public Option addOption(Long decisionId, String optionText) {
         Decision decision = decisionRepository.findById(decisionId)
                 .orElseThrow(() -> new IllegalArgumentException("Decision not found"));
+        DecisionAccess.requireView(decision);
 
         Option option = new Option();
         option.setDecision(decision);
@@ -46,10 +49,11 @@ public class OptionService {
      * Returns all options for a decision as raw entities.
      * Preserved for callers that need the entity (e.g. POST single-option path).
      */
+    @Transactional(readOnly = true)
     public List<Option> getOptionsForDecision(Long decisionId) {
-        if (!decisionRepository.existsById(decisionId)) {
-            throw new IllegalArgumentException("Decision not found");
-        }
+        Decision decision = decisionRepository.findById(decisionId)
+                .orElseThrow(() -> new IllegalArgumentException("Decision not found"));
+        DecisionAccess.requireView(decision);
         return optionRepository.findByDecision_DecisionIdOrderByCreatedAtAsc(decisionId);
     }
 

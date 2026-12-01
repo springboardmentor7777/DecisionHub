@@ -3,6 +3,10 @@ package com.decisionhub.service;
 
 import com.decisionhub.entity.*;
 import com.decisionhub.repository.*;
+import com.decisionhub.security.DecisionAccess;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.stereotype.Service;
 import org.springframework.security.core.context.SecurityContextHolder;
 import java.time.LocalDateTime;
@@ -32,6 +36,7 @@ public class CommentService {
 
         Decision decision = decisionRepository.findById(decisionId)
                 .orElseThrow(() -> new RuntimeException("Decision not found"));
+        DecisionAccess.requireView(decision);
 
         Comment comment = new Comment();
         comment.setUser(user);
@@ -53,7 +58,11 @@ public class CommentService {
         return commentRepository.save(comment);
     }
 
+    @Transactional(readOnly = true)
     public List<Comment> getComments(Long decisionId) {
+        Decision decision = decisionRepository.findById(decisionId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Decision not found"));
+        DecisionAccess.requireView(decision);
         return commentRepository.findByDecision_DecisionIdOrderByCreatedAtAsc(decisionId);
     }
 }

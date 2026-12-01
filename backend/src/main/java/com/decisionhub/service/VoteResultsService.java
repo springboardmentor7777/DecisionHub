@@ -7,6 +7,8 @@ import com.decisionhub.entity.Vote;
 import com.decisionhub.repository.DecisionRepository;
 import com.decisionhub.repository.OptionRepository;
 import com.decisionhub.repository.VoteRepository;
+import com.decisionhub.security.DecisionAccess;
+import org.springframework.transaction.annotation.Transactional;
 
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
@@ -32,25 +34,15 @@ public class VoteResultsService {
 
     /**
      * Returns full vote results for a decision.
-     * For PRIVATE decisions, only the creator may access results.
+     * For PRIVATE decisions, the creator and community members may access results.
      * For ANONYMOUS decisions, voter identities are not exposed (already
      *   the case — this API never returns voter names, only counts).
      */
+    @Transactional(readOnly = true)
     public VoteResultsResponse getResults(Long decisionId) {
         Decision decision = decisionRepo.findById(decisionId)
                 .orElseThrow(() -> new IllegalArgumentException("Decision not found"));
-
-        // Privacy: PRIVATE decisions restricted to creator
-        if ("PRIVATE".equals(decision.getVisibility())) {
-            String currentEmail = SecurityContextHolder.getContext()
-                    .getAuthentication().getName();
-            if (decision.getCreatedBy() == null
-                    || !decision.getCreatedBy().getEmail().equals(currentEmail)) {
-                throw new org.springframework.web.server.ResponseStatusException(
-                        org.springframework.http.HttpStatus.FORBIDDEN,
-                        "You do not have permission to view this poll's results");
-            }
-        }
+        DecisionAccess.requireView(decision);
 
         VoteResultsResponse response = new VoteResultsResponse();
         response.setDecisionId(decision.getDecisionId());

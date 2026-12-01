@@ -78,6 +78,11 @@ public class DecisionController {
 
         return ResponseEntity.ok(toResponse(decision));
     }
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> deleteDecision(@PathVariable Long id) {
+        decisionService.deleteDecision(id);
+        return ResponseEntity.noContent().build();
+    }
 
     private LocalDateTime parseDateTime(String raw) {
         if (raw == null || raw.isBlank()) return null;

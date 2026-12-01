@@ -3,6 +3,8 @@ package com.decisionhub.entity;
 
 import jakarta.persistence.*;
 import java.time.LocalDateTime;
+import java.util.HashSet;
+import java.util.Set;
 
 @Entity
 @Table(name = "communities")
@@ -18,6 +20,16 @@ public class Community {
 
     @Column(columnDefinition = "TEXT")
     private String description;
+
+    @Column(name = "category", nullable = false, length = 50)
+    private String category = "General";
+
+    @ManyToMany(fetch = FetchType.LAZY)
+    @JoinTable(
+            name = "community_members",
+            joinColumns = @JoinColumn(name = "community_id"),
+            inverseJoinColumns = @JoinColumn(name = "user_id"))
+    private Set<User> members = new HashSet<>();
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "created_by")
@@ -51,6 +63,22 @@ public class Community {
 
     public void setDescription(String description) {
         this.description = description;
+    }
+
+    public String getCategory() {
+        return category;
+    }
+
+    public void setCategory(String category) {
+        this.category = category;
+    }
+
+    public Set<User> getMembers() {
+        return members;
+    }
+
+    public void setMembers(Set<User> members) {
+        this.members = members;
     }
 
     public User getCreatedBy() {

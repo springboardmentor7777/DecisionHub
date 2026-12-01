@@ -12,6 +12,9 @@ public class CommunityRequest {
 
     private String description;
 
+    @Size(max = 50, message = "Category cannot exceed 50 characters")
+    private String category = "General";
+
     public CommunityRequest() {
     }
 
@@ -29,5 +32,13 @@ public class CommunityRequest {
 
     public void setDescription(String description) {
         this.description = description;
+    }
+
+    public String getCategory() {
+        return category;
+    }
+
+    public void setCategory(String category) {
+        this.category = category;
     }
 }
