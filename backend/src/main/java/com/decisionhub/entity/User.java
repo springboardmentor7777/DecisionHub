@@ -37,7 +37,7 @@ private String bio;
 @Column(length = 255)
 private String interests;
 
-    @Transient
+    @Column(nullable = false)
     @Builder.Default
     private boolean enabled = true;
 

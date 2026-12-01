@@ -1,0 +1,69 @@
+const API_BASE_URL = (
+  import.meta.env.VITE_API_BASE_URL || "http://localhost:8080"
+).replace(/\/+$/, "");
+
+async function request(path, token, { method = "GET", body } = {}) {
+  const headers = { Accept: "application/json" };
+  if (token) {
+    headers.Authorization = `Bearer ${token}`;
+  }
+  if (body !== undefined) {
+    headers["Content-Type"] = "application/json";
+  }
+
+  let response;
+  try {
+    response = await fetch(`${API_BASE_URL}${path}`, {
+      method,
+      headers,
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    });
+  } catch (error) {
+    throw new Error(
+      `Could not connect to the backend at ${API_BASE_URL}. Check that the backend is running.`,
+      { cause: error },
+    );
+  }
+
+  const text = await response.text();
+  const data = text ? JSON.parse(text) : null;
+  if (!response.ok) {
+    const fieldErrors = data?.fieldErrors ?? {};
+    const details = Object.entries(fieldErrors)
+      .map(([field, message]) => `${field}: ${message}`)
+      .join(". ");
+    throw new Error(details || data?.message || `Request failed (${response.status}).`);
+  }
+
+  return data;
+}
+
+export function listDecisionBoards(token) {
+  return request("/api/decisions", token);
+}
+
+export function createDecisionBoard(token, board) {
+  return request("/api/decisions", token, { method: "POST", body: board });
+}
+
+export function deleteDecisionBoard(token, boardId) {
+  return request(`/api/decisions/${boardId}`, token, { method: "DELETE" });
+}
+
+export function replaceDecisionFactors(token, boardId, factors) {
+  return request(`/api/decisions/${boardId}/factors`, token, {
+    method: "PUT",
+    body: factors,
+  });
+}
+
+export function saveOptionScores(token, boardId, optionId, scores) {
+  return request(`/api/decisions/${boardId}/options/${optionId}/scores`, token, {
+    method: "PUT",
+    body: { scores },
+  });
+}
+
+export function getDecisionComparison(token, boardId) {
+  return request(`/api/decisions/${boardId}/comparison`, token);
+}
