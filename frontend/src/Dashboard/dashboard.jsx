@@ -2,6 +2,8 @@
 import { useState } from "react";
 import DecisionBoards from "./pages/DecisionBoards.jsx";
 import OptionComparison from "./pages/OptionComparison.jsx";
+import PollsVoting from "./pages/PollsVoting.jsx";
+import Communities from "./pages/Communities.jsx";
 
 function Dashboard({ onLogout, user }) {
   const [activePage, setActivePage] = useState("Overview");
@@ -94,6 +96,10 @@ function Dashboard({ onLogout, user }) {
             <DecisionBoards />
           ) : activePage === "Compare Options" ? (
             <OptionComparison />
+          ) : activePage === "Polls & Voting" ? (
+            <PollsVoting />
+          ) : activePage === "Communities" ? (
+            <Communities />
           ) : (
             <>
               <div className="dh-welcome">

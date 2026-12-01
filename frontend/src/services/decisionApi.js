@@ -67,3 +67,61 @@ export function saveOptionScores(token, boardId, optionId, scores) {
 export function getDecisionComparison(token, boardId) {
   return request(`/api/decisions/${boardId}/comparison`, token);
 }
+
+export function listDecisionPolls(token, boardId) {
+  return request(`/api/decisions/${boardId}/polls`, token);
+}
+
+export function createDecisionPoll(token, boardId, poll) {
+  return request(`/api/decisions/${boardId}/polls`, token, {
+    method: "POST",
+    body: poll,
+  });
+}
+
+export function castPollVote(token, pollId, vote) {
+  return request(`/api/polls/${pollId}/votes`, token, {
+    method: "POST",
+    body: vote,
+  });
+}
+
+export function getPollResults(token, pollId) {
+  return request(`/api/polls/${pollId}/results`, token);
+}
+
+export function closeDecisionPoll(token, pollId) {
+  return request(`/api/polls/${pollId}/close`, token, { method: "PATCH" });
+}
+
+export function listCommunities(token) {
+  return request("/api/communities", token);
+}
+
+export function getCommunity(token, communityId) {
+  return request(`/api/communities/${communityId}`, token);
+}
+
+export function createCommunity(token, community) {
+  return request("/api/communities", token, {
+    method: "POST",
+    body: community,
+  });
+}
+
+export function joinCommunity(token, communityId) {
+  return request(`/api/communities/${communityId}/join`, token, {
+    method: "POST",
+    body: {},
+  });
+}
+
+export function leaveCommunity(token, communityId) {
+  return request(`/api/communities/${communityId}/members/me`, token, {
+    method: "DELETE",
+  });
+}
+
+export function listCommunityMembers(token, communityId) {
+  return request(`/api/communities/${communityId}/members`, token);
+}

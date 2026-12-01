@@ -9,6 +9,7 @@ import {
   X,
 } from "lucide-react";
 import { useAuth } from "../../auth/useAuth.js";
+import { getCurrentUser } from "../../services/authApi.js";
 import {
   createDecisionBoard,
   deleteDecisionBoard,
@@ -41,7 +42,11 @@ function DecisionBoards() {
     setLoading(true);
     setError("");
     try {
-      setBoards(await listDecisionBoards(token));
+      const [profile, items] = await Promise.all([
+        getCurrentUser(token),
+        listDecisionBoards(token),
+      ]);
+      setBoards(items.filter((board) => board.ownerId === profile.id));
     } catch (requestError) {
       setError(requestError.message);
     } finally {
@@ -51,10 +56,10 @@ function DecisionBoards() {
 
   useEffect(() => {
     let active = true;
-    listDecisionBoards(token)
-      .then((items) => {
+    Promise.all([getCurrentUser(token), listDecisionBoards(token)])
+      .then(([profile, items]) => {
         if (active) {
-          setBoards(items);
+          setBoards(items.filter((board) => board.ownerId === profile.id));
           setError("");
         }
       })
