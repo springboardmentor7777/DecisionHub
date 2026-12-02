@@ -2,14 +2,42 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Plus, Trash2, ChevronLeft, CheckCircle2 } from "lucide-react";
-import { useBoards } from "../../hooks/useBoards";
+import { decisionApi, optionApi } from "../../api/domain";
 
 const CATEGORIES = ["Tech", "Social", "Work", "Lifestyle", "Education", "Finance", "Health", "Other"];
 const DURATIONS = ["1 day", "3 days", "1 week", "2 weeks", "1 month"];
+function getEndsAt(duration) {
+    const date = new Date();
 
+    switch (duration) {
+        case "1 day":
+            date.setDate(date.getDate() + 1);
+            break;
+        case "3 days":
+            date.setDate(date.getDate() + 3);
+            break;
+        case "1 week":
+            date.setDate(date.getDate() + 7);
+            break;
+        case "2 weeks":
+            date.setDate(date.getDate() + 14);
+            break;
+        case "1 month":
+            date.setMonth(date.getMonth() + 1);
+            break;
+        default:
+            return null;
+    }
+
+    const pad = (value) => String(value).padStart(2, "0");
+
+    // Local date/time without Z, as required by Java LocalDateTime
+    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
+}
 export default function CreateBoard() {
     const navigate = useNavigate();
-    const { addBoard } = useBoards();
+    const [isSaving, setIsSaving] = useState(false);
+    const [apiError, setApiError] = useState("");
     const [submitted, setSubmitted] = useState(false);
 
     const initialForm = {
@@ -69,13 +97,60 @@ export default function CreateBoard() {
         return Object.keys(e).length === 0;
     };
 
-    const handleSubmit = (e) => {
+    const handleSubmit = async (e) => {
         e.preventDefault();
 
         if (!validate()) return;
 
-        addBoard(form);
-        setSubmitted(true);
+        setIsSaving(true);
+        setApiError("");
+
+        let createdDecisionId = null;
+
+        try {
+            // 1. Create the Decision
+            const decisionResponse = await decisionApi.create({
+                title: form.title.trim(),
+                description: form.description.trim(),
+                pollType: "SINGLE_CHOICE",
+                visibility: form.visibility.toUpperCase(),
+                endsAt: getEndsAt(form.duration),
+            });
+
+            createdDecisionId = decisionResponse.data.decisionId;
+
+            if (!createdDecisionId) {
+                throw new Error("Decision was created, but no decision ID was returned.");
+            }
+
+            // 2. Save each option
+            const filledOptions = form.options
+                .map((option) => option.trim())
+                .filter(Boolean);
+
+            for (const option of filledOptions) {
+                await optionApi.add(createdDecisionId, option);
+            }
+
+            // 3. Show success only after all options are saved
+            setSubmitted(true);
+        } catch (error) {
+            const message =
+                error.response?.data?.message ||
+                error.response?.data?.error ||
+                error.message ||
+                "Something went wrong.";
+
+            if (createdDecisionId) {
+                setApiError(
+                    `Decision ${createdDecisionId} was created, but saving its options failed. Please share this error before trying again. Details: ${message}`
+                );
+            } else {
+                setApiError(message);
+            }
+        } finally {
+            setIsSaving(false);
+        }
     };
 
     if (submitted) {
@@ -106,6 +181,7 @@ export default function CreateBoard() {
                             setSubmitted(false);
                             setForm(initialForm);
                             setErrors({});
+                            setApiError("");
                         }}
                         className="rounded-xl border border-plum/12 bg-white px-5 py-2.5 text-sm font-semibold text-plum transition hover:border-plum/25"
                     >
@@ -221,8 +297,8 @@ export default function CreateBoard() {
                                         type="button"
                                         onClick={() => set("category", cat)}
                                         className={`rounded-lg border px-3 py-1.5 text-xs font-semibold transition ${form.category === cat
-                                                ? "border-sunset bg-sunset/10 text-sunset"
-                                                : "border-plum/10 bg-white text-plum/60 hover:border-sunset/40 hover:text-sunset"
+                                            ? "border-sunset bg-sunset/10 text-sunset"
+                                            : "border-plum/10 bg-white text-plum/60 hover:border-sunset/40 hover:text-sunset"
                                             }`}
                                     >
                                         {cat}
@@ -250,8 +326,8 @@ export default function CreateBoard() {
                                         type="button"
                                         onClick={() => set("duration", d)}
                                         className={`rounded-lg border px-3 py-1.5 text-xs font-semibold transition ${form.duration === d
-                                                ? "border-orange bg-orange/10 text-orange"
-                                                : "border-plum/10 bg-white text-plum/60 hover:border-orange/40 hover:text-orange"
+                                            ? "border-orange bg-orange/10 text-orange"
+                                            : "border-plum/10 bg-white text-plum/60 hover:border-orange/40 hover:text-orange"
                                             }`}
                                     >
                                         {d}
@@ -358,11 +434,17 @@ export default function CreateBoard() {
 
                     <button
                         type="submit"
-                        className="rounded-xl bg-gradient-to-r from-sunset to-orange px-6 py-3 text-sm font-semibold text-white shadow-lg shadow-sunset/25 transition hover:brightness-105 active:scale-[0.99]"
+                        disabled={isSaving}
+                        className="rounded-xl bg-gradient-to-r from-sunset to-orange px-6 py-3 text-sm font-semibold text-white shadow-lg shadow-sunset/25 transition hover:brightness-105 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60"
                     >
-                        Create Board
+                        {isSaving ? "Creating Board..." : "Create Board"}
                     </button>
                 </div>
+                {apiError && (
+                    <div className="rounded-xl border border-coral/20 bg-coral/5 p-4 text-sm text-coral">
+                        {apiError}
+                    </div>
+                )}
             </form>
         </div>
     );

@@ -59,6 +59,7 @@ export const communityApi = {
 
 // ── Decisions ────────────────────────────────────────────────────────────────
 
+
 export const decisionApi = {
   // Create a decision
   create: (payload) =>
@@ -75,7 +76,12 @@ export const decisionApi = {
   // Update a decision
   update: (id, payload) =>
     api.put(`/api/decisions/${id}`, payload),
+
+  // Delete a decision
+  delete: (id) =>
+    api.delete(`/api/decisions/${id}`),
 };
+
 
 // ── Options ──────────────────────────────────────────────────────────────────
 

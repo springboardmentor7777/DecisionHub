@@ -3,6 +3,8 @@ import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { ArrowLeft, Users, Plus } from "lucide-react";
 
+import { communityApi } from "../../../api/domain";
+
 const categories = [
     "Career",
     "Education",
@@ -22,8 +24,9 @@ export default function CreateCommunity() {
     });
 
     const [error, setError] = useState("");
+    const [loading, setLoading] = useState(false);
 
-    const handleSubmit = (e) => {
+    const handleSubmit = async (e) => {
         e.preventDefault();
 
         const name = form.name.trim();
@@ -34,27 +37,24 @@ export default function CreateCommunity() {
             return;
         }
 
+        setLoading(true);
+        setError("");
+
         try {
-            const savedCommunities = JSON.parse(
-                localStorage.getItem("dh_communities") || "[]"
-            );
-
-            const newCommunity = {
-                id: Date.now(),
+            await communityApi.create(
                 name,
-                category: form.category,
                 description,
-                members: 0,
-            };
-
-            localStorage.setItem(
-                "dh_communities",
-                JSON.stringify([newCommunity, ...savedCommunities])
+                form.category
             );
 
             navigate("/dashboard/communities");
-        } catch {
-            setError("Unable to save community. Please try again.");
+        } catch (err) {
+            setError(
+                err.response?.data?.message ||
+                "Unable to create community. Please try again."
+            );
+        } finally {
+            setLoading(false);
         }
     };
 
@@ -98,6 +98,7 @@ export default function CreateCommunity() {
                         }}
                         placeholder="Enter community name"
                         maxLength={60}
+                        required
                         className="w-full rounded-xl border border-plum/10 bg-white px-4 py-3 text-sm text-plum outline-none transition focus:border-plum"
                     />
                 </div>
@@ -112,6 +113,7 @@ export default function CreateCommunity() {
                             setForm({ ...form, category: e.target.value });
                             setError("");
                         }}
+                        required
                         className="w-full rounded-xl border border-plum/10 bg-white px-4 py-3 text-sm text-plum outline-none transition focus:border-plum"
                     >
                         <option value="">Select a category</option>
@@ -139,6 +141,7 @@ export default function CreateCommunity() {
                         placeholder="Describe what your community is about..."
                         rows={5}
                         maxLength={500}
+                        required
                         className="w-full resize-none rounded-xl border border-plum/10 bg-white px-4 py-3 text-sm text-plum outline-none transition focus:border-plum"
                     />
                     <p className="mt-1 text-right text-xs text-plum/40">
@@ -162,14 +165,14 @@ export default function CreateCommunity() {
 
                     <button
                         type="submit"
-                        className="inline-flex items-center justify-center gap-2 rounded-xl bg-plum px-5 py-3 text-sm font-semibold text-white transition hover:bg-plum/90"
+                        disabled={loading}
+                        className="inline-flex items-center justify-center gap-2 rounded-xl bg-plum px-5 py-3 text-sm font-semibold text-white transition hover:bg-plum/90 disabled:cursor-not-allowed disabled:opacity-60"
                     >
                         <Plus size={17} />
-                        Create Community
+                        {loading ? "Creating..." : "Create Community"}
                     </button>
                 </div>
             </form>
         </div>
     );
 }
-

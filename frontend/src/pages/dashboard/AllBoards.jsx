@@ -1,8 +1,8 @@
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import { Plus, Clock, Search, Flag, Pencil, Trash2 } from "lucide-react";
-import { useBoards } from "../../hooks/useBoards";
+import { decisionApi, optionApi } from "../../api/domain";
 import { flagContent } from "../../hooks/useFlagged";
 
 const STATUS_STYLES = {
@@ -125,8 +125,8 @@ function BoardCard({ board, onDelete }) {
                         onClick={() => !flagged && setShowModal(true)}
                         title={flagged ? "Already flagged" : "Flag this board"}
                         className={`rounded-lg p-1.5 transition ${flagged
-                                ? "cursor-default text-burgundy"
-                                : "text-plum/20 hover:bg-burgundy/8 hover:text-burgundy"
+                            ? "cursor-default text-burgundy"
+                            : "text-plum/20 hover:bg-burgundy/8 hover:text-burgundy"
                             }`}
                     >
                         <Flag className="h-3.5 w-3.5" />
@@ -196,7 +196,76 @@ function BoardCard({ board, onDelete }) {
 }
 
 export default function AllBoards() {
-    const { boards, deleteBoard } = useBoards();
+    const [boards, setBoards] = useState([]);
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState("");
+
+    useEffect(() => {
+        loadBoards();
+    }, []);
+
+    const loadBoards = async () => {
+        try {
+            setLoading(true);
+            setError("");
+
+            const response = await decisionApi.getAll();
+            const decisions = response.data || [];
+
+            const boardsWithOptions = await Promise.all(
+                decisions.map(async (decision) => {
+                    const optionsResponse = await optionApi.getAll(
+                        decision.decisionId
+                    );
+
+                    return {
+                        id: decision.decisionId,
+                        title: decision.title,
+                        description: decision.description,
+                        category: "General",
+                        duration: decision.endsAt
+                            ? new Date(decision.endsAt).toLocaleDateString()
+                            : "No deadline",
+                        visibility: decision.visibility?.toLowerCase() || "public",
+                        status:
+                            decision.status?.toUpperCase() === "OPEN"
+                                ? "active"
+                                : "closed",
+                        createdAt: decision.createdAt,
+                        options: (optionsResponse.data || []).map((option) => ({
+                            label: option.optionText,
+                            votes: option.voteCount || 0,
+                        })),
+                    };
+                })
+            );
+
+            setBoards(boardsWithOptions);
+        } catch (err) {
+            console.error("Failed to load boards:", err);
+            setError(
+                err.response?.data?.message ||
+                "Unable to load boards. Please try again."
+            );
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    const deleteBoard = async (id) => {
+        try {
+            await decisionApi.delete(id);
+            setBoards((previous) =>
+                previous.filter((board) => String(board.id) !== String(id))
+            );
+        } catch (err) {
+            console.error("Failed to delete board:", err);
+            alert(
+                err.response?.data?.message ||
+                "Unable to delete this board."
+            );
+        }
+    };
 
     const [search, setSearch] = useState("");
     const [filter, setFilter] = useState("All");
@@ -216,6 +285,27 @@ export default function AllBoards() {
 
         return matchCategory && matchSearch;
     });
+    if (loading) {
+        return (
+            <div className="py-20 text-center text-sm text-plum/50">
+                Loading boards...
+            </div>
+        );
+    }
+
+    if (error) {
+        return (
+            <div className="space-y-4 py-10 text-center">
+                <p className="text-sm text-red-600">{error}</p>
+                <button
+                    onClick={loadBoards}
+                    className="rounded-xl bg-sunset px-5 py-2.5 text-sm font-semibold text-white"
+                >
+                    Try Again
+                </button>
+            </div>
+        );
+    }
 
     return (
         <div className="space-y-6 pb-10">
@@ -279,8 +369,8 @@ export default function AllBoards() {
                                     key={category}
                                     onClick={() => setFilter(category)}
                                     className={`rounded-full border px-3 py-1.5 text-xs font-semibold transition ${filter === category
-                                            ? "border-sunset bg-sunset/10 text-sunset"
-                                            : "border-plum/10 bg-white text-plum/60 hover:border-sunset/40 hover:text-sunset"
+                                        ? "border-sunset bg-sunset/10 text-sunset"
+                                        : "border-plum/10 bg-white text-plum/60 hover:border-sunset/40 hover:text-sunset"
                                         }`}
                                 >
                                     {category}

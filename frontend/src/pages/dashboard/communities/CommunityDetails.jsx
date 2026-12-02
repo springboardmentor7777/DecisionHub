@@ -1,88 +1,126 @@
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { ArrowLeft, Users, Check } from "lucide-react";
 
+import { communityApi } from "../../../api/domain";
+import { useAuth } from "../../../context/AuthContext";
+
 export default function CommunityDetails() {
     const { id } = useParams();
+    const { user } = useAuth();
 
-    const [joinedIds, setJoinedIds] = useState(() => {
-        try {
-            return JSON.parse(
-                localStorage.getItem("dh_joined_communities") || "[]"
-            );
-        } catch {
-            return [];
-        }
+    const [community, setCommunity] = useState(null);
+    const [members, setMembers] = useState([]);
+    const [loading, setLoading] = useState(true);
+    const [joining, setJoining] = useState(false);
+    const [error, setError] = useState("");
+
+    useEffect(() => {
+        let cancelled = false;
+
+        const fetchCommunity = async () => {
+            setLoading(true);
+            setError("");
+
+            try {
+                const [communityResponse, membersResponse] = await Promise.all([
+                    communityApi.getById(id),
+                    communityApi.getMembers(id),
+                ]);
+
+                if (cancelled) return;
+
+                const data = communityResponse.data;
+
+                setCommunity({
+                    id: data.communityId,
+                    name: data.communityName,
+                    category: data.category || "General",
+                    description: data.description || "",
+                });
+
+                setMembers(
+                    Array.isArray(membersResponse.data)
+                        ? membersResponse.data
+                        : []
+                );
+            } catch (err) {
+                if (cancelled) return;
+
+                setError(
+                    err.response?.data?.message ||
+                    "Unable to load community details. Please try again."
+                );
+            } finally {
+                if (!cancelled) setLoading(false);
+            }
+        };
+
+        fetchCommunity();
+
+        return () => {
+            cancelled = true;
+        };
+    }, [id]);
+
+    const isJoined = members.some((member) => {
+        const sameId =
+            user?.id != null &&
+            String(member.userId) === String(user.id);
+
+        const sameEmail =
+            user?.email &&
+            member.email?.toLowerCase() === user.email.toLowerCase();
+
+        return sameId || sameEmail;
     });
 
-    const sampleCommunities = [
-        {
-            id: 1,
-            name: "Software Developers",
-            category: "Technology",
-            description: "Connect with developers and discuss programming, projects and new technologies.",
-            members: 1250,
-        },
-        {
-            id: 2,
-            name: "Career Growth",
-            category: "Career",
-            description: "Share job opportunities, interview experiences and career advice.",
-            members: 850,
-        },
-        {
-            id: 3,
-            name: "Students Hub",
-            category: "Education",
-            description: "A place for students to share knowledge, notes and learning resources.",
-            members: 2100,
-        },
-        {
-            id: 4,
-            name: "Travel Explorers",
-            category: "Travel",
-            description: "Discover destinations and share your travel experiences.",
-            members: 640,
-        },
-        {
-            id: 5,
-            name: "Personal Finance",
-            category: "Finance",
-            description: "Discuss saving, budgeting and personal financial planning.",
-            members: 920,
-        },
-        {
-            id: 6,
-            name: "Healthy Lifestyle",
-            category: "Lifestyle",
-            description: "Share ideas about daily habits, hobbies and balanced living.",
-            members: 570,
-        },
-    ];
+    const toggleJoin = async () => {
+        if (joining || !community) return;
 
-    let communities;
+        setJoining(true);
+        setError("");
 
-    try {
-        communities = JSON.parse(
-            localStorage.getItem("dh_communities") || "[]"
+        try {
+            if (isJoined) {
+                await communityApi.leave(id);
+            } else {
+                await communityApi.join(id);
+            }
+
+            const response = await communityApi.getMembers(id);
+
+            setMembers(
+                Array.isArray(response.data) ? response.data : []
+            );
+        } catch (err) {
+            setError(
+                err.response?.data?.message ||
+                `Unable to ${isJoined ? "leave" : "join"} this community. Please try again.`
+            );
+        } finally {
+            setJoining(false);
+        }
+    };
+
+    if (loading) {
+        return (
+            <div className="rounded-2xl bg-white p-8 text-center text-plum/60">
+                Loading community details...
+            </div>
         );
-    } catch {
-        communities = [];
     }
 
-    const allCommunities = [...communities, ...sampleCommunities];
-
-    const community = allCommunities.find(
-        (item) => String(item.id) === id
-    );
-
-    if (!community) {
+    if (error && !community) {
         return (
             <div className="rounded-2xl bg-white p-8 text-center">
                 <h2 className="text-xl font-bold text-plum">
-                    Community not found
+                    Unable to load community
                 </h2>
+
+                <p className="mt-3 text-sm text-red-600">{error}</p>
+
                 <Link
                     to="/dashboard/communities"
                     className="mt-4 inline-block text-sm font-semibold text-plum underline"
@@ -93,22 +131,22 @@ export default function CommunityDetails() {
         );
     }
 
-    const isJoined = joinedIds.includes(community.id);
+    if (!community) {
+        return (
+            <div className="rounded-2xl bg-white p-8 text-center">
+                <h2 className="text-xl font-bold text-plum">
+                    Community not found
+                </h2>
 
-    const toggleJoin = () => {
-        setJoinedIds((previous) => {
-            const updated = previous.includes(community.id)
-                ? previous.filter((item) => item !== community.id)
-                : [...previous, community.id];
-
-            localStorage.setItem(
-                "dh_joined_communities",
-                JSON.stringify(updated)
-            );
-
-            return updated;
-        });
-    };
+                <Link
+                    to="/dashboard/communities"
+                    className="mt-4 inline-block text-sm font-semibold text-plum underline"
+                >
+                    Back to Communities
+                </Link>
+            </div>
+        );
+    }
 
     return (
         <div className="mx-auto max-w-3xl space-y-6">
@@ -139,24 +177,33 @@ export default function CommunityDetails() {
 
                 <div className="mt-6 flex items-center gap-2 text-sm text-plum/60">
                     <Users size={19} />
-                    {(community.members + (isJoined ? 1 : 0)).toLocaleString()} members
+                    {members.length.toLocaleString()} members
                 </div>
+
+                {error && (
+                    <p className="mt-4 text-sm text-red-600">
+                        {error}
+                    </p>
+                )}
 
                 <button
                     onClick={toggleJoin}
-                    className={`mt-6 flex w-full items-center justify-center gap-2 rounded-xl px-5 py-3 text-sm font-semibold transition sm:w-auto ${isJoined
+                    disabled={joining}
+                    className={`mt-6 flex w-full items-center justify-center gap-2 rounded-xl px-5 py-3 text-sm font-semibold transition sm:w-auto disabled:cursor-not-allowed disabled:opacity-60 ${isJoined
                             ? "border border-plum/20 bg-white text-plum hover:bg-red-50 hover:text-red-600"
                             : "bg-plum text-white hover:bg-plum/90"
                         }`}
                 >
-                    {isJoined ? (
-                        <>
-                            <Check size={17} />
-                            Joined
-                        </>
-                    ) : (
-                        "Join Community"
-                    )}
+                    {joining
+                        ? "Please wait..."
+                        : isJoined
+                            ? (
+                                <>
+                                    <Check size={17} />
+                                    Joined
+                                </>
+                            )
+                            : "Join Community"}
                 </button>
             </div>
         </div>

@@ -1,15 +1,15 @@
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { ChevronLeft, Plus, Trash2, Save } from "lucide-react";
-import { useBoards } from "../../hooks/useBoards";
+import { decisionApi, optionApi } from "../../api/domain";
 
 function buildBoardForm(board) {
     return {
         title: board?.title || "",
         description: board?.description || "",
-        category: board?.category || "",
-        duration: board?.duration || "",
+        category: board?.category || "Other",
+        duration: board?.duration || "1 week",
         visibility: board?.visibility || "public",
         options: board?.options?.map((option) => option.label) || ["", ""],
     };
@@ -18,17 +18,53 @@ function buildBoardForm(board) {
 export default function EditBoard() {
     const { id } = useParams();
     const navigate = useNavigate();
-    const { boards, updateBoard } = useBoards();
 
-    const board = boards.find((item) => String(item.id) === id);
+    const [board, setBoard] = useState(null);
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState("");
+    const [saving, setSaving] = useState(false);
+    const [form, setForm] = useState(() => buildBoardForm(null));
 
-    const [syncedBoardId, setSyncedBoardId] = useState(board?.id ?? null);
-    const [form, setForm] = useState(() => buildBoardForm(board));
+    useEffect(() => {
+        const loadBoard = async () => {
+            try {
+                setLoading(true);
+                setError("");
 
-    if (board && board.id !== syncedBoardId) {
-        setSyncedBoardId(board.id);
-        setForm(buildBoardForm(board));
-    }
+                const [decisionResponse, optionsResponse] = await Promise.all([
+                    decisionApi.getById(id),
+                    optionApi.getAll(id),
+                ]);
+
+                const decision = decisionResponse.data;
+
+                const loadedBoard = {
+                    id: decision.decisionId,
+                    title: decision.title,
+                    description: decision.description || "",
+                    category: "Other",
+                    duration: "1 week",
+                    visibility: decision.visibility?.toLowerCase() || "public",
+                    options: (optionsResponse.data || []).map((option) => ({
+                        label: option.optionText,
+                    })),
+                };
+
+                setBoard(loadedBoard);
+                setForm(buildBoardForm(loadedBoard));
+            } catch (err) {
+                console.error("Failed to load board:", err);
+                setError(
+                    err.response?.data?.message ||
+                    "Unable to load this board."
+                );
+            } finally {
+                setLoading(false);
+            }
+        };
+
+        loadBoard();
+    }, [id]);
 
     const set = (field, value) => {
         setForm((previous) => ({
@@ -58,7 +94,7 @@ export default function EditBoard() {
         );
     };
 
-    const handleSubmit = (e) => {
+    const handleSubmit = async (e) => {
         e.preventDefault();
 
         if (!form.title.trim() || !form.category || !form.duration) {
@@ -66,21 +102,74 @@ export default function EditBoard() {
             return;
         }
 
-        const validOptions = form.options.filter((option) => option.trim());
+        const validOptions = form.options
+            .map((option) => option.trim())
+            .filter(Boolean);
 
         if (validOptions.length < 2) {
             alert("Please provide at least two options.");
             return;
         }
 
-        updateBoard(board.id, {
-            ...form,
-            options: validOptions,
-        });
+        try {
+            setSaving(true);
+            setError("");
 
-        alert("Board updated successfully!");
-        navigate("/dashboard/boards");
+            await decisionApi.update(board.id, {
+                title: form.title.trim(),
+                description: form.description.trim(),
+                visibility: form.visibility.toUpperCase(),
+            });
+
+            // Current backend supports adding options only.
+            // Existing options cannot yet be edited or deleted.
+            const originalOptions = board.options.map(
+                (option) => option.label
+            );
+
+            const newOptions = validOptions.filter(
+                (option) => !originalOptions.includes(option)
+            );
+
+            for (const option of newOptions) {
+                await optionApi.add(board.id, option);
+            }
+
+            alert("Board details updated successfully!");
+            navigate("/dashboard/boards");
+        } catch (err) {
+            console.error("Failed to update board:", err);
+            setError(
+                err.response?.data?.message ||
+                "Unable to update board. Please try again."
+            );
+        } finally {
+            setSaving(false);
+        }
     };
+
+    if (loading) {
+        return (
+            <div className="py-20 text-center text-sm text-plum/50">
+                Loading board...
+            </div>
+        );
+    }
+
+    if (error && !board) {
+        return (
+            <div className="rounded-2xl bg-white p-8 text-center shadow-sm">
+                <p className="text-sm text-red-600">{error}</p>
+
+                <Link
+                    to="/dashboard/boards"
+                    className="mt-5 inline-block rounded-xl bg-sunset px-5 py-2.5 text-sm font-semibold text-white"
+                >
+                    Back to Boards
+                </Link>
+            </div>
+        );
+    }
 
     if (!board) {
         return (
@@ -225,6 +314,11 @@ export default function EditBoard() {
                         </span>
                     </div>
 
+                    <div className="mb-3 rounded-xl bg-amber-50 p-3 text-xs text-amber-800">
+                        Existing options cannot currently be edited or deleted
+                        through the backend. You can add new options here.
+                    </div>
+
                     <div className="space-y-3">
                         {form.options.map((option, index) => (
                             <div key={index} className="flex gap-2">
@@ -260,6 +354,12 @@ export default function EditBoard() {
                     )}
                 </div>
 
+                {error && (
+                    <p className="rounded-xl bg-red-50 p-3 text-sm text-red-600">
+                        {error}
+                    </p>
+                )}
+
                 <div className="flex flex-col-reverse gap-3 border-t border-plum/5 pt-5 sm:flex-row sm:justify-end">
                     <Link
                         to="/dashboard/boards"
@@ -270,10 +370,11 @@ export default function EditBoard() {
 
                     <button
                         type="submit"
-                        className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-sunset to-orange px-6 py-3 text-sm font-semibold text-white shadow-md transition hover:brightness-105"
+                        disabled={saving}
+                        className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-sunset to-orange px-6 py-3 text-sm font-semibold text-white shadow-md transition hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-60"
                     >
                         <Save className="h-4 w-4" />
-                        Save Changes
+                        {saving ? "Saving..." : "Save Changes"}
                     </button>
                 </div>
             </form>
