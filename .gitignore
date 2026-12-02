@@ -16,4 +16,4 @@ application-local.properties
 **/target/
 **/.idea/
 **/*.iml
-"@ | Out-File -FilePath ".gitignore" -Encoding utf8
+"@ | Out-File -FilePath ".gitignore" -Encoding utf8setup.ps1
