@@ -4,7 +4,8 @@ import jakarta.persistence.*;
 import java.time.Instant;
 
 @Entity
-@Table(name = "board_votes")
+@Table(name = "board_votes", uniqueConstraints = @UniqueConstraint(
+        name = "uk_board_vote_user_option", columnNames = {"board_id", "user_id", "option_id"}))
 public class BoardVote {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -45,6 +46,9 @@ public class BoardVote {
     public DecisionBoard getBoard() { return board; }
     public DecisionOption getOption() { return option; }
     public AppUser getUser() { return user; }
+    public boolean isAnonymous() { return anonymous; }
     public Integer getRating() { return rating; }
+    public void setRating(Integer rating) { this.rating = rating; }
+    public void setAnonymous(boolean anonymous) { this.anonymous = anonymous; }
     public Instant getCreatedAt() { return createdAt; }
 }

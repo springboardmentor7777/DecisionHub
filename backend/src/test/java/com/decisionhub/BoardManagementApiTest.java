@@ -101,6 +101,7 @@ class BoardManagementApiTest {
         long unvotedOption = board.get("options").get(2).get("id").asLong();
 
         mockMvc.perform(post("/api/boards/" + boardId + "/votes")
+                        .header("Authorization", "Bearer " + owner)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"optionId\":" + votedOption + ",\"anonymous\":true}"))
                 .andExpect(status().isOk());
@@ -152,6 +153,7 @@ class BoardManagementApiTest {
                 .andExpect(jsonPath("$.pollType").value("MULTIPLE_CHOICE"));
 
         mockMvc.perform(post("/api/boards/" + boardId + "/votes")
+                        .header("Authorization", "Bearer " + owner)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"optionId\":" + optionId + ",\"anonymous\":true}"))
                 .andExpect(status().isOk());

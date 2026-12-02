@@ -52,9 +52,9 @@ public class SecurityConfig {
                         .requestMatchers("/api/moderation/**").hasAnyRole("MODERATOR", "ADMIN")
                         .requestMatchers(HttpMethod.GET, "/api/boards/mine").authenticated()
                         .requestMatchers(HttpMethod.GET, "/api/boards/public", "/api/boards/*",
-                                "/api/boards/*/votes", "/api/boards/*/options",
-                                "/api/boards/*/comments", "/api/communities").permitAll()
-                        .requestMatchers(HttpMethod.POST, "/api/boards/*/votes").permitAll()
+                                "/api/boards/*/votes", "/api/boards/*/options", "/api/boards/*/criteria", "/api/boards/*/comparison",
+                                "/api/boards/*/comments", "/api/communities", "/api/communities/*",
+                                "/api/communities/*/boards").permitAll()
                         .anyRequest().authenticated())
                 .addFilterBefore(jwtFilter, UsernamePasswordAuthenticationFilter.class);
 

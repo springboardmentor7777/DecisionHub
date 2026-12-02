@@ -44,7 +44,8 @@ public final class ApiDtos {
             @NotBlank @Size(max = 80) String category,
             @NotNull BoardVisibility visibility,
             @NotNull PollType pollType,
-            @NotEmpty @Size(min = 2, max = 20) List<@Valid OptionRequest> options) {}
+            @NotEmpty @Size(min = 2, max = 20) List<@Valid OptionRequest> options,
+            Long communityId) {}
 
     public record UpdateBoardRequest(
             @NotBlank @Size(max = 160) String title,
@@ -56,10 +57,19 @@ public final class ApiDtos {
     public record OptionResponse(Long id, String name, String description, String pros, String cons, Integer score) {}
     public record BoardResponse(Long id, String title, String description, String category,
                                 BoardVisibility visibility, PollType pollType, Long ownerId,
-                                String ownerName, Instant createdAt, List<OptionResponse> options) {}
+                                String ownerName, Instant createdAt, List<OptionResponse> options,
+                                Long communityId, String communityName) {}
 
     public record VoteRequest(@NotNull Long optionId, @Min(1) @Max(5) Integer rating, boolean anonymous) {}
-    public record VoteResponse(Long boardId, long totalVotes, Map<Long, Long> votesByOption) {}
+    /** Per-option result. averageRating is only set for RATING polls. */
+    public record OptionResult(Long optionId, String name, long votes, double percentage, Double averageRating) {}
+    public record VoteResponse(Long boardId, PollType pollType, long totalVotes, long totalVoters,
+                               Map<Long, Long> votesByOption, List<OptionResult> options) {}
+    public record MyVoteResponse(Long optionId, Integer rating, boolean anonymous, Instant createdAt) {}
+    public record MyVotesResponse(Long boardId, boolean hasVoted, List<MyVoteResponse> votes) {}
+    /** voterId and voterName are null when the vote was cast anonymously. */
+    public record VoterResponse(Long optionId, String optionName, Integer rating, boolean anonymous,
+                                Long voterId, String voterName, Instant votedAt) {}
     public record CommentRequest(@NotBlank @Size(max = 3000) String content, Long parentId) {}
     public record CommentResponse(Long id, Long boardId, Long parentId, Long authorId,
                                   String authorName, String content, Instant createdAt,
@@ -69,8 +79,31 @@ public final class ApiDtos {
                                          @Size(max = 2000) String description,
                                          @NotNull CommunityCategory category) {}
     public record CommunityResponse(Long id, String name, String description, CommunityCategory category,
-                                    Long ownerId, String ownerName, long memberCount, Instant createdAt) {}
+                                    Long ownerId, String ownerName, long memberCount, Instant createdAt,
+                                    boolean member) {}
     public record CommunityMemberResponse(Long userId, String displayName, Role role, Instant joinedAt) {}
+    public record UpdateCommunityRequest(@NotBlank @Size(max = 100) String name,
+                                         @Size(max = 2000) String description,
+                                         @NotNull CommunityCategory category) {}
+    public record AssignCommunityRequest(@NotNull Long communityId) {}
+
+    // ---- comparison and scoring ----
+    /** weight is 1-10 (importance) and defaults to 5 when omitted. */
+    public record CriterionRequest(
+            @NotBlank @Size(max = 80) String name,
+            @Min(1) @Max(10) Integer weight,
+            @NotNull CriterionType type) {}
+    public record CriterionResponse(Long id, String name, int weight, CriterionType type) {}
+    /** value is 1-10; send null to clear an existing rating. */
+    public record RatingEntry(@NotNull Long criterionId, @Min(1) @Max(10) Integer value) {}
+    public record RatingsRequest(@NotNull @Size(max = 50) List<@Valid RatingEntry> ratings) {}
+    public record CriterionScore(Long criterionId, String name, CriterionType type, int weight,
+                                 Integer rating, Double points) {}
+    public record OptionComparison(Long optionId, String name, Integer rank, Double score, int ratedCriteria,
+                                   boolean complete, List<String> pros, List<String> cons, Integer manualScore,
+                                   List<CriterionScore> breakdown) {}
+    public record ComparisonResponse(Long boardId, boolean complete, List<CriterionResponse> criteria,
+                                     List<OptionComparison> options) {}
     public record NotificationResponse(Long id, String message, String link, boolean read, Instant createdAt) {}
 
     public record DashboardResponse(long activeDecisions, long votesCast, long communityMemberships,

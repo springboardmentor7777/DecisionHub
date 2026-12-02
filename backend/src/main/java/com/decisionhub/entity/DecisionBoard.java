@@ -33,6 +33,11 @@ public class DecisionBoard {
     @JoinColumn(name = "owner_id", nullable = false)
     private AppUser owner;
 
+    /** Optional: the community this board is shared with. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "community_id")
+    private Community community;
+
     @OneToMany(mappedBy = "board", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<DecisionOption> options = new ArrayList<>();
 
@@ -76,6 +81,8 @@ public class DecisionBoard {
     public BoardVisibility getVisibility() { return visibility; }
     public PollType getPollType() { return pollType; }
     public AppUser getOwner() { return owner; }
+    public Community getCommunity() { return community; }
+    public void setCommunity(Community community) { this.community = community; }
     public List<DecisionOption> getOptions() { return options; }
     public Instant getCreatedAt() { return createdAt; }
 }

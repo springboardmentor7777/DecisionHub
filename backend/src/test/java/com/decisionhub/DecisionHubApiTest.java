@@ -59,6 +59,7 @@ class DecisionHubApiTest {
         long optionId = board.get("options").get(0).get("id").asLong();
 
         mockMvc.perform(post("/api/boards/" + boardId + "/votes")
+                        .header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"optionId\":" + optionId + ",\"anonymous\":true}"))
                 .andExpect(status().isOk())

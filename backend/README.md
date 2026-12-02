@@ -49,11 +49,11 @@ All routes are prefixed with `/api`. Send `Authorization: Bearer <token>` for au
 | Boards | `GET /boards/public`, `GET /boards/mine`, `POST /boards`, `GET /boards/{id}`, `PUT /boards/{id}`, `DELETE /boards/{id}`, `POST /boards/{id}/options` |
 | Voting | `POST /boards/{id}/votes`, `GET /boards/{id}/votes` |
 | Discussion | `GET /boards/{id}/comments`, `POST /boards/{id}/comments` |
-| Communities | `GET /communities`, `POST /communities`, `POST /communities/{id}/members`, `DELETE /communities/{id}/members/me`, `GET /communities/{id}/members`, `DELETE /communities/{id}` |
+| Communities | `GET /communities` (filters `category`, `q`), `GET /communities/{id}`, `POST /communities`, `PUT /communities/{id}`, `POST /communities/{id}/members`, `DELETE /communities/{id}/members/me`, `GET /communities/{id}/members`, `DELETE /communities/{id}/members/{userId}`, `GET /communities/{id}/boards`, `DELETE /communities/{id}`; boards: `PUT` and `DELETE /boards/{id}/community` |
 | Notifications | `GET /notifications`, `PATCH /notifications/{id}/read` |
 | Analytics | `GET /analytics/dashboard` |
 
-Board creation requires at least two options. Visibility is `PUBLIC` or `PRIVATE`; poll type is `SINGLE_CHOICE`, `MULTIPLE_CHOICE`, or `RATING`. Anonymous votes do not associate a user with the vote. Private boards are accessible only to their owners in this initial backend; invite-based private sharing is not implemented yet.
+Board creation requires at least two options. Visibility is `PUBLIC` or `PRIVATE`; poll type is `SINGLE_CHOICE`, `MULTIPLE_CHOICE`, or `RATING`. Voting requires a signed-in user. The `anonymous` flag hides the voter's identity in API responses; the server still records the voter internally so duplicate votes can be prevented. Private boards are accessible only to their owners in this initial backend; invite-based private sharing is not implemented yet.
 
 Password updates require the current password. Email-based password recovery, invited private-board access, report exports, and scheduled/reminder notifications need additional mail, sharing, and reporting integrations and are not part of this initial backend implementation.
 

@@ -36,6 +36,12 @@ public class Community {
         this.owner = owner;
     }
 
+    public void update(String name, String description, CommunityCategory category) {
+        this.name = name;
+        this.description = description;
+        this.category = category;
+    }
+
     public Long getId() { return id; }
     public String getName() { return name; }
     public String getDescription() { return description; }
