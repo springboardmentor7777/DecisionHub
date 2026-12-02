@@ -1,12 +1,12 @@
+
 /**
  * DecisionHub API Service — Domain Operations
  *
- * All requests use the shared Axios instance from api/axios.js which:
- *   - Sets baseURL from VITE_API_URL (env var)
- *   - Attaches the JWT Bearer token from localStorage on every request
+ * All requests use the shared Axios instance from api/axios.js.
+ * Axios automatically attaches the JWT Bearer token.
  *
- * Error handling: callers receive the raw Axios error so they can display
- * the backend message (error.response?.data?.message) in the UI.
+ * Error handling:
+ * Callers receive the raw Axios error.
  */
 
 import api from "./axios";
@@ -14,28 +14,65 @@ import api from "./axios";
 // ── Communities ──────────────────────────────────────────────────────────────
 
 export const communityApi = {
-  create: (communityName, description) =>
-    api.post("/api/communities", { communityName, description }),
+  // Create a community
+  create: (communityName, description, category) =>
+    api.post("/api/communities", {
+      communityName,
+      description,
+      category,
+    }),
 
-  getAll: () =>
-    api.get("/api/communities"),
+  // Get all communities or filter by category
+  getAll: (category) =>
+    api.get("/api/communities", {
+      params: category && category !== "All" ? { category } : {},
+    }),
 
+  // Get community details
   getById: (id) =>
     api.get(`/api/communities/${id}`),
+
+  // Update a community
+  update: (id, communityName, description, category) =>
+    api.put(`/api/communities/${id}`, {
+      communityName,
+      description,
+      category,
+    }),
+
+  // Delete a community
+  delete: (id) =>
+    api.delete(`/api/communities/${id}`),
+
+  // Join the current user's community
+  join: (id) =>
+    api.post(`/api/communities/${id}/members/me`),
+
+  // Leave the current user's community
+  leave: (id) =>
+    api.delete(`/api/communities/${id}/members/me`),
+
+  // Get community members
+  getMembers: (id) =>
+    api.get(`/api/communities/${id}/members`),
 };
 
 // ── Decisions ────────────────────────────────────────────────────────────────
 
 export const decisionApi = {
+  // Create a decision
   create: (payload) =>
     api.post("/api/decisions", payload),
 
+  // Get all decisions
   getAll: () =>
     api.get("/api/decisions"),
 
+  // Get decision by ID
   getById: (id) =>
     api.get(`/api/decisions/${id}`),
 
+  // Update a decision
   update: (id, payload) =>
     api.put(`/api/decisions/${id}`, payload),
 };
@@ -43,9 +80,11 @@ export const decisionApi = {
 // ── Options ──────────────────────────────────────────────────────────────────
 
 export const optionApi = {
+  // Add an option to a decision
   add: (decisionId, optionText) =>
     api.post(`/api/decisions/${decisionId}/options`, { optionText }),
 
+  // Get decision options
   getAll: (decisionId) =>
     api.get(`/api/decisions/${decisionId}/options`),
 };
@@ -53,10 +92,11 @@ export const optionApi = {
 // ── Votes ────────────────────────────────────────────────────────────────────
 
 export const voteApi = {
+  // Cast a vote
   cast: (decisionId, payload) =>
     api.post(`/api/decisions/${decisionId}/votes`, payload),
 
-  /** GET /api/decisions/{id}/votes/results — full results with counts, percentages, rating stats */
+  // Get voting results
   getResults: (decisionId) =>
     api.get(`/api/decisions/${decisionId}/votes/results`),
 };
@@ -64,23 +104,27 @@ export const voteApi = {
 // ── Comparisons ───────────────────────────────────────────────────────────────
 
 export const comparisonApi = {
-  /** POST /api/comparisons — create a new comparison session */
+  // Create a comparison session
   create: (payload) =>
     api.post("/api/comparisons", payload),
 
-  /** GET /api/comparisons — get all comparisons for the current user */
+  // Get all comparisons
   getAll: () =>
     api.get("/api/comparisons"),
 
-  /** GET /api/comparisons/{id} */
+  // Get comparison by ID
   getById: (id) =>
     api.get(`/api/comparisons/${id}`),
 
-  /** PUT /api/comparisons/{id}/scores — upsert a score */
+  // Update comparison score
   updateScore: (id, itemId, criterionId, score) =>
-    api.put(`/api/comparisons/${id}/scores`, { itemId, criterionId, score }),
+    api.put(`/api/comparisons/${id}/scores`, {
+      itemId,
+      criterionId,
+      score,
+    }),
 
-  /** DELETE /api/comparisons/{id} */
+  // Delete comparison
   delete: (id) =>
     api.delete(`/api/comparisons/${id}`),
 };
@@ -88,9 +132,14 @@ export const comparisonApi = {
 // ── Comments ─────────────────────────────────────────────────────────────────
 
 export const commentApi = {
+  // Add a comment
   add: (decisionId, commentText, parentId = null) =>
-    api.post(`/api/decisions/${decisionId}/comments`, { commentText, parentId }),
+    api.post(`/api/decisions/${decisionId}/comments`, {
+      commentText,
+      parentId,
+    }),
 
+  // Get comments
   getAll: (decisionId) =>
     api.get(`/api/decisions/${decisionId}/comments`),
 };
@@ -98,23 +147,31 @@ export const commentApi = {
 // ── Notifications ─────────────────────────────────────────────────────────────
 
 export const notificationApi = {
+  // Get current user's notifications
   getMyNotifications: () =>
     api.get("/api/notifications"),
 
+  // Mark notification as read
   markAsRead: (notificationId) =>
     api.patch(`/api/notifications/${notificationId}/read`),
 };
 
-// ── Reports ──────────────────────────────────────────────────────────────────
+// ── Reports ───────────────────────────────────────────────────────────────────
 
 export const reportApi = {
+  // Create a report
   create: (targetType, targetId, reason) =>
-    api.post("/api/reports", { targetType, targetId, reason }),
+    api.post("/api/reports", {
+      targetType,
+      targetId,
+      reason,
+    }),
 
-  // Admin only
+  // Admin: Get all reports
   getAll: () =>
     api.get("/api/admin/reports"),
 
+  // Admin: Update report status
   updateStatus: (reportId, status) =>
     api.patch(`/api/admin/reports/${reportId}`, { status }),
 };
@@ -122,9 +179,11 @@ export const reportApi = {
 // ── Users ─────────────────────────────────────────────────────────────────────
 
 export const userApi = {
+  // Get user by ID
   getById: (id) =>
     api.get(`/api/users/${id}`),
 
+  // Update user details
   update: (id, fullName) =>
     api.put(`/api/users/${id}`, { fullName }),
 };
