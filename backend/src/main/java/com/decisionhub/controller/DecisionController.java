@@ -20,8 +20,7 @@ public class DecisionController {
         String title = (String) request.get("title");
         String description = (String) request.get("description");
         String pollType = (String) request.get("pollType");
-        UUID userId = UUID.fromString("00000000-0000-0000-0000-000000000000");
-
+        UUID userId = UUID.fromString(request.get("createdBy").toString());
         Decision decision = decisionService.createDecision(title, description, pollType, userId, null);
         return ResponseEntity.status(201).body(decision);
     }

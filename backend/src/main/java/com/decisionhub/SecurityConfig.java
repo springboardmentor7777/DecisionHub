@@ -30,21 +30,25 @@ public class SecurityConfig {
     }
 
     @Bean
-public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
-    return http
-            .cors(cors -> cors.configurationSource(corsConfigurationSource()))
-            .csrf(csrf -> csrf.ignoringRequestMatchers("/api/**"))
-            .httpBasic(httpBasic -> httpBasic.disable()) // Add this
-            .formLogin(formLogin -> formLogin.disable()) // Add this
-            .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-            .authorizeHttpRequests(auth -> auth
-                .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
-                .requestMatchers("/api/auth/**").permitAll()
-                .requestMatchers("/api/**").permitAll()
-                .anyRequest().authenticated()
-            )
-            .build();
-}
+    public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
+        return http
+                .cors(cors -> cors.configurationSource(corsConfigurationSource()))
+                // 1. Fully disable CSRF (safest for stateless APIs)
+                .csrf(csrf -> csrf.disable())
+                .httpBasic(httpBasic -> httpBasic.disable())
+                .formLogin(formLogin -> formLogin.disable())
+                .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .authorizeHttpRequests(auth -> auth
+                        // 2. CRITICAL: OPTIONS must be FIRST
+                        .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
+                        // 3. Allow all API endpoints (for now)
+                        .requestMatchers("/api/**").permitAll()
+                        // 4. Everything else requires auth
+                        .anyRequest().authenticated()
+                )
+                .build();
+    }
+
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration configuration = new CorsConfiguration();

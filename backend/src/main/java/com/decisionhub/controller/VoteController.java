@@ -19,7 +19,7 @@ public class VoteController {
     public ResponseEntity<?> castVote(@RequestBody Map<String, String> request) {
         UUID decisionId = UUID.fromString(request.get("decisionId"));
         UUID optionId = UUID.fromString(request.get("optionId"));
-        UUID userId = UUID.fromString("00000000-0000-0000-0000-000000000000");
+        UUID userId = UUID.fromString(request.get("userId").toString());
 
         Vote vote = voteService.castVote(decisionId, optionId, userId);
         return ResponseEntity.ok(vote);
