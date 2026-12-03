@@ -10,7 +10,9 @@ public final class DecisionAccess {
     private DecisionAccess() {}
 
     public static boolean canView(Decision decision) {
-        if (!"PRIVATE".equalsIgnoreCase(decision.getVisibility())) return true;
+        String visibility = decision.getVisibility();
+        // PUBLIC and ANONYMOUS are always visible to everyone
+        if (!"PRIVATE".equalsIgnoreCase(visibility)) return true;
         String email = SecurityContextHolder.getContext().getAuthentication().getName();
         User creator = decision.getCreatedBy();
         if (creator != null && email.equalsIgnoreCase(creator.getEmail())) return true;

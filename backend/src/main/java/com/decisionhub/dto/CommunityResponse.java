@@ -16,12 +16,6 @@ public class CommunityResponse {
     }
 
     public CommunityResponse(Long communityId, String communityName,
-                             String description, String createdByEmail,
-                             LocalDateTime createdAt) {
-        this(communityId, communityName, description, "General", createdByEmail, createdAt);
-    }
-
-    public CommunityResponse(Long communityId, String communityName,
                              String description, String category,
                              String createdByEmail, LocalDateTime createdAt) {
         this.communityId = communityId;

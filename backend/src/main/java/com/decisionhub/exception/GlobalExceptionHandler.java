@@ -73,14 +73,18 @@ public class GlobalExceptionHandler {
                 .body(Map.of("message", message));
     }
 
-    // Handle IllegalArgumentException — typically a missing/invalid resource (404)
+    // Handle IllegalArgumentException — invalid input returns 400, missing resource returns 404
     @ExceptionHandler(IllegalArgumentException.class)
     public ResponseEntity<Map<String, String>> handleIllegalArgument(
             IllegalArgumentException exception) {
 
+        String msg = exception.getMessage() != null ? exception.getMessage() : "";
+        boolean isNotFound = msg.toLowerCase().contains("not found");
+        HttpStatus status = isNotFound ? HttpStatus.NOT_FOUND : HttpStatus.BAD_REQUEST;
+
         return ResponseEntity
-                .status(HttpStatus.NOT_FOUND)
-                .body(Map.of("message", exception.getMessage()));
+                .status(status)
+                .body(Map.of("message", msg));
     }
 
     // Handle IllegalStateException — application-level constraint violations.
