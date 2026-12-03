@@ -218,6 +218,139 @@ body {
   padding: 32px;
 }
 
+.role-dashboard-content {
+  display: grid;
+  gap: 24px;
+}
+
+.role-dashboard-heading h1 {
+  margin: 0 0 8px;
+  color: #29243a;
+  font-size: 26px;
+}
+
+.role-dashboard-heading > p:last-child {
+  margin: 0;
+  color: #817a8d;
+}
+
+.role-dashboard-eyebrow {
+  margin: 0 0 8px;
+  color: #7938d8;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.role-dashboard-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 16px;
+}
+
+.role-dashboard-card {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+  min-height: 150px;
+  padding: 22px;
+  border: 1px solid #eceaf2;
+  border-radius: 14px;
+  background: #fff;
+}
+
+.role-dashboard-card > span {
+  color: #817a8d;
+  font-size: 13px;
+}
+
+.role-dashboard-card > strong {
+  color: #29243a;
+  font-size: 24px;
+}
+
+.role-dashboard-card > small {
+  color: #817a8d;
+  line-height: 1.5;
+}
+
+.role-dashboard-card button,
+.role-dashboard-primary {
+  justify-self: start;
+  padding: 9px 13px;
+  border: 0;
+  border-radius: 8px;
+  background: #7938d8;
+  color: #fff;
+  cursor: pointer;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.role-dashboard-card button:hover,
+.role-dashboard-primary:hover {
+  background: #6427be;
+}
+
+.role-dashboard-user {
+  min-width: 0;
+  overflow: hidden;
+}
+
+.role-dashboard-error {
+  padding: 12px 14px;
+  border: 1px solid #f1c8cc;
+  border-radius: 9px;
+  background: #fff5f5;
+  color: #a52e38;
+  font-size: 13px;
+}
+
+.role-dashboard-table-wrap {
+  overflow-x: auto;
+  border: 1px solid #eceaf2;
+  border-radius: 12px;
+  background: #fff;
+}
+
+.role-dashboard-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+.role-dashboard-table th,
+.role-dashboard-table td {
+  padding: 14px 16px;
+  border-bottom: 1px solid #f0eef4;
+  font-size: 13px;
+}
+
+.role-dashboard-table th {
+  color: #817a8d;
+  font-size: 11px;
+  text-transform: uppercase;
+}
+
+.role-dashboard-table td {
+  color: #393348;
+}
+
+.role-dashboard-table select {
+  padding: 7px 9px;
+  border: 1px solid #ded9e8;
+  border-radius: 7px;
+  background: #fff;
+  color: #393348;
+}
+
+.role-dashboard-table select:disabled {
+  cursor: not-allowed;
+  opacity: 0.65;
+}
+
 .dh-welcome {
   display: flex;
   align-items: center;

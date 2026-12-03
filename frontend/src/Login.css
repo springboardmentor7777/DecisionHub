@@ -372,6 +372,29 @@ body {
   margin: 23px 0 0;
 }
 
+.login-role-links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px 16px;
+  margin-top: 16px;
+  font-size: 11px;
+}
+
+.login-role-links a {
+  color: #6277cb;
+  text-decoration: none;
+}
+
+.login-role-links a:hover {
+  text-decoration: underline;
+}
+
+.login-notice p {
+  margin: 0;
+  line-height: 1.6;
+}
+
 .login-footer {
   margin: 46px 0 0;
   font-size: 10px;

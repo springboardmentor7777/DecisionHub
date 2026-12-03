@@ -5,6 +5,7 @@ import {
   requestPasswordReset,
   resetPassword,
 } from "./services/authApi.js";
+import { getRoleHomePath, getRoleLabel, normalizeRole } from "./auth/roleRoutes.js";
 import "./Login.css";
 
 function PasswordField({
@@ -50,7 +51,7 @@ function PasswordField({
   );
 }
 
-function Login({ mode }) {
+function Login({ expectedRole = "USER", mode }) {
   const navigate = useNavigate();
   const location = useLocation();
   const { authError, signIn, signUp } = useAuth();
@@ -70,12 +71,26 @@ function Login({ mode }) {
   const isRegister = mode === "register";
   const isForgot = mode === "forgot";
   const isReset = mode === "reset";
+  const isRestrictedRegister = mode === "restricted-register";
+  const role = normalizeRole(expectedRole) || "USER";
+  const isUser = role === "USER";
+  const roleLabel = getRoleLabel(role);
+  const loginPath =
+    role === "ADMIN"
+      ? "/admin/login"
+      : role === "COMMUNITY_MODERATOR"
+        ? "/moderator/login"
+        : "/login";
+  const registerPath =
+    role === "ADMIN" ? "/admin/register" : "/moderator/register";
   const title = isRegister
-    ? "Create your account"
+    ? "Create your user account"
     : isForgot
       ? "Reset your password"
       : isReset
         ? "Choose a new password"
+        : isRestrictedRegister
+          ? `${roleLabel} accounts are provisioned securely`
         : "Sign in to your account";
   const subtitle = isRegister
     ? "Join your community and start making decisions together."
@@ -83,7 +98,11 @@ function Login({ mode }) {
       ? "We’ll send a reset link if the account exists."
       : isReset
         ? "Choose a new password for your account."
-        : "Pick up where your community left off.";
+        : isRestrictedRegister
+          ? role === "ADMIN"
+            ? "Administrator accounts are created by the system owner. Public admin registration is disabled."
+            : "A regular user account must be promoted by an administrator before moderator access is available."
+          : `Sign in to the ${roleLabel} portal.`;
 
   async function handleSubmit(event) {
     event.preventDefault();
@@ -92,8 +111,11 @@ function Login({ mode }) {
 
     try {
       if (mode === "login") {
-        await signIn({ email, password });
-        navigate("/Dashboard.html", { replace: true });
+        const authentication = await signIn(
+          { email, password },
+          expectedRole,
+        );
+        navigate(getRoleHomePath(authentication.role), { replace: true });
       } else if (isRegister) {
         if (password !== confirmPassword) {
           throw new Error("Passwords do not match.");
@@ -115,6 +137,8 @@ function Login({ mode }) {
           replace: true,
           state: { message: result.message },
         });
+      } else if (isRestrictedRegister) {
+        return;
       }
     } catch (error) {
       setNotice({
@@ -160,12 +184,34 @@ function Login({ mode }) {
         <div className="login-form-panel">
           <div className="login-form-wrap">
             <p className="login-eyebrow">
-              {isRegister ? "Get started" : isForgot || isReset ? "Account help" : "Welcome back"}
+              {isRegister
+                ? "Get started"
+                : isForgot || isReset
+                  ? "Account help"
+                  : isRestrictedRegister
+                    ? `${roleLabel} access`
+                    : `${roleLabel} portal`}
             </p>
             <h2>{title}</h2>
             <p className="login-subtitle">{subtitle}</p>
 
-            <form className="login-form" onSubmit={handleSubmit}>
+            {isRestrictedRegister ? (
+              <div className="login-notice is-success" role="status">
+                {role === "ADMIN" ? (
+                  <p>
+                    Ask the DecisionHub deployment owner to configure the
+                    initial administrator account. Do not register an admin
+                    account through the public user form.
+                  </p>
+                ) : (
+                  <p>
+                    Create a regular user account first, then ask an existing
+                    administrator to assign the Community Moderator role.
+                  </p>
+                )}
+              </div>
+            ) : (
+              <form className="login-form" onSubmit={handleSubmit}>
               {isRegister && (
                 <>
                   <label htmlFor="login-name">Full name</label>
@@ -277,29 +323,57 @@ function Login({ mode }) {
                   {notice.text}
                 </p>
               )}
-            </form>
+              </form>
+            )}
 
             <p className="login-community">
               {isRegister ? (
                 <>
                   Already have an account?{" "}
-                  <Link className="login-text-button" to="/login">
+                  <Link className="login-text-button" to="/user/login">
                     Sign in
                   </Link>
                 </>
+              ) : isRestrictedRegister ? (
+                role === "COMMUNITY_MODERATOR" ? (
+                  <Link className="login-text-button" to="/user/register">
+                    Create a regular user account
+                  </Link>
+                ) : (
+                  <Link className="login-text-button" to={loginPath}>
+                    Return to administrator sign in
+                  </Link>
+                )
               ) : isForgot || isReset ? (
-                <Link className="login-text-button" to="/login">
+                <Link className="login-text-button" to={loginPath}>
                   Return to sign in
+                </Link>
+              ) : !isUser ? (
+                <Link className="login-text-button" to={registerPath}>
+                  How to get {roleLabel.toLowerCase()} access
                 </Link>
               ) : (
                 <>
                   New to DecisionHub?{" "}
-                  <Link className="login-text-button" to="/register">
+                  <Link className="login-text-button" to="/user/register">
                     Create an account
                   </Link>
                 </>
               )}
             </p>
+            {!isRegister && !isForgot && !isReset && !isRestrictedRegister && (
+              <nav className="login-role-links" aria-label="Other sign-in portals">
+                <Link to="/user/login">User</Link>
+                <Link to="/admin/login">Admin</Link>
+                <Link to="/moderator/login">Community Moderator</Link>
+              </nav>
+            )}
+            {isUser && isRegister && (
+              <nav className="login-role-links" aria-label="Privileged account help">
+                <Link to="/admin/register">Admin access</Link>
+                <Link to="/moderator/register">Moderator access</Link>
+              </nav>
+            )}
             <p className="login-footer">Thoughtful decisions start here.</p>
           </div>
         </div>

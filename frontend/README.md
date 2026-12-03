@@ -12,13 +12,27 @@ through CORS for authentication requests to work.
 
 ## Authentication routes
 
-- `/` and `/login` — sign in
-- `/register` — create an account
+- `/` — colorful role-selection welcome page for users, administrators, and
+  community moderators
+- `/login` and `/user/login` — user sign-in
+- `/register` and `/user/register` — public user registration (new accounts
+  receive the `USER` role)
+- `/admin/login` — administrator sign-in
+- `/admin/register` — administrator account setup information; public admin
+  registration is disabled. Configure the initial administrator through the
+  backend bootstrap settings.
+- `/moderator/login` — community moderator sign-in
+- `/moderator/register` — moderator access information; register as a user and
+  ask an administrator to assign the `COMMUNITY_MODERATOR` role
 - `/forgot-password` — request a password reset email
 - `/reset-password?token=...` — set a new password from the email link
-- `/Dashboard.html` — authenticated dashboard; redirects to sign in without a
-  valid session
+- `/Dashboard.html` — authenticated dashboard selected by the account role:
+  user workspace, administrator dashboard, or community moderator dashboard
 
 The frontend stores the JWT in `sessionStorage` and validates a saved session
 with `GET /api/auth/me`. Login, registration, and password reset use the
 corresponding `/api/auth/*` endpoints.
+
+Administrators can view registered users and assign user roles through the
+protected `/api/admin/users` endpoints. The frontend prevents changing the
+signed-in administrator's own role; the backend also enforces that rule.

@@ -82,3 +82,19 @@ export function resetPassword(token, newPassword) {
     body: { token, newPassword },
   });
 }
+
+export function getAdminUsers(token) {
+  return request("/api/admin/users", { token });
+}
+
+export function changeUserRole(token, userId, role) {
+  return request(`/api/admin/users/${userId}/role`, {
+    method: "PUT",
+    body: { role },
+    token,
+  });
+}
+
+export function getModeratorStatus(token) {
+  return request("/api/moderator/ping", { token });
+}

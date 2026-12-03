@@ -1,6 +1,9 @@
 import { useEffect } from "react";
 import { useAuth } from "../auth/useAuth.js";
+import { normalizeRole } from "../auth/roleRoutes.js";
+import AdminDashboard from "./AdminDashboard.jsx";
 import Dashboard from "./dashboard.jsx";
+import ModeratorDashboard from "./ModeratorDashboard.jsx";
 
 function DashboardEntry() {
   const { signOut, status, user } = useAuth();
@@ -38,6 +41,23 @@ function DashboardEntry() {
   function handleLogout() {
     signOut();
     window.location.replace("/login");
+  }
+
+  const role = normalizeRole(user?.role);
+  if (role === "ADMIN") {
+    return <AdminDashboard />;
+  }
+  if (role === "COMMUNITY_MODERATOR") {
+    return <ModeratorDashboard />;
+  }
+  if (role !== "USER") {
+    return (
+      <main className="dh-auth-message" role="alert">
+        <p>This account has an unsupported role.</p>
+        <p>Contact an administrator to restore access.</p>
+        <button onClick={handleLogout} type="button">Sign out</button>
+      </main>
+    );
   }
 
   return <Dashboard onLogout={handleLogout} user={user} />;

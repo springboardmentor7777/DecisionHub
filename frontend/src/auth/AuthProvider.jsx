@@ -7,6 +7,7 @@ import {
   register as registerRequest,
   updateProfile as updateProfileRequest,
 } from "../services/authApi.js";
+import { getRoleLabel, normalizeRole } from "./roleRoutes.js";
 
 const TOKEN_KEY = "decisionhub.accessToken";
 
@@ -65,10 +66,16 @@ export function AuthProvider({ children }) {
     };
   }, [token, user]);
 
-  async function signIn(credentials) {
+  async function signIn(credentials, expectedRole = "USER") {
     const authentication = await loginRequest(credentials);
+    if (normalizeRole(authentication.role) !== normalizeRole(expectedRole)) {
+      throw new Error(
+        `This account does not have ${getRoleLabel(expectedRole)} access. Sign in through the correct portal.`,
+      );
+    }
     saveAuthentication(authentication, setToken, setUser, setStatus);
     setAuthError("");
+    return authentication;
   }
 
   async function signUp(details) {
