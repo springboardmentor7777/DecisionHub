@@ -195,11 +195,11 @@ function PollsVoting() {
 
   return (
     <section className="min-h-full space-y-7 pb-8">
-      <div className="flex flex-wrap items-center justify-between gap-4 rounded-3xl bg-gradient-to-br from-blue-700 via-indigo-700 to-violet-700 p-7 text-white shadow-xl sm:p-9">
+      <div className="dh-section-banner flex flex-wrap items-center justify-between gap-4 rounded-3xl p-7 text-white shadow-xl sm:p-9">
         <div>
-          <p className="text-sm font-medium text-blue-100">WORKSPACE / POLLS</p>
+          <p className="text-sm font-medium">WORKSPACE / POLLS</p>
           <h1 className="mt-3 text-3xl font-bold sm:text-4xl">Polls & Voting</h1>
-          <p className="mt-2 text-sm text-blue-100">
+          <p className="mt-2 text-sm">
             Create polls for your decision boards, vote, and view results.
           </p>
         </div>
@@ -210,7 +210,7 @@ function PollsVoting() {
             setIsModalOpen(true);
           }}
           disabled={!boards.some((board) => board.ownerId === currentUserId)}
-          className="inline-flex items-center gap-2 rounded-xl bg-white px-5 py-3 font-semibold text-indigo-700 disabled:opacity-50"
+          className="inline-flex items-center gap-2 rounded-xl bg-white px-5 py-3 font-semibold disabled:opacity-50 hover:bg-violet-50"
         >
           <Plus size={18} />
           Create poll

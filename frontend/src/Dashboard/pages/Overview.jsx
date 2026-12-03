@@ -49,10 +49,10 @@ function Overview({ onCreateDecision }) {
 
   return (
     <div className="space-y-7">
-      <div className="flex flex-wrap items-center justify-between gap-4 rounded-3xl bg-gradient-to-br from-violet-700 via-violet-600 to-indigo-600 p-7 text-white shadow-xl sm:p-9">
+      <div className="dh-section-banner flex flex-wrap items-center justify-between gap-4 rounded-3xl p-7 text-white shadow-xl sm:p-9">
         <div>
           <h1 className="text-3xl font-bold sm:text-4xl">Welcome back!</h1>
-          <p className="mt-2 text-sm text-violet-100">Here’s what’s happening with your decisions today.</p>
+          <p className="mt-2 text-sm">Here’s what’s happening with your decisions today.</p>
         </div>
         <button
           type="button"

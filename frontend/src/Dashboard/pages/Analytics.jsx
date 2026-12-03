@@ -46,10 +46,10 @@ function Analytics() {
 
   return (
     <section className="min-h-full space-y-7 pb-8">
-      <div className="rounded-3xl bg-gradient-to-br from-sky-700 via-blue-700 to-indigo-700 p-7 text-white shadow-xl sm:p-9">
-        <p className="text-sm font-medium text-sky-100">WORKSPACE / ANALYTICS</p>
+      <div className="dh-section-banner rounded-3xl p-7 text-white shadow-xl sm:p-9">
+        <p className="text-sm font-medium">WORKSPACE / ANALYTICS</p>
         <h1 className="mt-3 text-3xl font-bold sm:text-4xl">Analytics</h1>
-        <p className="mt-2 text-sm text-sky-100">
+        <p className="mt-2 text-sm">
           A summary of your decisions, polls, discussions, and communities.
         </p>
       </div>

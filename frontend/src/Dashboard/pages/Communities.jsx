@@ -158,11 +158,11 @@ function Communities() {
 
   return (
     <section className="min-h-full space-y-7 pb-8">
-      <div className="flex flex-wrap items-center justify-between gap-4 rounded-3xl bg-gradient-to-br from-emerald-700 via-teal-700 to-cyan-700 p-7 text-white shadow-xl sm:p-9">
+      <div className="dh-section-banner flex flex-wrap items-center justify-between gap-4 rounded-3xl p-7 text-white shadow-xl sm:p-9">
         <div>
-          <p className="text-sm font-medium text-emerald-100">WORKSPACE / COMMUNITIES</p>
+          <p className="text-sm font-medium">WORKSPACE / COMMUNITIES</p>
           <h1 className="mt-3 text-3xl font-bold sm:text-4xl">Communities</h1>
-          <p className="mt-2 text-sm text-emerald-100">
+          <p className="mt-2 text-sm">
             Create communities, join groups, and see their members.
           </p>
         </div>
@@ -172,7 +172,7 @@ function Communities() {
             setError("");
             setIsModalOpen(true);
           }}
-          className="inline-flex items-center gap-2 rounded-xl bg-white px-5 py-3 font-semibold text-emerald-700"
+          className="inline-flex items-center gap-2 rounded-xl bg-white px-5 py-3 font-semibold hover:bg-violet-50"
         >
           <Plus size={18} />
           Create community

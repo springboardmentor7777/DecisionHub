@@ -153,7 +153,7 @@ function OptionComparison() {
   if (comparison && factors.length > 0) {
     return (
       <section className="min-h-full space-y-7 pb-8">
-        <div className="rounded-3xl bg-gradient-to-br from-indigo-700 via-violet-700 to-purple-600 p-7 text-white shadow-xl sm:p-9">
+        <div className="dh-section-banner rounded-3xl p-7 text-white shadow-xl sm:p-9">
           <div className="flex items-center gap-2 text-sm text-violet-100">
             <GitCompareArrows size={17} />
             SAVED COMPARISON
@@ -247,7 +247,7 @@ function OptionComparison() {
 
   return (
     <section className="min-h-full space-y-7 pb-8">
-      <div className="flex flex-wrap items-center justify-between gap-5 rounded-3xl bg-gradient-to-br from-indigo-700 via-violet-700 to-purple-600 p-7 text-white shadow-xl sm:p-9">
+      <div className="dh-section-banner flex flex-wrap items-center justify-between gap-5 rounded-3xl p-7 text-white shadow-xl sm:p-9">
         <div>
           <div className="flex items-center gap-2 text-sm text-violet-100">
             <GitCompareArrows size={17} />

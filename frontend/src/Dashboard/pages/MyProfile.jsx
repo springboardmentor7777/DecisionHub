@@ -63,10 +63,10 @@ function MyProfile() {
 
   return (
     <section className="min-h-full space-y-7 pb-8">
-      <div className="rounded-3xl bg-gradient-to-br from-slate-800 via-slate-700 to-indigo-800 p-7 text-white shadow-xl sm:p-9">
-        <p className="text-sm font-medium text-slate-200">ACCOUNT / PROFILE</p>
+      <div className="dh-section-banner rounded-3xl p-7 text-white shadow-xl sm:p-9">
+        <p className="text-sm font-medium">ACCOUNT / PROFILE</p>
         <h1 className="mt-3 text-3xl font-bold sm:text-4xl">My Profile</h1>
-        <p className="mt-2 text-sm text-slate-200">Manage the details shown to your community.</p>
+        <p className="mt-2 text-sm">Manage the details shown to your community.</p>
       </div>
 
       {error && (

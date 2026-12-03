@@ -69,11 +69,11 @@ function Notifications() {
 
   return (
     <section className="min-h-full space-y-7 pb-8">
-      <div className="flex flex-wrap items-center justify-between gap-4 rounded-3xl bg-gradient-to-br from-amber-600 via-orange-600 to-rose-600 p-7 text-white shadow-xl sm:p-9">
+      <div className="dh-section-banner flex flex-wrap items-center justify-between gap-4 rounded-3xl p-7 text-white shadow-xl sm:p-9">
         <div>
-          <p className="text-sm font-medium text-orange-100">WORKSPACE / NOTIFICATIONS</p>
+          <p className="text-sm font-medium">WORKSPACE / NOTIFICATIONS</p>
           <h1 className="mt-3 text-3xl font-bold sm:text-4xl">Notifications</h1>
-          <p className="mt-2 text-sm text-orange-100">
+          <p className="mt-2 text-sm">
             {unreadCount} unread notification{unreadCount === 1 ? "" : "s"}
           </p>
         </div>
@@ -81,7 +81,7 @@ function Notifications() {
           type="button"
           onClick={handleReadAll}
           disabled={busy || unreadCount === 0}
-          className="inline-flex items-center gap-2 rounded-xl bg-white px-5 py-3 font-semibold text-orange-700 disabled:opacity-50"
+          className="inline-flex items-center gap-2 rounded-xl bg-white px-5 py-3 font-semibold disabled:opacity-50 hover:bg-violet-50"
         >
           <CheckCheck size={18} />
           Mark all read

@@ -130,18 +130,18 @@ function DecisionBoards() {
 
   return (
     <section className="min-h-full space-y-8 pb-8">
-      <div className="flex flex-wrap items-center justify-between gap-4 rounded-3xl bg-gradient-to-br from-violet-700 via-violet-600 to-indigo-600 p-7 text-white shadow-xl sm:p-9">
+      <div className="dh-section-banner flex flex-wrap items-center justify-between gap-4 rounded-3xl p-7 text-white shadow-xl sm:p-9">
         <div>
-          <p className="text-sm font-medium text-violet-100">WORKSPACE / DECISIONS</p>
+          <p className="text-sm font-medium">WORKSPACE / DECISIONS</p>
           <h1 className="mt-3 text-3xl font-bold sm:text-4xl">Decision Boards</h1>
-          <p className="mt-3 max-w-lg text-sm leading-6 text-violet-100">
+          <p className="mt-3 max-w-lg text-sm leading-6">
             Create and manage your decision boards. Boards are saved to your account.
           </p>
         </div>
         <button
           type="button"
           onClick={() => setIsModalOpen(true)}
-          className="inline-flex items-center gap-2 rounded-xl bg-white px-5 py-3 font-semibold text-violet-700 shadow-lg hover:bg-violet-50"
+          className="inline-flex items-center gap-2 rounded-xl bg-white px-5 py-3 font-semibold shadow-lg hover:bg-violet-50"
         >
           <Plus size={19} />
           Create decision
