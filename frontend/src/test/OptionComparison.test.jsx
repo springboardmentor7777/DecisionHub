@@ -397,6 +397,7 @@ describe('Option Comparison Component', () => {
         expect(saveComparison).toHaveBeenCalledWith(
             'decision-1',
             {
+                weights: { Cost: 1, Performance: 1 },
                 criteria: ['Cost', 'Performance'],
                 evaluations: [
                     {

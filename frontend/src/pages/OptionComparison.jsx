@@ -25,6 +25,7 @@ function OptionComparison() {
     const [decisionId, setDecisionId] = useState('')
     const [comparison, setComparison] = useState(null)
     const [criteria, setCriteria] = useState([])
+    const [weights, setWeights] = useState({})
     const [evaluations, setEvaluations] = useState({})
     const [selectedOptions, setSelectedOptions] = useState([])
     const [customCriterion, setCustomCriterion] = useState('')
@@ -84,6 +85,7 @@ function OptionComparison() {
     function applyComparison(data) {
         setComparison(data)
         setCriteria(data.criteria || [])
+        setWeights(data.weights || {})
         setRankings(data.rankings || [])
 
         const mappedEvaluations = {}
@@ -117,6 +119,7 @@ function OptionComparison() {
 
         setComparison(null)
         setCriteria([])
+        setWeights({})
         setEvaluations({})
         setSelectedOptions([])
         setRankings([])
@@ -293,17 +296,21 @@ function OptionComparison() {
         markChanged()
     }
 
+    function getWeight(criterion) {
+        return Object.prototype.hasOwnProperty.call(weights, criterion) ? weights[criterion] : 1
+    }
+
     function getScore(optionId) {
         const evaluation = getEvaluation(optionId)
 
         return criteria.reduce(
             (total, criterion) =>
-                total + (Number(evaluation.ratings[criterion]) || 0),
+                total + (Number(evaluation.ratings[criterion]) || 0) * getWeight(criterion),
             0
         )
     }
 
-    const maxScore = criteria.length * 5
+    const maxScore = criteria.reduce((total, criterion) => total + 5 * getWeight(criterion), 0)
 
     const allRatingsEntered =
         selectedOptions.length >= 2 &&
@@ -331,6 +338,7 @@ function OptionComparison() {
         }
 
         const payload = {
+            weights: Object.fromEntries(criteria.map((criterion) => [criterion, getWeight(criterion)])),
             criteria,
             evaluations: selectedOptions.map((optionId) => {
                 const evaluation = getEvaluation(optionId)
@@ -627,6 +635,43 @@ function OptionComparison() {
                                     </div>
                                 </div>
                             )}
+
+                            <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                                {criteria.map((criterion) => (
+                                    <label
+                                        key={criterion}
+                                        className="rounded-lg border p-3"
+                                    >
+                                        <span className="mb-2 block text-sm font-medium">
+                                            {criterion} - Importance
+                                        </span>
+
+                                        <select
+                                            aria-label={`${criterion} weight`}
+                                            value={getWeight(criterion)}
+                                            disabled={!canEdit || saving}
+                                            className={inputClass}
+                                            onChange={(event) => {
+                                                setWeights((previous) => ({
+                                                    ...previous,
+                                                    [criterion]: Number(event.target.value),
+                                                }))
+                                                markChanged()
+                                            }}
+                                        >
+                                            <option value="1">1 - Low</option>
+                                            <option value="2">2 - Moderate</option>
+                                            <option value="3">3 - Important</option>
+                                            <option value="4">4 - Very Important</option>
+                                            <option value="5">5 - Critical</option>
+                                        </select>
+                                    </label>
+                                ))}
+                            </div>
+
+                            <p className="mt-3 text-sm text-slate-500">
+                                Weighted score = Rating x Importance.
+                            </p>
 
                             <p className="mt-4 text-sm text-slate-500">
                                 Rate each criterion from 1 to 5.

@@ -14,9 +14,18 @@ public record ComparisonRequest(
 
         @NotNull
         @Size(min = 2)
-        List<@NotNull @Valid OptionEvaluation> evaluations
+        List<@NotNull @Valid OptionEvaluation> evaluations,
+
+        Map<@NotBlank String,
+            @NotNull @Min(1) @Max(5) Integer> weights
 
 ) {
+
+    public ComparisonRequest(
+            List<String> criteria,
+            List<OptionEvaluation> evaluations) {
+        this(criteria, evaluations, null);
+    }
 
     public record OptionEvaluation(
 

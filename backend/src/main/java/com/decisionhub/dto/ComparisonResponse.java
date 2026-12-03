@@ -11,9 +11,29 @@ public record ComparisonResponse(
         boolean canEdit,
         List<String> criteria,
         List<OptionEvaluation> evaluations,
-        List<OptionRanking> rankings
+        List<OptionRanking> rankings,
+        Map<String, Integer> weights
 
 ) {
+
+    public ComparisonResponse(
+            UUID decisionId,
+            String title,
+            boolean canEdit,
+            List<String> criteria,
+            List<OptionEvaluation> evaluations,
+            List<OptionRanking> rankings) {
+
+        this(
+                decisionId,
+                title,
+                canEdit,
+                criteria,
+                evaluations,
+                rankings,
+                Map.of()
+        );
+    }
 
     public record OptionEvaluation(
 

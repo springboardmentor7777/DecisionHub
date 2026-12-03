@@ -308,6 +308,45 @@ function Voting() {
         }
     }
 
+    // Automatically refresh voting results every 5 seconds
+    useEffect(() => {
+        if (!decisionId || submitting || resultsLoading) {
+            return
+        }
+
+        let active = true
+        let requestInProgress = false
+
+        const intervalId = setInterval(async () => {
+            if (requestInProgress) return
+
+            requestInProgress = true
+
+            try {
+                const data = await getVotingResults(decisionId)
+
+                if (!active) return
+
+                if (data.hasVoted) {
+                    applyResults(data)
+                } else {
+                    setResults(data)
+                }
+            } catch (err) {
+                console.warn(
+                    'Automatic results refresh failed.'
+                )
+            } finally {
+                requestInProgress = false
+            }
+        }, 5000)
+
+        return () => {
+            active = false
+            clearInterval(intervalId)
+        }
+    }, [decisionId, submitting, resultsLoading])
+
     // Calculate leading options
     const resultOptions = results?.results || []
 
@@ -356,7 +395,7 @@ function Voting() {
 
                 <p className="mb-8 text-slate-500">
                     Participate in decisions and view voting results
-                    stored in the database.
+                    stored in the database. Results automatically refresh every 5 seconds.
                 </p>
 
                 {/* Messages */}

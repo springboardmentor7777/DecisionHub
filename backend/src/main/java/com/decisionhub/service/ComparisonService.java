@@ -84,6 +84,31 @@ public class ComparisonService {
             }
         }
 
+        Map<String, Integer> weights = new LinkedHashMap<>();
+
+        if (request.weights() != null &&
+                !request.weights().keySet().equals(new HashSet<>(criteria))) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Provide a weight for every criterion"
+            );
+        }
+
+        for (String criterion : criteria) {
+            Integer weight = request.weights() == null
+                    ? 1
+                    : request.weights().get(criterion);
+
+            if (weight == null || weight < 1 || weight > 5) {
+                throw new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST,
+                        "Weights must be between 1 and 5"
+                );
+            }
+
+            weights.put(criterion, weight);
+        }
+
         Set<UUID> selectedIds = new HashSet<>();
         Set<String> expectedCriteria = new HashSet<>(criteria);
 
@@ -143,7 +168,7 @@ public class ComparisonService {
             ComparisonFactor factor = ComparisonFactor.builder()
                     .decision(decision)
                     .name(criterion)
-                    .weight(BigDecimal.ONE)
+                    .weight(BigDecimal.valueOf(weights.get(criterion)))
                     .build();
 
             factor = factorRepository.save(factor);
@@ -226,6 +251,19 @@ public class ComparisonService {
         List<Option> options =
                 optionRepository.findByDecision_Id(decisionId);
 
+        Map<String, Integer> weights = new LinkedHashMap<>();
+
+        for (String criterion : criteria) {
+            weights.put(criterion, 1);
+        }
+
+        for (ComparisonFactor factor : factors) {
+            weights.put(
+                    factor.getName(),
+                    factor.getWeight().intValueExact()
+            );
+        }
+
         List<ComparisonResponse.OptionEvaluation> evaluations =
                 new ArrayList<>();
 
@@ -274,7 +312,7 @@ public class ComparisonService {
         }
 
         List<ComparisonResponse.OptionRanking> rankings =
-                calculateRankings(criteria, evaluations);
+                calculateRankings(criteria, evaluations, weights);
 
         return new ComparisonResponse(
                 decisionId,
@@ -282,15 +320,17 @@ public class ComparisonService {
                 userId.equals(decision.getCreatedBy()),
                 criteria,
                 evaluations,
-                rankings
+                rankings,
+                weights
         );
     }
 
     private List<ComparisonResponse.OptionRanking> calculateRankings(
             List<String> criteria,
-            List<ComparisonResponse.OptionEvaluation> evaluations) {
+            List<ComparisonResponse.OptionEvaluation> evaluations,
+            Map<String, Integer> weights) {
 
-        int maxScore = criteria.size() * 5;
+        int maxScore = criteria.stream().mapToInt(c -> weights.get(c) * 5).sum();
 
         List<ComparisonResponse.OptionRanking> results =
                 new ArrayList<>();
@@ -318,7 +358,7 @@ public class ComparisonService {
 
             int total = criteria.stream()
                     .mapToInt(criterion ->
-                            evaluation.ratings().get(criterion))
+                            evaluation.ratings().get(criterion) * weights.get(criterion))
                     .sum();
 
             double percentage =
