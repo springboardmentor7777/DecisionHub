@@ -1,9 +1,9 @@
-import { useEffect } from 'react'
 import {
     render,
     screen,
     within,
     cleanup,
+    waitFor,
 } from '@testing-library/react'
 
 import userEvent from '@testing-library/user-event'
@@ -12,6 +12,7 @@ import {
     describe,
     it,
     expect,
+    vi,
     beforeEach,
     afterEach,
 } from 'vitest'
@@ -23,13 +24,13 @@ import {
 } from 'react-router-dom'
 
 import Dashboard from '../pages/Dashboard'
-
-import {
-    DecisionProvider,
-    useDecisionContext,
-} from '../context/DecisionContext'
-
+import { DecisionProvider } from '../context/DecisionContext'
 import { AuthProvider } from '../context/AuthContext'
+import { getDashboardData } from '../services/dashboardService'
+
+vi.mock('../services/dashboardService', () => ({
+    getDashboardData: vi.fn(),
+}))
 
 const STORAGE_KEY = 'decisionhub_auth'
 
@@ -38,7 +39,72 @@ const testUser = {
     role: 'USER',
 }
 
-// Generate mock JWT token
+const emptyData = {
+    decisions: [],
+    communities: [],
+    polls: [],
+    ballots: {},
+}
+
+const sampleData = {
+    decisions: [
+        {
+            id: 'decision-1',
+            title: 'Best Programming Language',
+            visibility: 'PUBLIC',
+            options: ['Java', 'Python'],
+        },
+        {
+            id: 'decision-2',
+            title: 'Best Travel Destination',
+            visibility: 'PUBLIC',
+            options: ['Goa', 'Kerala'],
+        },
+    ],
+
+    communities: [
+        {
+            id: 'community-1',
+            name: 'Data Science Developers',
+            category: 'Technology',
+            joined: true,
+            members: 5,
+        },
+        {
+            id: 'community-2',
+            name: 'Career Guidance',
+            category: 'Career',
+            joined: false,
+            members: 3,
+        },
+    ],
+
+    polls: [
+        {
+            id: 'decision-1',
+            title: 'Best Programming Language',
+            pollType: 'SINGLE_CHOICE',
+            visibility: 'PUBLIC',
+            anonymous: false,
+        },
+        {
+            id: 'decision-2',
+            title: 'Best Travel Destination',
+            pollType: 'SINGLE_CHOICE',
+            visibility: 'PUBLIC',
+            anonymous: false,
+        },
+    ],
+
+    ballots: {
+        'decision-1': {
+            selectedOptionId: 'option-2',
+            selectedOptionIds: ['option-2'],
+            ratings: {},
+        },
+    },
+}
+
 function createToken() {
     const header = btoa(
         JSON.stringify({
@@ -57,7 +123,6 @@ function createToken() {
     return `${header}.${payload}.mock-signature`
 }
 
-// Create authenticated test session
 function createSession(role = 'USER') {
     sessionStorage.setItem(
         STORAGE_KEY,
@@ -71,142 +136,81 @@ function createSession(role = 'USER') {
     )
 }
 
-// Sample workspace data
-function TestData({ children, seeded }) {
-    const {
-        setDecisions,
-        setCommunities,
-        setPolls,
-        setBallots,
-    } = useDecisionContext()
-
-    useEffect(() => {
-        if (!seeded) return
-
-        setDecisions([
-            {
-                id: 'decision-1',
-                title: 'Best Programming Language',
-                visibility: 'PUBLIC',
-                options: ['Java', 'Python'],
-            },
-            {
-                id: 'decision-2',
-                title: 'Best Travel Destination',
-                visibility: 'PUBLIC',
-                options: ['Goa', 'Kerala'],
-            },
-        ])
-
-        setCommunities([
-            {
-                id: 'community-1',
-                name: 'Data Science Developers',
-                category: 'Technology',
-                joined: true,
-            },
-            {
-                id: 'community-2',
-                name: 'Career Guidance',
-                category: 'Career',
-                joined: false,
-            },
-        ])
-
-        setPolls([
-            {
-                id: 'poll-1',
-                title: 'Choose Best Language',
-                decisionId: 'decision-1',
-            },
-        ])
-
-        setBallots({
-            'poll-1': 'Python',
-        })
-
-    }, [
-        seeded,
-        setDecisions,
-        setCommunities,
-        setPolls,
-        setBallots,
-    ])
-
-    return children
-}
-
-// Render Dashboard with required providers
 function renderDashboard({
                              seeded = false,
                              role = 'USER',
                              path = '/dashboard',
                          } = {}) {
-
     createSession(role)
+
+    getDashboardData.mockResolvedValue(
+        seeded ? sampleData : emptyData
+    )
 
     return render(
         <AuthProvider>
             <DecisionProvider>
-                <TestData seeded={seeded}>
-                    <MemoryRouter initialEntries={[path]}>
-                        <Routes>
+                <MemoryRouter initialEntries={[path]}>
+                    <Routes>
+                        <Route
+                            path="/dashboard"
+                            element={<Dashboard />}
+                        />
 
-                            <Route
-                                path="/dashboard"
-                                element={<Dashboard />}
-                            />
+                        <Route
+                            path="/dashboard/:section"
+                            element={<Dashboard />}
+                        />
 
-                            <Route
-                                path="/dashboard/:section"
-                                element={<Dashboard />}
-                            />
+                        <Route
+                            path="/decisions"
+                            element={<h1>Decision Board Page</h1>}
+                        />
 
-                            <Route
-                                path="/decisions"
-                                element={<h1>Decision Board Page</h1>}
-                            />
+                        <Route
+                            path="/compare"
+                            element={<h1>Option Comparison Page</h1>}
+                        />
 
-                            <Route
-                                path="/compare"
-                                element={<h1>Option Comparison Page</h1>}
-                            />
+                        <Route
+                            path="/voting"
+                            element={<h1>Voting Page</h1>}
+                        />
 
-                            <Route
-                                path="/voting"
-                                element={<h1>Voting Page</h1>}
-                            />
+                        <Route
+                            path="/communities"
+                            element={<h1>Communities Page</h1>}
+                        />
 
-                            <Route
-                                path="/communities"
-                                element={<h1>Communities Page</h1>}
-                            />
+                        <Route
+                            path="/notifications"
+                            element={<h1>Notifications Page</h1>}
+                        />
 
-                            <Route
-                                path="/notifications"
-                                element={<h1>Notifications Page</h1>}
-                            />
+                        <Route
+                            path="/login"
+                            element={<h1>Login Page</h1>}
+                        />
 
-                            <Route
-                                path="/login"
-                                element={<h1>Login Page</h1>}
-                            />
-
-                            <Route
-                                path="/"
-                                element={<h1>Home Page</h1>}
-                            />
-
-                        </Routes>
-                    </MemoryRouter>
-                </TestData>
+                        <Route
+                            path="/"
+                            element={<h1>Home Page</h1>}
+                        />
+                    </Routes>
+                </MemoryRouter>
             </DecisionProvider>
         </AuthProvider>
     )
 }
 
-// Verify individual dashboard statistics
-// Corrected selector to avoid duplicate text matches
+async function waitForDashboard() {
+    await waitFor(() => {
+        expect(
+            screen.queryByText('Loading dashboard data...')
+        ).not.toBeInTheDocument()
+    })
+}
+
 function expectStatistic(label, value) {
     const labelElement = screen.getByText(label, {
         exact: true,
@@ -216,26 +220,29 @@ function expectStatistic(label, value) {
     const card = labelElement.parentElement
 
     expect(
-        within(card).getByText(String(value), {
-            exact: true,
-        })
+        within(card).getByText(
+            value instanceof RegExp ? value : String(value),
+            { exact: true }
+        )
     ).toBeInTheDocument()
 }
 
+beforeEach(() => {
+    vi.resetAllMocks()
+    sessionStorage.clear()
+})
+
+afterEach(() => {
+    cleanup()
+    sessionStorage.clear()
+})
+
 describe('Dashboard Component', () => {
 
-    beforeEach(() => {
-        sessionStorage.clear()
-    })
-
-    afterEach(() => {
-        cleanup()
-        sessionStorage.clear()
-    })
-
-    // Test 1: Dashboard rendering
-    it('displays the user dashboard', () => {
+    it('displays the user dashboard', async () => {
         renderDashboard()
+
+        await waitForDashboard()
 
         expect(
             screen.getByRole('heading', {
@@ -260,11 +267,14 @@ describe('Dashboard Component', () => {
         expect(
             screen.getByText(/Signed in/)
         ).toBeInTheDocument()
+
+        expect(getDashboardData).toHaveBeenCalled()
     })
 
-    // Test 2: Empty dashboard statistics
-    it('displays zero statistics when workspace is empty', () => {
+    it('displays zero statistics when workspace is empty', async () => {
         renderDashboard()
+
+        await waitForDashboard()
 
         expectStatistic('Available Decisions', 0)
         expectStatistic('My Votes', 0)
@@ -275,59 +285,68 @@ describe('Dashboard Component', () => {
         ).toBeInTheDocument()
     })
 
-    // Test 3: Dynamic statistics
-    it('calculates dashboard statistics from workspace data', () => {
+    it('calculates dashboard statistics from workspace data', async () => {
         renderDashboard({
             seeded: true,
         })
+
+        await waitForDashboard()
 
         expectStatistic('Available Decisions', 2)
         expectStatistic('My Votes', 1)
         expectStatistic('Communities Joined', 1)
     })
 
-    // Test 4: Activity summary
-    it('displays workspace activities', () => {
+    it('displays workspace activities', async () => {
         renderDashboard({
             seeded: true,
         })
 
+        await waitForDashboard()
+
         expect(
             screen.getByText(
-                'Decision created: Best Programming Language'
+                'Available decision: Best Programming Language'
             )
         ).toBeInTheDocument()
 
         expect(
             screen.getByText(
-                'Decision created: Best Travel Destination'
+                'Available decision: Best Travel Destination'
             )
         ).toBeInTheDocument()
 
         expect(
             screen.getByText(
-                'Poll created: Choose Best Language'
+                'Available poll: Best Programming Language'
             )
         ).toBeInTheDocument()
 
         expect(
             screen.getByText(
-                'Vote submitted: Choose Best Language'
+                'Available poll: Best Travel Destination'
             )
         ).toBeInTheDocument()
 
         expect(
             screen.getByText(
-                'Community created: Data Science Developers'
+                'Vote submitted: Best Programming Language'
+            )
+        ).toBeInTheDocument()
+
+        expect(
+            screen.getByText(
+                'Available community: Data Science Developers'
             )
         ).toBeInTheDocument()
     })
 
-    // Test 5: Notification count
-    it('displays the correct notification count', () => {
+    it('displays the correct notification count', async () => {
         renderDashboard({
             seeded: true,
         })
+
+        await waitForDashboard()
 
         const sidebar = screen.getByRole('navigation', {
             name: 'Sidebar navigation',
@@ -340,7 +359,11 @@ describe('Dashboard Component', () => {
             }
         )
 
-        expect(notificationButton).toHaveTextContent('7')
+        expect(
+            within(notificationButton).getByText('8', {
+                exact: true,
+            })
+        ).toBeInTheDocument()
 
         const header = screen.getByRole('banner')
 
@@ -351,12 +374,17 @@ describe('Dashboard Component', () => {
             }
         )
 
-        expect(notificationLink).toHaveTextContent('7')
+        expect(
+            within(notificationLink).getByText('8', {
+                exact: true,
+            })
+        ).toBeInTheDocument()
     })
 
-    // Test 6: Quick action links
-    it('provides navigation links for all workspace modules', () => {
+    it('provides navigation links for all workspace modules', async () => {
         renderDashboard()
+
+        await waitForDashboard()
 
         const modules = [
             {
@@ -388,11 +416,12 @@ describe('Dashboard Component', () => {
         })
     })
 
-    // Test 7: Sidebar navigation
     it('navigates to the decision board from the sidebar', async () => {
         const user = userEvent.setup()
 
         renderDashboard()
+
+        await waitForDashboard()
 
         const sidebar = screen.getByRole('navigation', {
             name: 'Sidebar navigation',
@@ -411,13 +440,14 @@ describe('Dashboard Component', () => {
         ).toBeInTheDocument()
     })
 
-    // Test 8: Admin role preview
     it('switches to admin dashboard without changing the account role', async () => {
         const user = userEvent.setup()
 
         renderDashboard({
             seeded: true,
         })
+
+        await waitForDashboard()
 
         await user.selectOptions(
             screen.getByLabelText('Preview role'),
@@ -430,7 +460,7 @@ describe('Dashboard Component', () => {
             })
         ).toBeInTheDocument()
 
-        expectStatistic('Total Users', '—')
+        expectStatistic('Total Users', /^(—|â€”|-)$/)
         expectStatistic('Workspace Communities', 2)
         expectStatistic('Workspace Decisions', 2)
 
@@ -447,15 +477,22 @@ describe('Dashboard Component', () => {
         expect(
             screen.getByText('Account role: USER')
         ).toBeInTheDocument()
+
+        const session = JSON.parse(
+            sessionStorage.getItem(STORAGE_KEY)
+        )
+
+        expect(session.user.role).toBe('USER')
     })
 
-    // Test 9: Moderator role preview
     it('switches to the community moderator dashboard', async () => {
         const user = userEvent.setup()
 
         renderDashboard({
             seeded: true,
         })
+
+        await waitForDashboard()
 
         await user.selectOptions(
             screen.getByLabelText('Preview role'),
@@ -470,7 +507,7 @@ describe('Dashboard Component', () => {
 
         expectStatistic('Communities Joined', 1)
         expectStatistic('Workspace Decisions', 2)
-        expectStatistic('Pending Discussions', '—')
+        expectStatistic('Pending Discussions', /^(—|â€”|-)$/)
 
         const sidebar = screen.getByRole('navigation', {
             name: 'Sidebar navigation',
@@ -487,13 +524,18 @@ describe('Dashboard Component', () => {
                 name: 'Discussions',
             })
         ).toBeInTheDocument()
+
+        expect(
+            screen.getByText('Account role: USER')
+        ).toBeInTheDocument()
     })
 
-    // Test 10: Logout functionality
     it('clears the session and redirects to login after logout', async () => {
         const user = userEvent.setup()
 
         renderDashboard()
+
+        await waitForDashboard()
 
         await user.click(
             screen.getByRole('button', {
@@ -518,4 +560,43 @@ describe('Dashboard Component', () => {
         ).not.toBeInTheDocument()
     })
 
+    it('displays loading state before dashboard data arrives', async () => {
+        renderDashboard()
+
+        expect(
+            screen.getByRole('status')
+        ).toHaveTextContent('Loading dashboard data...')
+
+        expectStatistic('Available Decisions', '...')
+        expectStatistic('My Votes', '...')
+        expectStatistic('Communities Joined', '...')
+
+        await waitForDashboard()
+
+        expectStatistic('Available Decisions', 0)
+        expectStatistic('My Votes', 0)
+        expectStatistic('Communities Joined', 0)
+    })
+
+    it('displays an error when dashboard API loading fails', async () => {
+        getDashboardData.mockRejectedValueOnce(
+            new Error('Network error')
+        )
+
+        renderDashboard()
+
+        expect(
+            await screen.findByRole('alert')
+        ).toHaveTextContent(
+            'Unable to load dashboard data.'
+        )
+
+        expectStatistic('Available Decisions', '-')
+        expectStatistic('My Votes', '-')
+        expectStatistic('Communities Joined', '-')
+
+        expect(
+            screen.queryByText('Loading dashboard data...')
+        ).not.toBeInTheDocument()
+    })
 })

@@ -1,244 +1,267 @@
-import { describe, it, expect, vi, afterEach } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
-import { useEffect } from 'react'
-
-import {
-    DecisionProvider,
-    useDecisionContext
-} from '../context/DecisionContext'
-
+import { DecisionProvider } from '../context/DecisionContext'
 import Voting from '../pages/Voting'
 
-const sampleDecisions = [
-    {
-        id: 'decision-1',
-        title: 'Best Programming Language',
-        visibility: 'PUBLIC',
-        options: ['Java', 'Python']
-    },
-    {
-        id: 'decision-2',
-        title: 'Private Career Decision',
-        visibility: 'PRIVATE',
-        options: ['Developer', 'Data Analyst']
-    }
-]
+import { getDecisions } from '../services/decisionService'
+import {
+    castVote,
+    getVotingResults,
+} from '../services/votingService'
 
-function TestData() {
-    const { setDecisions } = useDecisionContext()
+vi.mock('../services/decisionService', () => ({
+    getDecisions: vi.fn(),
+}))
 
-    useEffect(() => {
-        setDecisions(sampleDecisions)
-    }, [setDecisions])
+vi.mock('../services/votingService', () => ({
+    castVote: vi.fn(),
+    getVotingResults: vi.fn(),
+}))
 
-    return <Voting />
+const sampleDecision = {
+    id: 'decision-1',
+    title: 'Best Programming Language',
+    visibility: 'PUBLIC',
+    pollType: 'SINGLE_CHOICE',
+    anonymous: false,
+    options: [
+        { id: 'option-1', optionText: 'Java' },
+        { id: 'option-2', optionText: 'Python' },
+    ],
 }
 
-function renderVoting(withData = true) {
+function makeResults(overrides = {}) {
+    return {
+        decisionId: 'decision-1',
+        title: 'Best Programming Language',
+        totalVotes: 0,
+        hasVoted: false,
+        selectedOptionId: null,
+        selectedOptionIds: [],
+        selectedRatings: {},
+        pollType: 'SINGLE_CHOICE',
+        anonymous: false,
+        results: [
+            {
+                optionId: 'option-1',
+                optionText: 'Java',
+                voteCount: 0,
+                percentage: 0,
+                averageRating: null,
+            },
+            {
+                optionId: 'option-2',
+                optionText: 'Python',
+                voteCount: 0,
+                percentage: 0,
+                averageRating: null,
+            },
+        ],
+        ...overrides,
+    }
+}
+
+function renderVoting() {
     return render(
         <MemoryRouter>
             <DecisionProvider>
-                {withData ? <TestData /> : <Voting />}
+                <Voting />
             </DecisionProvider>
         </MemoryRouter>
     )
 }
 
-async function createPoll(
-    user,
-    type = 'SINGLE',
-    mode = 'PUBLIC',
-    decision = 'decision-1'
-) {
-    const selects = screen.getAllByRole('combobox')
-
-    await user.selectOptions(selects[0], decision)
-
-    await user.type(
-        screen.getByPlaceholderText('Enter poll title'),
-        'Programming Language Poll'
+async function selectDecision(user) {
+    const dropdown = await screen.findByRole(
+        'combobox',
+        { name: 'Select Decision' }
     )
 
-    await user.selectOptions(selects[1], type)
-    await user.selectOptions(selects[2], mode)
+    await user.selectOptions(dropdown, 'decision-1')
 
-    await user.click(
-        screen.getByRole('button', {
-            name: 'Create Poll'
-        })
-    )
+    await screen.findByRole('heading', {
+        name: 'Voting Results',
+    })
 }
 
-afterEach(() => {
-    vi.restoreAllMocks()
+function submitButton() {
+    return screen.getByRole('button', {
+        name: 'Submit Vote',
+    })
+}
+
+beforeEach(() => {
+    vi.resetAllMocks()
+
+    getDecisions.mockResolvedValue([sampleDecision])
+    getVotingResults.mockResolvedValue(makeResults())
+
+    castVote.mockImplementation(async (id, payload) => {
+        const selected = payload.optionIds ||
+            (payload.optionId ? [payload.optionId] : [])
+
+        return makeResults({
+            decisionId: id,
+            totalVotes: 1,
+            hasVoted: true,
+            selectedOptionId: payload.optionId || null,
+            selectedOptionIds: selected,
+            selectedRatings: payload.ratings || {},
+            results: sampleDecision.options.map((option) => {
+                const rating = payload.ratings?.[option.id]
+                const voted = selected.includes(option.id)
+
+                return {
+                    optionId: option.id,
+                    optionText: option.optionText,
+                    voteCount: voted || rating ? 1 : 0,
+                    percentage: rating
+                        ? rating * 20
+                        : voted ? 100 : 0,
+                    averageRating: rating || null,
+                }
+            }),
+        })
+    })
 })
 
 describe('Voting Component', () => {
 
-    it('displays the voting page and empty state', () => {
-        renderVoting(false)
+    it('displays the voting page and empty state', async () => {
+        getDecisions.mockResolvedValue([])
+
+        renderVoting()
 
         expect(
             screen.getByRole('heading', {
-                name: 'Voting & Polling'
+                name: 'Voting & Polling',
             })
         ).toBeInTheDocument()
 
         expect(
-            screen.getByText(
-                'Create a decision before creating a poll.'
+            await screen.findByText(
+                'No decisions available for voting.'
             )
         ).toBeInTheDocument()
 
         expect(
-            screen.getByText('No polls created yet.')
-        ).toBeInTheDocument()
+            screen.getByRole('link', {
+                name: 'Create a Decision',
+            })
+        ).toHaveAttribute('href', '/decisions')
     })
 
-    it('validates required poll details', async () => {
-        const user = userEvent.setup()
+    it('displays the loading state', async () => {
         renderVoting()
 
-        await user.click(
-            screen.getByRole('button', {
-                name: 'Create Poll'
-            })
-        )
-
         expect(
-            screen.getByText('Please select a decision.')
+            screen.getByText('Loading decisions...')
         ).toBeInTheDocument()
 
-        await user.selectOptions(
-            screen.getAllByRole('combobox')[0],
-            'decision-1'
-        )
-
-        await user.click(
-            screen.getByRole('button', {
-                name: 'Create Poll'
-            })
-        )
+        await screen.findByRole('combobox', {
+            name: 'Select Decision',
+        })
 
         expect(
-            screen.getByText('Please enter a poll title.')
-        ).toBeInTheDocument()
+            screen.queryByText('Loading decisions...')
+        ).not.toBeInTheDocument()
     })
 
-    it('creates a single-choice poll', async () => {
+    it('prevents submission without selecting an option', async () => {
         const user = userEvent.setup()
+
         renderVoting()
+        await selectDecision(user)
 
-        await createPoll(user)
-
-        expect(
-            screen.getByRole('heading', {
-                name: 'Programming Language Poll'
-            })
-        ).toBeInTheDocument()
-
-        expect(
-            screen.getByRole('radio', { name: 'Java' })
-        ).toBeInTheDocument()
-
-        expect(
-            screen.getByRole('radio', { name: 'Python' })
-        ).toBeInTheDocument()
-
-        expect(
-            screen.getByRole('button', {
-                name: 'Submit Vote'
-            })
-        ).toBeDisabled()
+        expect(submitButton()).toBeDisabled()
+        expect(castVote).not.toHaveBeenCalled()
     })
 
-    it('submits a single-choice vote and calculates results', async () => {
+    it('submits a single-choice vote and displays results', async () => {
         const user = userEvent.setup()
-        renderVoting()
 
-        await createPoll(user)
+        renderVoting()
+        await selectDecision(user)
 
         await user.click(
             screen.getByRole('radio', { name: 'Java' })
         )
 
-        await user.click(
-            screen.getByRole('radio', { name: 'Python' })
-        )
+        await user.click(submitButton())
 
         expect(
-            screen.getByRole('radio', { name: 'Java' })
-        ).not.toBeChecked()
-
-        await user.click(
-            screen.getByRole('button', {
-                name: 'Submit Vote'
-            })
-        )
-
-        expect(
-            screen.getByText('1 vote(s) (100%)')
+            await screen.findByText(
+                'Your vote was submitted successfully!'
+            )
         ).toBeInTheDocument()
 
-        expect(
-            screen.getByText('0 vote(s) (0%)')
-        ).toBeInTheDocument()
+        expect(castVote).toHaveBeenCalledWith(
+            'decision-1',
+            { optionId: 'option-1' }
+        )
 
         expect(
             screen.getByText('Total Participants: 1')
         ).toBeInTheDocument()
 
         expect(
-            screen.getByRole('heading', {
-                name: 'Leading Option'
-            })
+            screen.getByText('1 vote(s) (100%)')
         ).toBeInTheDocument()
     })
 
-    it('prevents repeat voting in the demo poll', async () => {
+    it('prevents repeat voting', async () => {
+        getVotingResults.mockResolvedValue(
+            makeResults({
+                totalVotes: 1,
+                hasVoted: true,
+                selectedOptionId: 'option-1',
+            })
+        )
+
         const user = userEvent.setup()
+
         renderVoting()
-
-        await createPoll(user)
-
-        await user.click(
-            screen.getByRole('radio', { name: 'Java' })
-        )
-
-        await user.click(
-            screen.getByRole('button', {
-                name: 'Submit Vote'
-            })
-        )
+        await selectDecision(user)
 
         expect(
             screen.getByRole('button', {
-                name: 'Vote Submitted'
+                name: 'Vote Submitted',
             })
-        ).toBeDisabled()
-
-        expect(
-            screen.getByRole('radio', { name: 'Java' })
-        ).toBeDisabled()
-
-        expect(
-            screen.getByRole('radio', { name: 'Python' })
         ).toBeDisabled()
 
         expect(
             screen.getByText(
-                /You cannot vote again in this demo poll/
+                /You have already voted on this decision/
             )
         ).toBeInTheDocument()
+
+        expect(
+            screen.getByRole('radio', { name: 'Java' })
+        ).toBeDisabled()
+
+        expect(castVote).not.toHaveBeenCalled()
     })
 
     it('supports multiple-choice voting', async () => {
-        const user = userEvent.setup()
-        renderVoting()
+        getDecisions.mockResolvedValue([
+            {
+                ...sampleDecision,
+                pollType: 'MULTIPLE_CHOICE',
+            },
+        ])
 
-        await createPoll(user, 'MULTIPLE')
+        getVotingResults.mockResolvedValue(
+            makeResults({
+                pollType: 'MULTIPLE_CHOICE',
+            })
+        )
+
+        const user = userEvent.setup()
+
+        renderVoting()
+        await selectDecision(user)
 
         await user.click(
             screen.getByRole('checkbox', { name: 'Java' })
@@ -248,133 +271,231 @@ describe('Voting Component', () => {
             screen.getByRole('checkbox', { name: 'Python' })
         )
 
-        await user.click(
-            screen.getByRole('button', {
-                name: 'Submit Vote'
-            })
+        await user.click(submitButton())
+
+        await screen.findByText(
+            'Your vote was submitted successfully!'
         )
 
-        expect(
-            screen.getByText('Total Participants: 1')
-        ).toBeInTheDocument()
-
-        expect(
-            screen.getByText('Total Selections: 2')
-        ).toBeInTheDocument()
+        expect(castVote).toHaveBeenCalledWith(
+            'decision-1',
+            {
+                optionIds: ['option-1', 'option-2'],
+            }
+        )
 
         expect(
             screen.getAllByText('1 vote(s) (100%)')
         ).toHaveLength(2)
-
-        expect(
-            screen.getByRole('heading', {
-                name: 'Joint Leading Options'
-            })
-        ).toBeInTheDocument()
     })
 
     it('supports rating-based voting and validates ratings', async () => {
-        const user = userEvent.setup()
-        renderVoting()
+        getDecisions.mockResolvedValue([
+            {
+                ...sampleDecision,
+                pollType: 'RATING_BASED',
+            },
+        ])
 
-        await createPoll(user, 'RATING')
+        getVotingResults.mockResolvedValue(
+            makeResults({
+                pollType: 'RATING_BASED',
+            })
+        )
+
+        const user = userEvent.setup()
+
+        renderVoting()
+        await selectDecision(user)
+
+        expect(submitButton()).toBeDisabled()
 
         await user.selectOptions(
-            screen.getByLabelText('Rate Java'),
+            screen.getByRole('combobox', { name: 'Java' }),
+            '4'
+        )
+
+        expect(submitButton()).toBeDisabled()
+
+        await user.selectOptions(
+            screen.getByRole('combobox', { name: 'Python' }),
             '5'
         )
 
-        expect(
-            screen.getByRole('button', {
-                name: 'Submit Vote'
-            })
-        ).toBeDisabled()
+        expect(submitButton()).toBeEnabled()
 
-        await user.selectOptions(
-            screen.getByLabelText('Rate Python'),
-            '3'
+        await user.click(submitButton())
+
+        await screen.findByText(
+            'Your vote was submitted successfully!'
         )
 
-        await user.click(
-            screen.getByRole('button', {
-                name: 'Submit Vote'
-            })
+        expect(castVote).toHaveBeenCalledWith(
+            'decision-1',
+            {
+                ratings: {
+                    'option-1': 4,
+                    'option-2': 5,
+                },
+            }
         )
 
         expect(
-            screen.getByText('5.0 / 5')
+            screen.getByText('5.00 / 5 (100%)')
         ).toBeInTheDocument()
 
         expect(
-            screen.getByText('3.0 / 5')
-        ).toBeInTheDocument()
-
-        expect(
-            screen.getByText('Total Participants: 1')
+            screen.getByText('Highest Rated Option')
         ).toBeInTheDocument()
     })
 
-    it('restricts public mode for private decisions', async () => {
+    it('displays private decision visibility', async () => {
+        getDecisions.mockResolvedValue([
+            {
+                ...sampleDecision,
+                visibility: 'PRIVATE',
+            },
+        ])
+
         const user = userEvent.setup()
+
         renderVoting()
-
-        const selects = screen.getAllByRole('combobox')
-
-        await user.selectOptions(
-            selects[0],
-            'decision-2'
-        )
-
-        expect(selects[2]).toHaveValue('PRIVATE')
+        await selectDecision(user)
 
         expect(
-            screen.getByRole('option', {
-                name: 'PUBLIC',
-                exact: true
-            })
-        ).toBeDisabled()
+            screen.getAllByText('PRIVATE').length
+        ).toBeGreaterThan(0)
+
+        expect(
+            screen.queryByRole('option', { name: 'PUBLIC' })
+        ).not.toBeInTheDocument()
     })
 
-    it('creates an anonymous poll preview', async () => {
-        const user = userEvent.setup()
-        renderVoting()
+    it('displays anonymous voting information', async () => {
+        getDecisions.mockResolvedValue([
+            {
+                ...sampleDecision,
+                anonymous: true,
+            },
+        ])
 
-        await createPoll(user, 'SINGLE', 'ANONYMOUS')
+        getVotingResults.mockResolvedValue(
+            makeResults({ anonymous: true })
+        )
+
+        const user = userEvent.setup()
+
+        renderVoting()
+        await selectDecision(user)
 
         expect(
-            screen.getByText(/Anonymous poll preview/)
-        ).toBeInTheDocument()
+            screen.getAllByText('Anonymous').length
+        ).toBeGreaterThan(0)
 
         expect(
             screen.getByText(
-                /Voter identities are not displayed/
+                /This decision uses anonymous voting/
             )
         ).toBeInTheDocument()
     })
 
-    it('deletes an existing poll', async () => {
-        vi.spyOn(window, 'confirm')
-            .mockReturnValue(true)
-
+    it('refreshes voting results from the API', async () => {
         const user = userEvent.setup()
-        renderVoting()
 
-        await createPoll(user)
+        renderVoting()
+        await selectDecision(user)
+
+        getVotingResults.mockResolvedValue(
+            makeResults({ totalVotes: 2 })
+        )
 
         await user.click(
             screen.getByRole('button', {
-                name: 'Delete Poll'
+                name: 'Refresh Results',
             })
         )
 
         expect(
-            screen.getByText('No polls created yet.')
+            await screen.findByText('Total Participants: 2')
         ).toBeInTheDocument()
 
+        expect(getVotingResults).toHaveBeenCalledTimes(2)
+    })
+
+    it('displays an error when decisions fail to load', async () => {
+        getDecisions.mockRejectedValue(
+            new Error('Network error')
+        )
+
+        renderVoting()
+
         expect(
-            screen.getByRole('heading', {
-                name: 'Active Polls (0)'
+            await screen.findByRole('alert')
+        ).toHaveTextContent('Unable to load decisions.')
+    })
+
+    it('displays an error when vote submission fails', async () => {
+        castVote.mockRejectedValue(
+            new Error('Network error')
+        )
+
+        const user = userEvent.setup()
+
+        renderVoting()
+        await selectDecision(user)
+
+        await user.click(
+            screen.getByRole('radio', { name: 'Java' })
+        )
+
+        await user.click(submitButton())
+
+        expect(
+            await screen.findByRole('alert')
+        ).toHaveTextContent('Unable to submit your vote.')
+
+        await waitFor(() => {
+            expect(submitButton()).toBeEnabled()
+        })
+    })
+
+    it('handles duplicate vote conflict from the backend', async () => {
+        castVote.mockRejectedValue({
+            response: {
+                status: 409,
+                data: {
+                    message: 'You have already voted.',
+                },
+            },
+        })
+
+        const user = userEvent.setup()
+
+        renderVoting()
+        await selectDecision(user)
+
+        getVotingResults.mockResolvedValue(
+            makeResults({
+                hasVoted: true,
+                totalVotes: 1,
+                selectedOptionId: 'option-1',
             })
-        ).toBeInTheDocument()
+        )
+
+        await user.click(
+            screen.getByRole('radio', { name: 'Java' })
+        )
+
+        await user.click(submitButton())
+
+        expect(
+            await screen.findByRole('alert')
+        ).toHaveTextContent('You have already voted.')
+
+        expect(
+            await screen.findByRole('button', {
+                name: 'Vote Submitted',
+            })
+        ).toBeDisabled()
     })
 })

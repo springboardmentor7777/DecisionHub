@@ -1,7 +1,15 @@
 
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import { useDecisionContext } from '../context/DecisionContext'
+
+import {
+    getCommunities,
+    createCommunity as createCommunityApi,
+    joinCommunity,
+    leaveCommunity,
+    deleteCommunity as deleteCommunityApi,
+} from '../services/communityService'
 
 const categories = [
     'Career',
@@ -21,11 +29,49 @@ function Communities() {
     const [selectedCategory, setSelectedCategory] = useState('All')
     const [search, setSearch] = useState('')
     const [error, setError] = useState('')
+    const [success, setSuccess] = useState('')
     const [showJoinedOnly, setShowJoinedOnly] = useState(false)
+    const [loading, setLoading] = useState(true)
+    const [saving, setSaving] = useState(false)
 
-    const createCommunity = (event) => {
+    useEffect(() => {
+        let active = true
+
+        const loadCommunities = async () => {
+            try {
+                const data = await getCommunities()
+
+                if (active) {
+                    setCommunities(data)
+                }
+            } catch (err) {
+                if (active) {
+                    setError(
+                        err.response?.data?.message ||
+                        'Unable to load communities.'
+                    )
+                }
+            } finally {
+                if (active) {
+                    setLoading(false)
+                }
+            }
+        }
+
+        loadCommunities()
+
+        return () => {
+            active = false
+        }
+    }, [setCommunities])
+
+    const createCommunity = async (event) => {
         event.preventDefault()
+
+        if (saving || loading) return
+
         setError('')
+        setSuccess('')
 
         if (!name.trim()) {
             setError('Please enter a community name.')
@@ -53,61 +99,114 @@ function Communities() {
             return
         }
 
-        const newCommunity = {
-            id: crypto.randomUUID(),
-            name: name.trim(),
-            description: description.trim(),
-            category,
-            joined: false,
-            members: 0,
-        }
+        setSaving(true)
 
-        setCommunities((previous) => [
-            ...previous,
-            newCommunity,
-        ])
-
-        setName('')
-        setDescription('')
-        setCategory('')
-        setSelectedCategory('All')
-        setSearch('')
-        setShowJoinedOnly(false)
-    }
-
-    const toggleMembership = (id) => {
-        setCommunities((previous) =>
-            previous.map((community) => {
-                if (community.id !== id) {
-                    return community
-                }
-
-                const joined = !community.joined
-
-                return {
-                    ...community,
-                    joined,
-                    members: Math.max(
-                        0,
-                        community.members + (joined ? 1 : -1)
-                    ),
-                }
+        try {
+            const newCommunity = await createCommunityApi({
+                name: name.trim(),
+                description: description.trim(),
+                category,
             })
-        )
+
+            setCommunities((previous) => [
+                ...previous,
+                newCommunity,
+            ])
+
+            setName('')
+            setDescription('')
+            setCategory('')
+            setSelectedCategory('All')
+            setSearch('')
+            setShowJoinedOnly(false)
+
+            setSuccess('Community created successfully!')
+        } catch (err) {
+            setError(
+                err.response?.data?.message ||
+                'Unable to create community.'
+            )
+        } finally {
+            setSaving(false)
+        }
     }
 
-    const deleteCommunity = (id) => {
+    const toggleMembership = async (id) => {
+        if (saving || loading) return
+
+        const community = communities.find(
+            (item) => item.id === id
+        )
+
+        if (!community) return
+
+        setError('')
+        setSuccess('')
+        setSaving(true)
+
+        try {
+            const updatedCommunity = community.joined
+                ? await leaveCommunity(id)
+                : await joinCommunity(id)
+
+            setCommunities((previous) =>
+                previous.map((item) =>
+                    item.id === id ? updatedCommunity : item
+                )
+            )
+
+            setSuccess(
+                updatedCommunity.joined
+                    ? 'Community joined successfully!'
+                    : 'Community left successfully!'
+            )
+        } catch (err) {
+            setError(
+                err.response?.data?.message ||
+                'Unable to update community membership.'
+            )
+        } finally {
+            setSaving(false)
+        }
+    }
+
+    const deleteCommunity = async (id) => {
+        if (saving || loading) return
+
+        const community = communities.find(
+            (item) => item.id === id
+        )
+
+        if (!community?.canDelete) return
+
         const confirmed = window.confirm(
             'Are you sure you want to delete this community?'
         )
 
         if (!confirmed) return
 
-        setCommunities((previous) =>
-            previous.filter(
-                (community) => community.id !== id
+        setError('')
+        setSuccess('')
+        setSaving(true)
+
+        try {
+            await deleteCommunityApi(id)
+
+            setCommunities((previous) =>
+                previous.filter(
+                    (community) => community.id !== id
+                )
             )
-        )
+
+            setSuccess('Community deleted successfully!')
+        } catch (err) {
+            setError(
+                err.response?.data?.message ||
+                'Unable to delete community.'
+            )
+        } finally {
+            setSaving(false)
+        }
     }
 
     const filteredCommunities = communities.filter(
@@ -120,8 +219,8 @@ function Communities() {
 
             const matchesSearch =
                 community.name.toLowerCase().includes(searchTerm) ||
-                community.description.toLowerCase().includes(searchTerm) ||
-                community.category.toLowerCase().includes(searchTerm)
+                (community.description || '').toLowerCase().includes(searchTerm) ||
+                (community.category || '').toLowerCase().includes(searchTerm)
 
             const matchesMembership =
                 !showJoinedOnly || community.joined
@@ -139,7 +238,7 @@ function Communities() {
     ).length
 
     const totalMembers = communities.reduce(
-        (total, community) => total + community.members,
+        (total, community) => total + (community.members || 0),
         0
     )
 
@@ -175,6 +274,26 @@ function Communities() {
                     Discover, create and join communities based
                     on your interests.
                 </p>
+
+                {/* Status Messages */}
+
+                {error && (
+                    <p
+                        role="alert"
+                        className="mb-4 rounded-lg bg-red-50 p-3 text-sm text-red-600"
+                    >
+                        {error}
+                    </p>
+                )}
+
+                {success && (
+                    <p
+                        role="status"
+                        className="mb-4 rounded-lg bg-green-50 p-3 text-sm text-green-700"
+                    >
+                        {success}
+                    </p>
+                )}
 
                 {/* Community Statistics */}
 
@@ -222,73 +341,80 @@ function Communities() {
                         Create Community
                     </h2>
 
-                    <label className="mb-2 block font-medium text-slate-700">
-                        Community Name
-                    </label>
+                    <fieldset disabled={saving || loading}>
 
-                    <input
-                        type="text"
-                        placeholder="Enter community name"
-                        value={name}
-                        maxLength={100}
-                        onChange={(event) =>
-                            setName(event.target.value)
-                        }
-                        className="mb-4 w-full rounded-lg border border-slate-300 p-3"
-                    />
-
-                    <label className="mb-2 block font-medium text-slate-700">
-                        Community Category
-                    </label>
-
-                    <select
-                        value={category}
-                        onChange={(event) =>
-                            setCategory(event.target.value)
-                        }
-                        className="mb-4 w-full rounded-lg border border-slate-300 bg-white p-3"
-                    >
-                        <option value="">
-                            Select Category
-                        </option>
-
-                        {categories.map((item) => (
-                            <option key={item} value={item}>
-                                {item}
-                            </option>
-                        ))}
-                    </select>
-
-                    <label className="mb-2 block font-medium text-slate-700">
-                        Community Description
-                    </label>
-
-                    <textarea
-                        placeholder="Describe your community"
-                        value={description}
-                        maxLength={500}
-                        onChange={(event) =>
-                            setDescription(event.target.value)
-                        }
-                        rows={3}
-                        className="mb-4 w-full rounded-lg border border-slate-300 p-3"
-                    />
-
-                    {error && (
-                        <p
-                            role="alert"
-                            className="mb-4 rounded-lg bg-red-50 p-3 text-sm text-red-600"
+                        <label
+                            htmlFor="community-name"
+                            className="mb-2 block font-medium text-slate-700"
                         >
-                            {error}
-                        </p>
-                    )}
+                            Community Name
+                        </label>
 
-                    <button
-                        type="submit"
-                        className="rounded-lg bg-indigo-600 px-5 py-3 font-semibold text-white hover:bg-indigo-700"
-                    >
-                        Create Community
-                    </button>
+                        <input
+                            id="community-name"
+                            type="text"
+                            placeholder="Enter community name"
+                            value={name}
+                            maxLength={100}
+                            onChange={(event) =>
+                                setName(event.target.value)
+                            }
+                            className="mb-4 w-full rounded-lg border border-slate-300 p-3"
+                        />
+
+                        <label
+                            htmlFor="community-category"
+                            className="mb-2 block font-medium text-slate-700"
+                        >
+                            Community Category
+                        </label>
+
+                        <select
+                            id="community-category"
+                            value={category}
+                            onChange={(event) =>
+                                setCategory(event.target.value)
+                            }
+                            className="mb-4 w-full rounded-lg border border-slate-300 bg-white p-3"
+                        >
+                            <option value="">
+                                Select Category
+                            </option>
+
+                            {categories.map((item) => (
+                                <option key={item} value={item}>
+                                    {item}
+                                </option>
+                            ))}
+                        </select>
+
+                        <label
+                            htmlFor="community-description"
+                            className="mb-2 block font-medium text-slate-700"
+                        >
+                            Community Description
+                        </label>
+
+                        <textarea
+                            id="community-description"
+                            placeholder="Describe your community"
+                            value={description}
+                            maxLength={500}
+                            onChange={(event) =>
+                                setDescription(event.target.value)
+                            }
+                            rows={3}
+                            className="mb-4 w-full rounded-lg border border-slate-300 p-3"
+                        />
+
+                        <button
+                            type="submit"
+                            className="rounded-lg bg-indigo-600 px-5 py-3 font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"
+                        >
+                            {saving ? 'Please wait...' : 'Create Community'}
+                        </button>
+
+                    </fieldset>
                 </form>
 
                 {/* Search and Category Filters */}
@@ -361,7 +487,13 @@ function Communities() {
 
                 </div>
 
-                {filteredCommunities.length === 0 ? (
+                {loading ? (
+
+                    <div className="rounded-xl bg-white p-8 text-center text-slate-500 shadow-sm">
+                        Loading communities...
+                    </div>
+
+                ) : filteredCommunities.length === 0 ? (
 
                     <div className="rounded-xl bg-white p-8 text-center text-slate-500 shadow-sm">
 
@@ -412,10 +544,11 @@ function Communities() {
 
                                     <button
                                         type="button"
+                                        disabled={saving}
                                         onClick={() =>
                                             toggleMembership(community.id)
                                         }
-                                        className={`rounded-lg px-4 py-2 font-semibold text-white ${
+                                        className={`rounded-lg px-4 py-2 font-semibold text-white disabled:opacity-50 ${
                                             community.joined
                                                 ? 'bg-orange-500 hover:bg-orange-600'
                                                 : 'bg-green-600 hover:bg-green-700'
@@ -426,15 +559,18 @@ function Communities() {
                                             : 'Join Community'}
                                     </button>
 
-                                    <button
-                                        type="button"
-                                        onClick={() =>
-                                            deleteCommunity(community.id)
-                                        }
-                                        className="rounded-lg bg-red-50 px-4 py-2 font-semibold text-red-600 hover:bg-red-100"
-                                    >
-                                        Delete
-                                    </button>
+                                    {community.canDelete && (
+                                        <button
+                                            type="button"
+                                            disabled={saving}
+                                            onClick={() =>
+                                                deleteCommunity(community.id)
+                                            }
+                                            className="rounded-lg bg-red-50 px-4 py-2 font-semibold text-red-600 hover:bg-red-100 disabled:opacity-50"
+                                        >
+                                            Delete
+                                        </button>
+                                    )}
 
                                 </div>
 
@@ -446,14 +582,12 @@ function Communities() {
 
                 )}
 
-                {/* Demo Information */}
+                {/* Database Information */}
 
-                <p className="mt-8 rounded-lg bg-amber-50 p-4 text-sm text-amber-700">
-                    Demo mode — communities and memberships are
-                    stored temporarily in React memory.
-                    Authentication, community ownership,
-                    multi-user memberships and permanent
-                    database storage require backend integration.
+                <p className="mt-8 rounded-lg bg-slate-100 p-4 text-sm text-slate-700">
+                    Communities and memberships are managed through
+                    backend APIs and stored in PostgreSQL.
+                    Only community owners can delete their communities.
                 </p>
 
                 <footer className="mt-8 text-center text-sm text-slate-400">

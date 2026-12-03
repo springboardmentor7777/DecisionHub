@@ -1,8 +1,10 @@
+
 package com.decisionhub.controller;
 
 import com.decisionhub.dto.AuthResponse;
 import com.decisionhub.service.AuthService;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import com.decisionhub.security.JwtService;
+import com.decisionhub.security.CustomUserDetailsService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
@@ -23,16 +25,19 @@ class AuthControllerTest {
     @Autowired
     private MockMvc mockMvc;
 
-    @Autowired
-    private ObjectMapper objectMapper;
-
     @MockBean
     private AuthService authService;
+
+    @MockBean
+    private JwtService jwtService;
+
+    @MockBean
+    private CustomUserDetailsService userDetailsService;
 
     @Test
     @WithMockUser
     void register_shouldReturn201AndMessage() throws Exception {
-        // Mock the service response
+
         AuthResponse response = AuthResponse.builder()
                 .message("Registration successful")
                 .build();
@@ -52,12 +57,14 @@ class AuthControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(requestJson))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.message").value("Registration successful"));
+                .andExpect(jsonPath("$.message")
+                        .value("Registration successful"));
     }
 
     @Test
     @WithMockUser
     void register_shouldReturn400ForInvalidEmail() throws Exception {
+
         String requestJson = """
                 {
                     "name": "Test User",
@@ -76,7 +83,7 @@ class AuthControllerTest {
     @Test
     @WithMockUser
     void login_shouldReturn200AndTokens() throws Exception {
-        // Mock the service response
+
         AuthResponse response = AuthResponse.builder()
                 .accessToken("mock-access-token")
                 .refreshToken("mock-refresh-token")
@@ -97,8 +104,10 @@ class AuthControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(requestJson))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.accessToken").value("mock-access-token"))
-                .andExpect(jsonPath("$.refreshToken").value("mock-refresh-token"))
+                .andExpect(jsonPath("$.accessToken")
+                        .value("mock-access-token"))
+                .andExpect(jsonPath("$.refreshToken")
+                        .value("mock-refresh-token"))
                 .andExpect(jsonPath("$.role").value("USER"));
     }
 }

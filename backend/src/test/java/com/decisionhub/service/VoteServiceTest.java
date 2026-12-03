@@ -1,29 +1,46 @@
+
 package com.decisionhub.service;
 
+import com.decisionhub.entity.Ballot;
 import com.decisionhub.entity.Decision;
 import com.decisionhub.entity.Option;
 import com.decisionhub.entity.Vote;
+import com.decisionhub.repository.BallotRepository;
 import com.decisionhub.repository.DecisionRepository;
 import com.decisionhub.repository.OptionRepository;
 import com.decisionhub.repository.VoteRepository;
+
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.web.server.ResponseStatusException;
 
+import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 class VoteServiceTest {
 
-    @Mock private VoteRepository voteRepository;
-    @Mock private DecisionRepository decisionRepository;
-    @Mock private OptionRepository optionRepository;
+    @Mock
+    private VoteRepository voteRepository;
+
+    @Mock
+    private DecisionRepository decisionRepository;
+
+    @Mock
+    private OptionRepository optionRepository;
+
+    @Mock
+    private BallotRepository ballotRepository;
 
     @InjectMocks
     private VoteService voteService;
@@ -32,35 +49,138 @@ class VoteServiceTest {
     private final UUID optionId = UUID.randomUUID();
     private final UUID userId = UUID.randomUUID();
 
+    private Decision createPublicDecision() {
+        return Decision.builder()
+                .id(decisionId)
+                .title("Best Programming Language")
+                .visibility("PUBLIC")
+                .pollType("SINGLE_CHOICE")
+                .status("OPEN")
+                .createdBy(userId)
+                .build();
+    }
+
     @Test
     void castVote_shouldThrowException_whenUserVotesTwice() {
-        // Arrange: Simulate that the user has already voted
-        when(voteRepository.existsByDecisionIdAndUserId(decisionId, userId)).thenReturn(true);
 
-        // Act & Assert: The service should throw an exception immediately
-        assertThatThrownBy(() -> voteService.castVote(decisionId, optionId, userId))
-                .isInstanceOf(IllegalStateException.class)
-                .hasMessageContaining("already voted");
+        Decision decision = createPublicDecision();
 
-        // Verify that we NEVER tried to save the vote
-        verify(voteRepository, never()).save(any(Vote.class));
+        when(decisionRepository.findById(decisionId))
+                .thenReturn(Optional.of(decision));
+
+        when(ballotRepository.existsByDecision_IdAndUserId(
+                decisionId, userId))
+                .thenReturn(true);
+
+        assertThatThrownBy(() ->
+                voteService.castVote(decisionId, optionId, userId))
+                .isInstanceOf(ResponseStatusException.class)
+                .satisfies(error -> {
+                    ResponseStatusException exception =
+                            (ResponseStatusException) error;
+
+                    assertThat(exception.getStatusCode().value())
+                            .isEqualTo(409);
+                });
+
+        verify(ballotRepository, never())
+                .saveAndFlush(any(Ballot.class));
+
+        verify(voteRepository, never())
+                .saveAllAndFlush(anyList());
     }
 
     @Test
     void castVote_shouldSaveVote_whenUserHasNotVoted() {
-        // Arrange: Simulate a valid vote scenario
-        Decision decision = Decision.builder().id(decisionId).build();
-        Option option = Option.builder().id(optionId).decision(decision).build();
 
-        when(voteRepository.existsByDecisionIdAndUserId(decisionId, userId)).thenReturn(false);
-        when(decisionRepository.findById(decisionId)).thenReturn(java.util.Optional.of(decision));
-        when(optionRepository.findById(optionId)).thenReturn(java.util.Optional.of(option));
-        when(voteRepository.save(any(Vote.class))).thenAnswer(i -> i.getArgument(0));
+        Decision decision = createPublicDecision();
 
-        // Act
-        voteService.castVote(decisionId, optionId, userId);
+        Option option = Option.builder()
+                .id(optionId)
+                .decision(decision)
+                .optionText("Java")
+                .build();
 
-        // Assert: Verify the save method was called exactly once
-        verify(voteRepository, times(1)).save(any(Vote.class));
+        UUID ballotId = UUID.randomUUID();
+
+        when(decisionRepository.findById(decisionId))
+                .thenReturn(Optional.of(decision));
+
+        when(ballotRepository.existsByDecision_IdAndUserId(
+                decisionId, userId))
+                .thenReturn(false);
+
+        when(voteRepository.existsByDecisionIdAndUserId(
+                decisionId, userId))
+                .thenReturn(false);
+
+        when(optionRepository.findByDecision_Id(decisionId))
+                .thenReturn(List.of(option));
+
+        when(ballotRepository.saveAndFlush(any(Ballot.class)))
+                .thenAnswer(invocation -> {
+                    Ballot ballot = invocation.getArgument(0);
+                    ballot.setId(ballotId);
+                    return ballot;
+                });
+
+        when(voteRepository.saveAllAndFlush(anyList()))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        Vote savedVote =
+                voteService.castVote(decisionId, optionId, userId);
+
+        assertThat(savedVote).isNotNull();
+
+        assertThat(savedVote.getDecision().getId())
+                .isEqualTo(decisionId);
+
+        assertThat(savedVote.getOption().getId())
+                .isEqualTo(optionId);
+
+        assertThat(savedVote.getUserId())
+                .isEqualTo(userId);
+
+        assertThat(savedVote.getBallotId())
+                .isEqualTo(ballotId);
+
+        verify(ballotRepository, times(1))
+                .saveAndFlush(any(Ballot.class));
+
+        verify(voteRepository, times(1))
+                .saveAllAndFlush(anyList());
+    }
+
+    @Test
+    void castVote_shouldRejectUnauthorizedPrivateDecision() {
+
+        Decision decision = Decision.builder()
+                .id(decisionId)
+                .title("Private Decision")
+                .visibility("PRIVATE")
+                .pollType("SINGLE_CHOICE")
+                .status("OPEN")
+                .createdBy(UUID.randomUUID())
+                .build();
+
+        when(decisionRepository.findById(decisionId))
+                .thenReturn(Optional.of(decision));
+
+        assertThatThrownBy(() ->
+                voteService.castVote(decisionId, optionId, userId))
+                .isInstanceOf(ResponseStatusException.class)
+                .satisfies(error -> {
+                    ResponseStatusException exception =
+                            (ResponseStatusException) error;
+
+                    assertThat(exception.getStatusCode().value())
+                            .isEqualTo(403);
+                });
+
+        verify(ballotRepository, never())
+                .saveAndFlush(any(Ballot.class));
+
+        verify(voteRepository, never())
+                .saveAllAndFlush(anyList());
     }
 }

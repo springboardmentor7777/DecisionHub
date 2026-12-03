@@ -1,11 +1,17 @@
 package com.decisionhub.controller;
 
-import com.decisionhub.entity.Vote;
+import com.decisionhub.dto.VoteRequest;
+import com.decisionhub.dto.VoteResponse;
+import com.decisionhub.entity.User;
 import com.decisionhub.service.VoteService;
+
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
-import java.util.Map;
+
 import java.util.UUID;
 
 @RestController
@@ -15,13 +21,27 @@ public class VoteController {
 
     private final VoteService voteService;
 
+    // Submit Single, Multiple or Rating-Based vote
     @PostMapping
-    public ResponseEntity<?> castVote(@RequestBody Map<String, String> request) {
-        UUID decisionId = UUID.fromString(request.get("decisionId"));
-        UUID optionId = UUID.fromString(request.get("optionId"));
-        UUID userId = UUID.fromString(request.get("userId").toString());
+    public ResponseEntity<VoteResponse> castVote(
+            @Valid @RequestBody VoteRequest request,
+            @AuthenticationPrincipal User user) {
 
-        Vote vote = voteService.castVote(decisionId, optionId, userId);
-        return ResponseEntity.ok(vote);
+        VoteResponse response =
+                voteService.castVote(request, user.getId());
+
+        return ResponseEntity.ok(response);
+    }
+
+    // Retrieve voting results
+    @GetMapping("/{decisionId}/results")
+    public ResponseEntity<VoteResponse> getResults(
+            @PathVariable UUID decisionId,
+            @AuthenticationPrincipal User user) {
+
+        VoteResponse response =
+                voteService.getResults(decisionId, user.getId());
+
+        return ResponseEntity.ok(response);
     }
 }

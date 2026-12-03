@@ -1,321 +1,344 @@
 
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import { useDecisionContext } from '../context/DecisionContext'
+import { getDecisions } from '../services/decisionService'
+import {
+    castVote,
+    getVotingResults,
+} from '../services/votingService'
 
-const pollTypes = [
-    { value: 'SINGLE', label: 'Single Choice' },
-    { value: 'MULTIPLE', label: 'Multiple Choice' },
-    { value: 'RATING', label: 'Rating-Based' },
-]
+const pollLabels = {
+    SINGLE_CHOICE: 'Single Choice',
+    MULTIPLE_CHOICE: 'Multiple Choice',
+    RATING_BASED: 'Rating-Based',
+}
 
-const votingModes = ['PUBLIC', 'PRIVATE', 'ANONYMOUS']
+const pollInstructions = {
+    SINGLE_CHOICE: 'Select one preferred option.',
+    MULTIPLE_CHOICE: 'Select one or more preferred options.',
+    RATING_BASED: 'Rate every option from 1 to 5.',
+}
 
 function Voting() {
-    const {
-        decisions,
-        polls,
-        setPolls,
-        selections,
-        setSelections,
-        ballots,
-        setBallots,
-    } = useDecisionContext()
+    const { setDecisions } = useDecisionContext()
 
+    const [availableDecisions, setAvailableDecisions] = useState([])
     const [decisionId, setDecisionId] = useState('')
-    const [pollTitle, setPollTitle] = useState('')
-    const [pollType, setPollType] = useState('SINGLE')
-    const [votingMode, setVotingMode] = useState('PUBLIC')
-    const [error, setError] = useState('')
 
-    const selectedDecision = decisions.find(
-        (decision) => String(decision.id) === decisionId
+    const [selectedOptionId, setSelectedOptionId] = useState('')
+    const [selectedOptionIds, setSelectedOptionIds] = useState([])
+    const [ratings, setRatings] = useState({})
+
+    const [results, setResults] = useState(null)
+
+    const [loading, setLoading] = useState(true)
+    const [resultsLoading, setResultsLoading] = useState(false)
+    const [submitting, setSubmitting] = useState(false)
+
+    const [error, setError] = useState('')
+    const [success, setSuccess] = useState('')
+
+    const selectedDecision = availableDecisions.find(
+        (decision) => decision.id === decisionId
     )
 
-    // Create a new poll
-    const createPoll = (event) => {
-        event.preventDefault()
+    const pollType =
+        selectedDecision?.pollType || 'SINGLE_CHOICE'
 
-        if (!selectedDecision) {
-            setError('Please select a decision.')
-            return
-        }
+    const isMultiple = pollType === 'MULTIPLE_CHOICE'
+    const isRating = pollType === 'RATING_BASED'
 
-        if (!pollTitle.trim()) {
-            setError('Please enter a poll title.')
-            return
-        }
+    // Load decisions from backend
+    useEffect(() => {
+        let active = true
 
-        if (selectedDecision.options.length < 2) {
-            setError('At least two options are required.')
-            return
-        }
+        const loadDecisions = async () => {
+            try {
+                setLoading(true)
 
-        if (
-            selectedDecision.visibility === 'PRIVATE' &&
-            votingMode === 'PUBLIC'
-        ) {
-            setError('A private decision cannot have a public poll.')
-            return
-        }
+                const data = await getDecisions()
 
-        const newPoll = {
-            id: crypto.randomUUID(),
-            decisionId: selectedDecision.id,
-            decisionTitle: selectedDecision.title,
-            decisionVisibility: selectedDecision.visibility,
-            title: pollTitle.trim(),
-            type: pollType,
-            mode: votingMode,
-            options: [...selectedDecision.options],
-        }
+                if (!active) return
 
-        setPolls((previous) => [...previous, newPoll])
+                setAvailableDecisions(data)
 
-        setPollTitle('')
-        setDecisionId('')
-        setPollType('SINGLE')
-        setVotingMode('PUBLIC')
-        setError('')
-    }
-
-    // Single Choice selection
-    const selectSingle = (pollId, option) => {
-        if (ballots[pollId]) return
-
-        setSelections((previous) => ({
-            ...previous,
-            [pollId]: [option],
-        }))
-    }
-
-    // Multiple Choice selection
-    const selectMultiple = (pollId, option) => {
-        if (ballots[pollId]) return
-
-        setSelections((previous) => {
-            const current = previous[pollId] || []
-
-            return {
-                ...previous,
-                [pollId]: current.includes(option)
-                    ? current.filter((item) => item !== option)
-                    : [...current, option],
-            }
-        })
-    }
-
-    // Rating-Based selection
-    const selectRating = (pollId, option, value) => {
-        if (ballots[pollId]) return
-
-        setSelections((previous) => ({
-            ...previous,
-            [pollId]: {
-                ...previous[pollId],
-                [option]: value === '' ? '' : Number(value),
-            },
-        }))
-    }
-
-    // Validate voting selection
-    const canSubmit = (poll) => {
-        if (ballots[poll.id]) return false
-
-        const selection = selections[poll.id]
-
-        if (poll.type === 'RATING') {
-            return poll.options.every((option) => {
-                const rating = selection?.[option]
-
-                return Number.isInteger(rating) &&
-                    rating >= 1 &&
-                    rating <= 5
-            })
-        }
-
-        return Array.isArray(selection) &&
-            selection.length > 0
-    }
-
-    // Submit vote
-    const submitVote = (event, poll) => {
-        event.preventDefault()
-
-        if (!canSubmit(poll)) return
-
-        const selection = selections[poll.id]
-
-        setBallots((previous) => {
-            if (previous[poll.id]) return previous
-
-            return {
-                ...previous,
-                [poll.id]: {
-                    selection:
-                        poll.type === 'RATING'
-                            ? { ...selection }
-                            : [...selection],
-                },
-            }
-        })
-    }
-
-    // Delete a demo poll
-    const deletePoll = (pollId) => {
-        if (!window.confirm('Delete this poll?')) return
-
-        setPolls((previous) =>
-            previous.filter((poll) => poll.id !== pollId)
-        )
-
-        setSelections((previous) => {
-            const updated = { ...previous }
-            delete updated[pollId]
-            return updated
-        })
-
-        setBallots((previous) => {
-            const updated = { ...previous }
-            delete updated[pollId]
-            return updated
-        })
-    }
-
-    const renderResults = (poll) => {
-        const ballot = ballots[poll.id]
-        const totalVoters = ballot ? 1 : 0
-
-        const results = poll.options.map((option) => {
-            if (poll.type === 'RATING') {
-                const average = ballot
-                    ? Number(ballot.selection[option] || 0)
-                    : 0
-
-                return {
-                    option,
-                    value: average,
-                    percentage: (average / 5) * 100,
-                    label: `${average.toFixed(1)} / 5`,
+                setDecisions(
+                    data.map((decision) => ({
+                        ...decision,
+                        optionDetails: decision.options,
+                        options: decision.options.map(
+                            (option) => option.optionText
+                        ),
+                    }))
+                )
+            } catch (err) {
+                if (active) {
+                    setError(
+                        err.response?.data?.message ||
+                        'Unable to load decisions.'
+                    )
+                }
+            } finally {
+                if (active) {
+                    setLoading(false)
                 }
             }
+        }
 
-            const count = ballot?.selection.includes(option)
-                ? 1
-                : 0
+        loadDecisions()
 
-            const percentage = totalVoters
-                ? (count / totalVoters) * 100
-                : 0
+        return () => {
+            active = false
+        }
+    }, [setDecisions])
 
-            return {
-                option,
-                value: count,
-                percentage,
-                label: `${count} vote(s) (${percentage.toFixed(0)}%)`,
-            }
-        })
+    // Synchronize selections with backend response
+    const applyResults = (data) => {
+        setResults(data)
 
-        const highestValue = Math.max(
-            0,
-            ...results.map((item) => item.value)
+        setSelectedOptionId(
+            data.selectedOptionId || ''
         )
 
-        const leaders = results.filter(
-            (item) => item.value === highestValue
+        setSelectedOptionIds(
+            data.selectedOptionIds || []
         )
 
-        return (
-            <div className="mt-8 rounded-xl bg-slate-50 p-5">
-
-                <h3 className="mb-5 text-lg font-bold">
-                    Voting Results
-                </h3>
-
-                {results.map((item) => (
-                    <div key={item.option} className="mb-5">
-
-                        <div className="mb-2 flex justify-between gap-3 text-sm">
-                            <span className="font-medium">
-                                {item.option}
-                            </span>
-
-                            <span className="font-semibold text-indigo-600">
-                                {item.label}
-                            </span>
-                        </div>
-
-                        <div className="h-3 overflow-hidden rounded-full bg-slate-200">
-                            <div
-                                className="h-full rounded-full bg-indigo-600 transition-all"
-                                style={{
-                                    width: `${item.percentage}%`,
-                                }}
-                            />
-                        </div>
-                    </div>
-                ))}
-
-                <p className="font-semibold text-slate-700">
-                    Total Participants: {totalVoters}
-                </p>
-
-                {poll.type === 'MULTIPLE' && (
-                    <>
-                        <p className="mt-2 text-sm text-slate-600">
-                            Total Selections:{' '}
-                            {results.reduce(
-                                (total, item) => total + item.value,
-                                0
-                            )}
-                        </p>
-
-                        <p className="mt-2 text-xs text-slate-500">
-                            Percentages represent participants selecting
-                            each option. Their sum may exceed 100%.
-                        </p>
-                    </>
-                )}
-
-                {poll.type === 'RATING' && (
-                    <p className="mt-2 text-sm text-slate-600">
-                        Results show the average rating for each option.
-                    </p>
-                )}
-
-                {ballot && highestValue > 0 && (
-                    <div className="mt-5 rounded-lg bg-green-100 p-4">
-
-                        <h4 className="font-bold text-green-900">
-                            {leaders.length > 1
-                                ? 'Joint Leading Options'
-                                : 'Leading Option'}
-                        </h4>
-
-                        <p className="mt-1 text-green-800">
-                            {leaders
-                                .map((item) => item.option)
-                                .join(', ')}
-                        </p>
-                    </div>
-                )}
-            </div>
+        setRatings(
+            data.selectedRatings || {}
         )
     }
+
+    // Load voting results
+    useEffect(() => {
+        let active = true
+
+        setResults(null)
+        setSelectedOptionId('')
+        setSelectedOptionIds([])
+        setRatings({})
+        setSuccess('')
+        setError('')
+
+        if (!decisionId) {
+            setResultsLoading(false)
+            return
+        }
+
+        const loadResults = async () => {
+            try {
+                setResultsLoading(true)
+
+                const data = await getVotingResults(
+                    decisionId
+                )
+
+                if (!active) return
+
+                applyResults(data)
+
+            } catch (err) {
+                if (active) {
+                    setError(
+                        err.response?.data?.message ||
+                        'Unable to load voting results.'
+                    )
+                }
+            } finally {
+                if (active) {
+                    setResultsLoading(false)
+                }
+            }
+        }
+
+        loadResults()
+
+        return () => {
+            active = false
+        }
+    }, [decisionId])
+
+    // Multiple choice selection
+    const toggleOption = (optionId) => {
+        setSelectedOptionIds((previous) =>
+            previous.includes(optionId)
+                ? previous.filter(
+                    (id) => id !== optionId
+                )
+                : [...previous, optionId]
+        )
+    }
+
+    // Rating selection
+    const updateRating = (optionId, value) => {
+        setRatings((previous) => {
+            const updated = { ...previous }
+
+            if (value === '') {
+                delete updated[optionId]
+            } else {
+                updated[optionId] = Number(value)
+            }
+
+            return updated
+        })
+    }
+
+    // Validate selection
+    const validSelection = isRating
+        ? Boolean(
+            selectedDecision?.options.length &&
+            selectedDecision.options.every(
+                (option) =>
+                    Number.isInteger(ratings[option.id]) &&
+                    ratings[option.id] >= 1 &&
+                    ratings[option.id] <= 5
+            )
+        )
+        : isMultiple
+            ? selectedOptionIds.length > 0
+            : Boolean(selectedOptionId)
+
+    const votingDisabled =
+        !results ||
+        results.decisionId !== decisionId ||
+        results.hasVoted ||
+        submitting ||
+        resultsLoading
+
+    // Submit vote to backend
+    const submitVote = async (event) => {
+        event.preventDefault()
+
+        if (
+            !decisionId ||
+            !validSelection ||
+            votingDisabled
+        ) {
+            return
+        }
+
+        setSubmitting(true)
+        setError('')
+        setSuccess('')
+
+        let payload
+
+        if (isRating) {
+            payload = { ratings }
+        } else if (isMultiple) {
+            payload = {
+                optionIds: selectedOptionIds,
+            }
+        } else {
+            payload = {
+                optionId: selectedOptionId,
+            }
+        }
+
+        try {
+            const data = await castVote(
+                decisionId,
+                payload
+            )
+
+            applyResults(data)
+
+            setSuccess(
+                'Your vote was submitted successfully!'
+            )
+
+        } catch (err) {
+            setError(
+                err.response?.data?.message ||
+                'Unable to submit your vote.'
+            )
+
+            if (err.response?.status === 409) {
+                try {
+                    const data = await getVotingResults(
+                        decisionId
+                    )
+
+                    applyResults(data)
+
+                } catch {
+                    setError(
+                        'Vote conflict. Please refresh the results.'
+                    )
+                }
+            }
+        } finally {
+            setSubmitting(false)
+        }
+    }
+
+    // Refresh results
+    const refreshResults = async () => {
+        if (
+            !decisionId ||
+            submitting ||
+            resultsLoading
+        ) {
+            return
+        }
+
+        setResultsLoading(true)
+        setError('')
+
+        try {
+            const data = await getVotingResults(
+                decisionId
+            )
+
+            if (data.hasVoted) {
+                applyResults(data)
+            } else {
+                setResults(data)
+            }
+
+        } catch (err) {
+            setError(
+                err.response?.data?.message ||
+                'Unable to refresh results.'
+            )
+        } finally {
+            setResultsLoading(false)
+        }
+    }
+
+    // Calculate leading options
+    const resultOptions = results?.results || []
+
+    const getScore = (option) =>
+        isRating
+            ? option.averageRating || 0
+            : option.voteCount
+
+    const highestScore = Math.max(
+        0,
+        ...resultOptions.map(getScore)
+    )
+
+    const leadingOptions = resultOptions.filter(
+        (option) =>
+            highestScore > 0 &&
+            getScore(option) === highestScore
+    )
 
     return (
         <div className="min-h-screen bg-slate-50 p-4 md:p-6">
             <div className="mx-auto max-w-5xl">
 
                 {/* Navigation */}
-
                 <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
 
                     <Link
                         to="/dashboard"
                         className="text-sm font-semibold text-indigo-600"
                     >
-                        ← Back to Dashboard
+                        Back to Dashboard
                     </Link>
 
                     <Link
@@ -324,6 +347,7 @@ function Voting() {
                     >
                         Decision Board
                     </Link>
+
                 </div>
 
                 <h1 className="mb-2 text-3xl font-bold text-slate-900">
@@ -331,22 +355,44 @@ function Voting() {
                 </h1>
 
                 <p className="mb-8 text-slate-500">
-                    Create polls, participate in decisions and
-                    view voting results.
+                    Participate in decisions and view voting results
+                    stored in the database.
                 </p>
 
-                {/* Create Poll */}
+                {/* Messages */}
+                {error && (
+                    <div
+                        role="alert"
+                        className="mb-5 rounded-lg bg-red-50 p-4 text-sm text-red-700"
+                    >
+                        {error}
+                    </div>
+                )}
 
+                {success && (
+                    <div
+                        role="status"
+                        className="mb-5 rounded-lg bg-green-50 p-4 text-sm text-green-700"
+                    >
+                        {success}
+                    </div>
+                )}
+
+                {/* Select Decision */}
                 <div className="mb-8 rounded-xl bg-white p-6 shadow-sm">
 
                     <h2 className="mb-5 text-xl font-bold">
-                        Create a Poll
+                        Select a Decision
                     </h2>
 
-                    {decisions.length === 0 ? (
+                    {loading ? (
+                        <p className="text-slate-500">
+                            Loading decisions...
+                        </p>
+                    ) : availableDecisions.length === 0 ? (
                         <>
                             <p className="mb-4 text-slate-500">
-                                Create a decision before creating a poll.
+                                No decisions available for voting.
                             </p>
 
                             <Link
@@ -357,381 +403,416 @@ function Voting() {
                             </Link>
                         </>
                     ) : (
-                        <form
-                            onSubmit={createPoll}
-                            className="space-y-5"
-                        >
+                        <div className="space-y-5">
 
                             <div>
-                                <label className="mb-2 block font-medium">
+                                <label
+                                    htmlFor="decision"
+                                    className="mb-2 block font-medium"
+                                >
                                     Select Decision
                                 </label>
 
                                 <select
+                                    id="decision"
                                     value={decisionId}
-                                    onChange={(event) => {
-                                        const id = event.target.value
-
-                                        const decision = decisions.find(
-                                            (item) => String(item.id) === id
+                                    disabled={
+                                        submitting || resultsLoading
+                                    }
+                                    onChange={(event) =>
+                                        setDecisionId(
+                                            event.target.value
                                         )
-
-                                        setDecisionId(id)
-
-                                        setVotingMode(
-                                            decision?.visibility === 'PRIVATE'
-                                                ? 'PRIVATE'
-                                                : 'PUBLIC'
-                                        )
-
-                                        setError('')
-                                    }}
+                                    }
                                     className="w-full rounded-lg border border-slate-300 p-3"
                                 >
                                     <option value="">
                                         Choose a decision
                                     </option>
 
-                                    {decisions.map((decision) => (
-                                        <option
-                                            key={decision.id}
-                                            value={decision.id}
-                                        >
-                                            {decision.title}
-                                        </option>
-                                    ))}
+                                    {availableDecisions.map(
+                                        (decision) => (
+                                            <option
+                                                key={decision.id}
+                                                value={decision.id}
+                                            >
+                                                {decision.title}
+                                            </option>
+                                        )
+                                    )}
                                 </select>
                             </div>
 
-                            <div>
-                                <label className="mb-2 block font-medium">
-                                    Poll Title
-                                </label>
-
-                                <input
-                                    type="text"
-                                    value={pollTitle}
-                                    onChange={(event) => {
-                                        setPollTitle(event.target.value)
-                                        setError('')
-                                    }}
-                                    placeholder="Enter poll title"
-                                    className="w-full rounded-lg border border-slate-300 p-3"
-                                />
-                            </div>
-
-                            <div className="grid gap-5 md:grid-cols-2">
-
-                                <div>
-                                    <label className="mb-2 block font-medium">
-                                        Poll Type
-                                    </label>
-
-                                    <select
-                                        value={pollType}
-                                        onChange={(event) =>
-                                            setPollType(event.target.value)
-                                        }
-                                        className="w-full rounded-lg border border-slate-300 p-3"
-                                    >
-                                        {pollTypes.map((type) => (
-                                            <option
-                                                key={type.value}
-                                                value={type.value}
-                                            >
-                                                {type.label}
-                                            </option>
-                                        ))}
-                                    </select>
-                                </div>
-
-                                <div>
-                                    <label className="mb-2 block font-medium">
-                                        Voting Mode
-                                    </label>
-
-                                    <select
-                                        value={votingMode}
-                                        onChange={(event) =>
-                                            setVotingMode(event.target.value)
-                                        }
-                                        className="w-full rounded-lg border border-slate-300 p-3"
-                                    >
-                                        {votingModes.map((mode) => (
-                                            <option
-                                                key={mode}
-                                                value={mode}
-                                                disabled={
-                                                    mode === 'PUBLIC' &&
-                                                    selectedDecision?.visibility === 'PRIVATE'
-                                                }
-                                            >
-                                                {mode}
-                                            </option>
-                                        ))}
-                                    </select>
-                                </div>
-                            </div>
-
                             {selectedDecision && (
-                                <div className="rounded-lg bg-indigo-50 p-4">
+                                <div className="grid gap-5 md:grid-cols-3">
 
-                                    <h3 className="mb-3 font-semibold">
-                                        Available Options
-                                    </h3>
+                                    <div>
+                                        <p className="mb-2 font-medium">
+                                            Poll Type
+                                        </p>
 
-                                    <div className="flex flex-wrap gap-2">
-                                        {selectedDecision.options.map(
-                                            (option) => (
-                                                <span
-                                                    key={option}
-                                                    className="rounded-full bg-white px-4 py-2 text-sm text-indigo-700"
-                                                >
-                                                    {option}
-                                                </span>
-                                            )
-                                        )}
+                                        <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
+                                            {pollLabels[pollType]}
+                                        </div>
                                     </div>
+
+                                    <div>
+                                        <p className="mb-2 font-medium">
+                                            Visibility
+                                        </p>
+
+                                        <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
+                                            {selectedDecision.visibility}
+                                        </div>
+                                    </div>
+
+                                    <div>
+                                        <p className="mb-2 font-medium">
+                                            Voting Mode
+                                        </p>
+
+                                        <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
+                                            {selectedDecision.anonymous
+                                                ? 'Anonymous'
+                                                : 'Standard'}
+                                        </div>
+                                    </div>
+
                                 </div>
                             )}
 
-                            {error && (
-                                <p className="text-sm text-red-600">
-                                    {error}
-                                </p>
-                            )}
-
-                            <button
-                                type="submit"
-                                className="rounded-lg bg-indigo-600 px-6 py-3 font-semibold text-white hover:bg-indigo-700"
-                            >
-                                Create Poll
-                            </button>
-                        </form>
+                        </div>
                     )}
                 </div>
 
-                {/* Active Polls */}
+                {/* Active Voting */}
+                {selectedDecision && (
+                    <div className="rounded-xl bg-white p-6 shadow-sm">
 
-                <h2 className="mb-5 text-2xl font-bold">
-                    Active Polls ({polls.length})
-                </h2>
+                        <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
 
-                {polls.length === 0 && (
-                    <div className="rounded-xl bg-white p-6 text-slate-500 shadow-sm">
-                        No polls created yet.
+                            <div>
+                                <h2 className="text-xl font-bold">
+                                    {selectedDecision.title}
+                                </h2>
+
+                                <p className="mt-1 text-sm text-slate-500">
+                                    {pollInstructions[pollType]}
+                                </p>
+                            </div>
+
+                            <button
+                                type="button"
+                                onClick={refreshResults}
+                                disabled={
+                                    submitting || resultsLoading
+                                }
+                                className="rounded-lg bg-indigo-50 px-4 py-2 text-sm font-semibold text-indigo-700 disabled:opacity-50"
+                            >
+                                {resultsLoading
+                                    ? 'Loading...'
+                                    : 'Refresh Results'}
+                            </button>
+
+                        </div>
+
+                        {/* Poll badges */}
+                        <div className="mb-5 flex flex-wrap gap-2">
+
+                            <span className="rounded-full bg-indigo-100 px-3 py-1 text-xs font-semibold text-indigo-700">
+                                {pollLabels[pollType]}
+                            </span>
+
+                            <span className="rounded-full bg-green-100 px-3 py-1 text-xs font-semibold text-green-700">
+                                {selectedDecision.visibility}
+                            </span>
+
+                            {selectedDecision.anonymous && (
+                                <span className="rounded-full bg-purple-100 px-3 py-1 text-xs font-semibold text-purple-700">
+                                    Anonymous
+                                </span>
+                            )}
+
+                        </div>
+
+                        {selectedDecision.anonymous && (
+                            <p className="mb-4 rounded-lg bg-purple-50 p-3 text-sm text-purple-700">
+                                This decision uses anonymous voting.
+                                Results are displayed in aggregate.
+                            </p>
+                        )}
+
+                        {resultsLoading && (
+                            <p className="mb-4 text-sm text-slate-500">
+                                Loading voting results...
+                            </p>
+                        )}
+
+                        {/* Voting Form */}
+                        <form onSubmit={submitVote}>
+
+                            <fieldset
+                                disabled={votingDisabled}
+                                className="space-y-3"
+                            >
+
+                                {selectedDecision.options.map(
+                                    (option) => {
+
+                                        // Rating-Based Voting
+                                        if (isRating) {
+                                            return (
+                                                <div
+                                                    key={option.id}
+                                                    className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 p-4"
+                                                >
+                                                    <label
+                                                        htmlFor={`rating-${option.id}`}
+                                                        className="font-medium"
+                                                    >
+                                                        {option.optionText}
+                                                    </label>
+
+                                                    <select
+                                                        id={`rating-${option.id}`}
+                                                        value={
+                                                            ratings[option.id] || ''
+                                                        }
+                                                        onChange={(event) =>
+                                                            updateRating(
+                                                                option.id,
+                                                                event.target.value
+                                                            )
+                                                        }
+                                                        className="rounded-lg border border-slate-300 p-2"
+                                                    >
+                                                        <option value="">
+                                                            Select Rating
+                                                        </option>
+
+                                                        <option value="1">
+                                                            1 - Poor
+                                                        </option>
+
+                                                        <option value="2">
+                                                            2 - Fair
+                                                        </option>
+
+                                                        <option value="3">
+                                                            3 - Good
+                                                        </option>
+
+                                                        <option value="4">
+                                                            4 - Very Good
+                                                        </option>
+
+                                                        <option value="5">
+                                                            5 - Excellent
+                                                        </option>
+                                                    </select>
+                                                </div>
+                                            )
+                                        }
+
+                                        // Single and Multiple Choice
+                                        const checked = isMultiple
+                                            ? selectedOptionIds.includes(
+                                                option.id
+                                            )
+                                            : selectedOptionId === option.id
+
+                                        return (
+                                            <label
+                                                key={option.id}
+                                                className={`flex cursor-pointer items-center gap-3 rounded-lg border p-4 ${
+                                                    checked
+                                                        ? 'border-indigo-500 bg-indigo-50'
+                                                        : 'border-slate-200'
+                                                }`}
+                                            >
+                                                <input
+                                                    type={
+                                                        isMultiple
+                                                            ? 'checkbox'
+                                                            : 'radio'
+                                                    }
+                                                    name={`vote-${decisionId}`}
+                                                    value={option.id}
+                                                    checked={checked}
+                                                    onChange={() =>
+                                                        isMultiple
+                                                            ? toggleOption(
+                                                                option.id
+                                                            )
+                                                            : setSelectedOptionId(
+                                                                option.id
+                                                            )
+                                                    }
+                                                    className="h-5 w-5 accent-indigo-600"
+                                                />
+
+                                                <span className="font-medium">
+                                                    {option.optionText}
+                                                </span>
+
+                                            </label>
+                                        )
+                                    }
+                                )}
+
+                            </fieldset>
+
+                            <button
+                                type="submit"
+                                disabled={
+                                    !validSelection ||
+                                    votingDisabled
+                                }
+                                className="mt-5 rounded-lg bg-indigo-600 px-6 py-3 font-semibold text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50"
+                            >
+                                {submitting
+                                    ? 'Submitting...'
+                                    : results?.hasVoted
+                                        ? 'Vote Submitted'
+                                        : 'Submit Vote'}
+                            </button>
+
+                        </form>
+
+                        {results?.hasVoted && (
+                            <div className="mt-4 rounded-lg bg-green-50 p-4 text-sm font-medium text-green-700">
+                                You have already voted on this decision.
+                                Duplicate voting is not allowed.
+                            </div>
+                        )}
+
+                        {/* Voting Results */}
+                        {results && (
+                            <div className="mt-8 rounded-xl bg-slate-50 p-5">
+
+                                <h3 className="mb-5 text-lg font-bold">
+                                    Voting Results
+                                </h3>
+
+                                {resultOptions.map((option) => (
+                                    <div
+                                        key={option.optionId}
+                                        className="mb-5"
+                                    >
+
+                                        <div className="mb-2 flex flex-wrap justify-between gap-3 text-sm">
+
+                                            <span className="font-medium">
+                                                {option.optionText}
+                                            </span>
+
+                                            <span className="font-semibold text-indigo-600">
+
+                                                {isRating
+                                                    ? option.averageRating == null
+                                                        ? 'Not rated yet'
+                                                        : `${Number(
+                                                            option.averageRating
+                                                        ).toFixed(2)} / 5`
+                                                    : `${option.voteCount} vote(s)`
+                                                }
+
+                                                {' '}
+                                                ({option.percentage}%)
+
+                                            </span>
+
+                                        </div>
+
+                                        <div className="h-3 overflow-hidden rounded-full bg-slate-200">
+
+                                            <div
+                                                className="h-full rounded-full bg-indigo-600 transition-all"
+                                                style={{
+                                                    width: `${Math.max(
+                                                        0,
+                                                        Math.min(
+                                                            100,
+                                                            option.percentage || 0
+                                                        )
+                                                    )}%`,
+                                                }}
+                                            />
+
+                                        </div>
+
+                                        {isRating && (
+                                            <p className="mt-1 text-xs text-slate-500">
+                                                {option.voteCount} rating(s)
+                                            </p>
+                                        )}
+
+                                    </div>
+                                ))}
+
+                                <p className="font-semibold text-slate-700">
+                                    Total Participants: {results.totalVotes}
+                                </p>
+
+                                {isMultiple && (
+                                    <p className="mt-2 text-xs text-slate-500">
+                                        Percentages represent participants
+                                        selecting each option and may
+                                        total more than 100%.
+                                    </p>
+                                )}
+
+                                {isRating && (
+                                    <p className="mt-2 text-xs text-slate-500">
+                                        Percentages represent average
+                                        ratings normalized to 100%.
+                                    </p>
+                                )}
+
+                                {leadingOptions.length > 0 && (
+                                    <div className="mt-5 rounded-lg bg-green-100 p-4">
+
+                                        <h4 className="font-bold text-green-900">
+                                            {leadingOptions.length > 1
+                                                ? 'Joint Leading Options'
+                                                : isRating
+                                                    ? 'Highest Rated Option'
+                                                    : 'Leading Option'}
+                                        </h4>
+
+                                        <p className="mt-1 text-green-800">
+                                            {leadingOptions
+                                                .map(
+                                                    (option) =>
+                                                        option.optionText
+                                                )
+                                                .join(', ')}
+                                        </p>
+
+                                    </div>
+                                )}
+
+                            </div>
+                        )}
+
                     </div>
                 )}
 
-                <div className="space-y-6">
-
-                    {polls.map((poll) => {
-                        const hasVoted = Boolean(ballots[poll.id])
-                        const selection = selections[poll.id]
-
-                        return (
-                            <div
-                                key={poll.id}
-                                className="rounded-xl bg-white p-6 shadow-sm"
-                            >
-
-                                <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
-
-                                    <div>
-                                        <h2 className="text-xl font-bold">
-                                            {poll.title}
-                                        </h2>
-
-                                        <p className="mt-1 text-sm text-slate-500">
-                                            Decision: {poll.decisionTitle}
-                                        </p>
-                                    </div>
-
-                                    <button
-                                        type="button"
-                                        onClick={() => deletePoll(poll.id)}
-                                        className="rounded-lg bg-red-50 px-3 py-2 text-sm font-medium text-red-600"
-                                    >
-                                        Delete Poll
-                                    </button>
-                                </div>
-
-                                {/* Poll Badges */}
-
-                                <div className="mb-5 flex flex-wrap gap-2">
-
-                                    <span className="rounded-full bg-indigo-100 px-3 py-1 text-xs font-semibold text-indigo-700">
-                                        {pollTypes.find(
-                                            (type) => type.value === poll.type
-                                        )?.label}
-                                    </span>
-
-                                    <span className={`rounded-full px-3 py-1 text-xs font-semibold ${
-                                        poll.mode === 'PUBLIC'
-                                            ? 'bg-green-100 text-green-700'
-                                            : poll.mode === 'PRIVATE'
-                                                ? 'bg-amber-100 text-amber-700'
-                                                : 'bg-purple-100 text-purple-700'
-                                    }`}>
-                                        {poll.mode}
-                                    </span>
-
-                                    {poll.decisionVisibility === 'PRIVATE' && (
-                                        <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-700">
-                                            Private Decision
-                                        </span>
-                                    )}
-                                </div>
-
-                                {poll.mode === 'PRIVATE' && (
-                                    <p className="mb-4 rounded-lg bg-amber-50 p-3 text-sm text-amber-800">
-                                        Private poll preview.
-                                        Authorized access requires backend integration.
-                                    </p>
-                                )}
-
-                                {poll.mode === 'ANONYMOUS' && (
-                                    <p className="mb-4 rounded-lg bg-purple-50 p-3 text-sm text-purple-700">
-                                        Anonymous poll preview.
-                                        Voter identities are not displayed.
-                                    </p>
-                                )}
-
-                                <p className="mb-4 text-sm text-slate-600">
-                                    {poll.type === 'SINGLE'
-                                        ? 'Select one preferred option.'
-                                        : poll.type === 'MULTIPLE'
-                                            ? 'Select one or more options.'
-                                            : 'Rate every option from 1 to 5.'}
-                                </p>
-
-                                {/* Voting Form */}
-
-                                <form
-                                    onSubmit={(event) =>
-                                        submitVote(event, poll)
-                                    }
-                                >
-
-                                    <div className="space-y-3">
-
-                                        {poll.options.map((option) => (
-                                            <div
-                                                key={option}
-                                                className="rounded-lg border border-slate-200 p-4"
-                                            >
-
-                                                {poll.type === 'RATING' ? (
-                                                    <div className="flex flex-wrap items-center justify-between gap-3">
-
-                                                        <span className="font-medium">
-                                                            {option}
-                                                        </span>
-
-                                                        <select
-                                                            aria-label={`Rate ${option}`}
-                                                            value={selection?.[option] ?? ''}
-                                                            disabled={hasVoted}
-                                                            onChange={(event) =>
-                                                                selectRating(
-                                                                    poll.id,
-                                                                    option,
-                                                                    event.target.value
-                                                                )
-                                                            }
-                                                            className="rounded-lg border border-slate-300 bg-white p-2"
-                                                        >
-                                                            <option value="">
-                                                                Select Rating
-                                                            </option>
-
-                                                            {[1, 2, 3, 4, 5].map(
-                                                                (rating) => (
-                                                                    <option
-                                                                        key={rating}
-                                                                        value={rating}
-                                                                    >
-                                                                        {rating} / 5
-                                                                    </option>
-                                                                )
-                                                            )}
-                                                        </select>
-                                                    </div>
-                                                ) : (
-                                                    <label className="flex cursor-pointer items-center gap-3">
-
-                                                        <input
-                                                            type={
-                                                                poll.type === 'SINGLE'
-                                                                    ? 'radio'
-                                                                    : 'checkbox'
-                                                            }
-                                                            name={`vote-${poll.id}`}
-                                                            checked={
-                                                                Array.isArray(selection) &&
-                                                                selection.includes(option)
-                                                            }
-                                                            disabled={hasVoted}
-                                                            onChange={() =>
-                                                                poll.type === 'SINGLE'
-                                                                    ? selectSingle(
-                                                                        poll.id,
-                                                                        option
-                                                                    )
-                                                                    : selectMultiple(
-                                                                        poll.id,
-                                                                        option
-                                                                    )
-                                                            }
-                                                            className="h-5 w-5 accent-indigo-600"
-                                                        />
-
-                                                        <span className="font-medium">
-                                                            {option}
-                                                        </span>
-                                                    </label>
-                                                )}
-                                            </div>
-                                        ))}
-                                    </div>
-
-                                    <button
-                                        type="submit"
-                                        disabled={!canSubmit(poll)}
-                                        className="mt-5 rounded-lg bg-indigo-600 px-6 py-3 font-semibold text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50"
-                                    >
-                                        {hasVoted
-                                            ? 'Vote Submitted'
-                                            : 'Submit Vote'}
-                                    </button>
-                                </form>
-
-                                {hasVoted && (
-                                    <div className="mt-4 rounded-lg bg-green-50 p-4 text-sm font-medium text-green-700">
-                                        Your vote was submitted successfully!
-                                        You cannot vote again in this demo poll.
-                                    </div>
-                                )}
-
-                                {renderResults(poll)}
-                            </div>
-                        )
-                    })}
-                </div>
-
+                {/* Integration information */}
                 <div className="mt-8 rounded-lg border border-slate-200 bg-white p-4">
 
-                    <p className="text-sm text-slate-500">
-                        Demo mode — polls and votes are stored temporarily
-                        in React memory. Authentication, privacy enforcement,
-                        multi-user voting and permanent storage require
-                        backend integration.
+                    <p className="text-sm text-slate-600">
+                        Single-choice, multiple-choice and rating-based
+                        voting use Spring Boot APIs and PostgreSQL.
+                        Duplicate voting is prevented by the backend.
                     </p>
+
                 </div>
 
                 <p className="mt-6 text-center text-xs text-slate-400">
-                    DecisionHub — Voting & Polling Module
+                    DecisionHub - Voting & Polling Module
                 </p>
+
             </div>
         </div>
     )

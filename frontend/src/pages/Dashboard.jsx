@@ -1,6 +1,7 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import Brand from '../components/Brand'
+import { getDashboardData } from '../services/dashboardService'
 import { useDecisionContext } from '../context/DecisionContext'
 import { useAuth } from '../context/AuthContext'
 
@@ -125,11 +126,63 @@ function Dashboard() {
   const { section } = useParams()
 
   const {
-    decisions,
+        decisions,
+    setDecisions,
     communities,
+    setCommunities,
     polls,
+    setPolls,
     ballots,
+    setBallots,
   } = useDecisionContext()
+
+  const [dashboardLoading, setDashboardLoading] = useState(true)
+  const [dashboardError, setDashboardError] = useState('')
+
+  useEffect(() => {
+    let active = true
+
+    async function loadDashboard() {
+      setDashboardLoading(true)
+      setDashboardError('')
+
+      try {
+        const data = await getDashboardData()
+
+        if (!active) return
+
+        setDecisions(data.decisions)
+        setCommunities(data.communities)
+        setPolls(data.polls)
+        setBallots(data.ballots)
+      } catch (err) {
+        if (active) {
+          setDashboardError(
+            err.response?.data?.message ||
+            'Unable to load dashboard data.'
+          )
+        }
+      } finally {
+        if (active) setDashboardLoading(false)
+      }
+    }
+
+    if (isAuthenticated) {
+      loadDashboard()
+    } else {
+      setDashboardLoading(false)
+    }
+
+    return () => {
+      active = false
+    }
+  }, [
+    isAuthenticated,
+    setDecisions,
+    setCommunities,
+    setPolls,
+    setBallots
+  ])
 
   // Logout functionality
   const handleLogout = () => {
@@ -159,19 +212,19 @@ function Dashboard() {
   const userStats = [
     {
       label: 'Available Decisions',
-      value: decisions.length,
+      value: dashboardLoading ? '...' : dashboardError ? '-' : decisions.length,
       icon: '▤',
       color: 'bg-indigo-50 text-indigo-700',
     },
     {
       label: 'My Votes',
-      value: votedPolls.length,
+      value: dashboardLoading ? '...' : dashboardError ? '-' : votedPolls.length,
       icon: '✓',
       color: 'bg-purple-50 text-purple-700',
     },
     {
       label: 'Communities Joined',
-      value: joinedCommunities.length,
+      value: dashboardLoading ? '...' : dashboardError ? '-' : joinedCommunities.length,
       icon: '◎',
       color: 'bg-blue-50 text-blue-700',
     },
@@ -187,13 +240,13 @@ function Dashboard() {
     },
     {
       label: 'Workspace Communities',
-      value: communities.length,
+      value: dashboardLoading ? '...' : dashboardError ? '-' : communities.length,
       icon: '◎',
       color: 'bg-purple-50 text-purple-700',
     },
     {
       label: 'Workspace Decisions',
-      value: decisions.length,
+      value: dashboardLoading ? '...' : dashboardError ? '-' : decisions.length,
       icon: '▤',
       color: 'bg-blue-50 text-blue-700',
     },
@@ -203,13 +256,13 @@ function Dashboard() {
   const moderatorStats = [
     {
       label: 'Communities Joined',
-      value: joinedCommunities.length,
+      value: dashboardLoading ? '...' : dashboardError ? '-' : joinedCommunities.length,
       icon: '◎',
       color: 'bg-indigo-50 text-indigo-700',
     },
     {
       label: 'Workspace Decisions',
-      value: decisions.length,
+      value: dashboardLoading ? '...' : dashboardError ? '-' : decisions.length,
       icon: '▤',
       color: 'bg-purple-50 text-purple-700',
     },
@@ -232,14 +285,14 @@ function Dashboard() {
   const activities = [
     ...decisions.map((decision) => ({
       id: `decision-${decision.id}`,
-      message: `Decision created: ${decision.title}`,
+      message: `Available decision: ${decision.title}`,
       category: 'Decision',
       path: '/decisions',
     })),
 
     ...polls.map((poll) => ({
       id: `poll-${poll.id}`,
-      message: `Poll created: ${poll.title}`,
+      message: `Available poll: ${poll.title}`,
       category: 'Polling',
       path: '/voting',
     })),
@@ -253,7 +306,7 @@ function Dashboard() {
 
     ...communities.map((community) => ({
       id: `community-${community.id}`,
-      message: `Community created: ${community.name}`,
+      message: `Available community: ${community.name}`,
       category: 'Community',
       path: '/communities',
     })),
@@ -494,6 +547,18 @@ function Dashboard() {
 
                   </div>
 
+                  {dashboardLoading && (
+                    <p role="status" className="mb-5 rounded-lg bg-blue-50 p-4 text-blue-700">
+                      Loading dashboard data...
+                    </p>
+                  )}
+
+                  {dashboardError && (
+                    <p role="alert" className="mb-5 rounded-lg bg-red-50 p-4 text-red-700">
+                      {dashboardError}
+                    </p>
+                  )}
+
                   {/* Dynamic Statistics */}
                   <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
 
@@ -643,12 +708,7 @@ function Dashboard() {
                   </section>
 
                   <p className="mt-6 text-xs leading-6 text-slate-500">
-                    Workspace demo mode — statistics and notifications
-                    are generated from current React Context data.
-                    Email and password authentication is connected
-                    to the backend. Role selection is for preview only.
-                    Role permissions, platform statistics and permanent
-                    workspace storage require further backend integration.
+                    Workspace statistics are loaded from the backend database. Activity summaries are generated from available workspace data. Role selection is for preview only. Admin management and permanent notifications require further integration.
                   </p>
 
                 </>

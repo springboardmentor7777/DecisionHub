@@ -1,14 +1,16 @@
 package com.decisionhub.controller;
 
-import com.decisionhub.entity.Community;
-import com.decisionhub.repository.CommunityRepository;
+import com.decisionhub.dto.CommunityRequest;
+import com.decisionhub.dto.CommunityResponse;
+import com.decisionhub.entity.User;
+import com.decisionhub.service.CommunityService;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
-import java.time.LocalDateTime;
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 
 @RestController
@@ -16,23 +18,56 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class CommunityController {
 
-    private final CommunityRepository communityRepository;
+    private final CommunityService communityService;
 
-    // GET all communities
     @GetMapping
-    public ResponseEntity<List<Community>> getAllCommunities() {
-        return ResponseEntity.ok(communityRepository.findAll());
+    public ResponseEntity<List<CommunityResponse>> getCommunities(
+            @AuthenticationPrincipal User user) {
+
+        return ResponseEntity.ok(
+                communityService.getCommunities(user.getId())
+        );
     }
 
-    // POST create a new community
     @PostMapping
-    public ResponseEntity<Community> createCommunity(@RequestBody Map<String, String> request) {
-        Community community = Community.builder()
-                .name(request.get("name"))
-                .description(request.get("description"))
-                .createdBy(UUID.fromString("00000000-0000-0000-0000-000000000000")) // TODO: Get from JWT
-                .createdAt(LocalDateTime.now())
-                .build();
-        return ResponseEntity.status(201).body(communityRepository.save(community));
+    public ResponseEntity<CommunityResponse> createCommunity(
+            @Valid @RequestBody CommunityRequest request,
+            @AuthenticationPrincipal User user) {
+
+        return ResponseEntity.status(201).body(
+                communityService.createCommunity(
+                        request, user.getId()
+                )
+        );
+    }
+
+    @PostMapping("/{id}/join")
+    public ResponseEntity<CommunityResponse> joinCommunity(
+            @PathVariable UUID id,
+            @AuthenticationPrincipal User user) {
+
+        return ResponseEntity.ok(
+                communityService.joinCommunity(id, user.getId())
+        );
+    }
+
+    @DeleteMapping("/{id}/leave")
+    public ResponseEntity<CommunityResponse> leaveCommunity(
+            @PathVariable UUID id,
+            @AuthenticationPrincipal User user) {
+
+        return ResponseEntity.ok(
+                communityService.leaveCommunity(id, user.getId())
+        );
+    }
+
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> deleteCommunity(
+            @PathVariable UUID id,
+            @AuthenticationPrincipal User user) {
+
+        communityService.deleteCommunity(id, user.getId());
+
+        return ResponseEntity.noContent().build();
     }
 }
