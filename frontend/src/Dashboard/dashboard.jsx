@@ -46,7 +46,7 @@ function Dashboard({ onLogout, user }) {
         <p className="dh-label">WORKSPACE</p>
 
         <nav className="dh-menu">
-          {menuItems.map((item, index) => (
+          {menuItems.filter(item => item !== "My Profile").map((item, index) => (
             <button
               key={item}
               className={`dh-menu-item ${
@@ -61,18 +61,14 @@ function Dashboard({ onLogout, user }) {
           ))}
         </nav>
 
-        <div className="dh-user">
-          <div className="dh-avatar">{avatar}</div>
-          <div>
-            <strong>{displayName}</strong>
-            <span>{user?.role || "Member"} Account</span>
-          </div>
+        <div className="dh-sidebar-footer">
           <button
             className="dh-logout"
-            onClick={onLogout}
             type="button"
+            onClick={onLogout}
           >
-            Log out
+            <span></span>
+            Log Out
           </button>
         </div>
       </aside>
@@ -90,6 +86,7 @@ function Dashboard({ onLogout, user }) {
 
           <div className="dh-top-right">
             <input placeholder="Search decisions..." />
+
             <button
               type="button"
               className="dh-bell"
@@ -98,7 +95,21 @@ function Dashboard({ onLogout, user }) {
             >
               ♧
             </button>
-            <div className="dh-avatar">{avatar}</div>
+
+            <div className="dh-profile-wrapper">
+              <button
+                type="button"
+                className="dh-profile-button"
+                aria-label={`Open profile for ${displayName}`}
+                onClick={() => setActivePage("My Profile")}
+              >
+                {avatar}
+              </button>
+
+              <div className="dh-profile-tooltip">
+                 <strong>{displayName}</strong>
+              </div>
+            </div>
           </div>
         </header>
 
@@ -122,7 +133,9 @@ function Dashboard({ onLogout, user }) {
           ) : activePage === "My Profile" ? (
             <MyProfile />
           ) : (
-            <Overview onCreateDecision={() => setActivePage("My Decisions")} />
+            <Overview
+              onCreateDecision={() => setActivePage("My Decisions")}
+            />
           )}
         </section>
       </main>

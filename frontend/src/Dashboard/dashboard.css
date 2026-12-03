@@ -18,14 +18,20 @@ body {
 /* Sidebar */
 
 .dh-sidebar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  bottom: 0;
   width: 255px;
-  min-height: 100vh;
+  height: 100vh;
   background: #fff;
   border-right: 1px solid #eceaf2;
   padding: 25px 16px;
   display: flex;
   flex-direction: column;
   flex-shrink: 0;
+  z-index: 100;
+  overflow: hidden;
 }
 
 .dh-brand {
@@ -69,6 +75,9 @@ body {
   display: flex;
   flex-direction: column;
   gap: 6px;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
 }
 
 .dh-menu-item {
@@ -102,15 +111,6 @@ body {
   text-align: center;
 }
 
-.dh-user {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-top: auto;
-  padding-top: 20px;
-  border-top: 1px solid #eeeaf3;
-}
-
 .dh-avatar {
   background: #eee5fa;
   color: #7938d8;
@@ -122,33 +122,74 @@ body {
   font-weight: bold;
 }
 
-.dh-user strong,
-.dh-user span {
-  display: block;
+/* Top-right Profile */
+
+.dh-profile-wrapper {
+  position: relative;
 }
 
-.dh-user strong {
-  font-size: 13px;
-}
-
-.dh-user span {
-  color: #9991a8;
-  font-size: 11px;
-}
-
-.dh-logout {
-  margin-left: auto;
-  padding: 6px 0 6px 8px;
-  border: 0;
-  background: transparent;
-  color: #777184;
-  cursor: pointer;
-  font: inherit;
-  font-size: 11px;
-}
-
-.dh-logout:hover {
+.dh-profile-button {
+  background: #eee5fa;
   color: #7938d8;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  display: grid;
+  place-items: center;
+  font-weight: bold;
+  font-size: 16px;
+  cursor: pointer;
+  transition: 0.2s ease;
+}
+
+.dh-profile-button:hover {
+  background: #7938d8;
+  color: white;
+  border-color: #e5d5fa;
+}
+
+.dh-profile-tooltip {
+  position: absolute;
+  top: 52px;
+  right: 0;
+  width: 190px;
+  padding: 14px;
+  background: white;
+  border: 1px solid #eceaf2;
+  border-radius: 10px;
+  box-shadow: 0 8px 25px rgba(0, 0, 0, 0.12);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(8px);
+  transition: 0.2s ease;
+  z-index: 100;
+}
+
+.dh-profile-wrapper:hover .dh-profile-tooltip {
+  opacity: 1;
+  visibility: visible;
+  transform: translateY(0);
+}
+
+.dh-profile-tooltip strong {
+  font-size: 14px;
+  color: #29243a;
+  overflow-wrap: anywhere;
+}
+
+.dh-profile-tooltip span {
+  font-size: 12px;
+  color: #777184;
+}
+
+.dh-profile-tooltip small {
+  font-size: 11px;
+  color: #7938d8;
+  margin-top: 4px;
 }
 
 .dh-auth-message {
@@ -171,6 +212,7 @@ body {
 .dh-main {
   flex: 1;
   min-width: 0;
+  margin-left: 255px;
 }
 
 .dh-topbar {
@@ -436,6 +478,41 @@ body {
   font-size: 14px;
 }
 
+/* Sidebar Logout */
+
+.dh-sidebar-footer {
+  flex-shrink: 0;
+  margin-top: auto;
+  padding-top: 18px;
+  border-top: 1px solid #eeeaf3;
+  background: white;
+}
+
+.dh-logout {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 12px;
+  border: none;
+  border-radius: 9px;
+  background: transparent;
+  color: #777184;
+  font-size: 14px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.dh-logout:hover {
+  background: #fff0f0;
+  color: #dc3545;
+}
+
+.dh-logout span {
+  font-size: 20px;
+}
+
 /* Responsive */
 
 @media (max-width: 900px) {
@@ -447,7 +524,12 @@ body {
 @media (max-width: 600px) {
   .dh-sidebar {
     width: 75px;
+    height: 100vh;
     padding: 20px 8px;
+  }
+
+  .dh-main {
+    margin-left: 75px;
   }
 
   .dh-brand > div:last-child,
@@ -460,7 +542,6 @@ body {
     justify-content: center;
   }
 
-  .dh-user > div:last-child,
   .dh-top-right input {
     display: none;
   }
