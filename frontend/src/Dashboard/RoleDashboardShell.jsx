@@ -41,9 +41,8 @@ function RoleDashboardShell({
         <div className="dh-user">
           <div className="dh-avatar">{displayName.slice(0, 1).toUpperCase()}</div>
           <div className="role-dashboard-user">
-            <strong>{displayName}</strong>
-            <span>{roleLabel}</span>
-          </div>
+  <strong>{displayName}</strong>
+</div>
           <button className="dh-logout" onClick={onLogout} type="button">
             Log out
           </button>
