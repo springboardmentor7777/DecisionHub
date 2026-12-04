@@ -1,6 +1,10 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useAuth } from "../auth/useAuth.js";
-import { changeUserRole, getAdminUsers } from "../services/authApi.js";
+import {
+  changeUserRole,
+  getAdminDashboardSummary,
+  getAdminUsers,
+} from "../services/authApi.js";
 import RoleDashboardShell from "./RoleDashboardShell.jsx";
 
 const navigation = [
@@ -14,11 +18,34 @@ function AdminDashboard() {
   const { signOut, token, user } = useAuth();
   const [activePage, setActivePage] = useState("Overview");
   const [users, setUsers] = useState([]);
+  const [summary, setSummary] = useState(null);
+const [summaryLoading, setSummaryLoading] = useState(false);
+const [summaryError, setSummaryError] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [loadingError, setLoadingError] = useState("");
   const [actionError, setActionError] = useState("");
   const [savingUserId, setSavingUserId] = useState(null);
+  
+   const loadSummary = useCallback(async () => {
+  setSummaryLoading(true);
+  setSummaryError("");
 
+  try {
+    const data = await getAdminDashboardSummary(token);
+    setSummary(data);
+  } catch (error) {
+    setSummaryError(
+      error instanceof Error
+        ? error.message
+        : "Could not load dashboard statistics.",
+    );
+  } finally {
+    setSummaryLoading(false);
+  }
+}, [token]);
+useEffect(() => {
+  loadSummary();
+}, [loadSummary]);
   const loadUsers = useCallback(async () => {
     setIsLoading(true);
     setLoadingError("");
@@ -85,37 +112,82 @@ function AdminDashboard() {
       user={user}
     >
       {activePage === "Overview" ? (
-        <div className="role-dashboard-content">
-          <div className="role-dashboard-heading">
-            <p className="role-dashboard-eyebrow">DecisionHub administration</p>
-            <h1>Administrator Dashboard</h1>
-            <p>Manage platform accounts and access roles.</p>
-          </div>
-          <div className="role-dashboard-cards">
-            <article className="role-dashboard-card">
-              <span>Platform users</span>
-              <strong>{users.length || "—"}</strong>
-              <button onClick={() => handleSelectPage("User Management")} type="button">
-                Open user management
-              </button>
-            </article>
-            <article className="role-dashboard-card">
-              <span>Administrator access</span>
-              <strong>{roleCounts.ADMIN || "—"}</strong>
-              <small>Count available after loading user list</small>
-            </article>
-            <article className="role-dashboard-card">
-              <span>Moderator access</span>
-              <strong>{roleCounts.COMMUNITY_MODERATOR || "—"}</strong>
-              <small>Count available after loading user list</small>
-            </article>
-          </div>
-          <button className="role-dashboard-primary" onClick={loadUsers} type="button">
-            Refresh platform user count
-          </button>
-          {loadingError && <p className="role-dashboard-error" role="alert">{loadingError}</p>}
-        </div>
-      ) : (
+  <div className="role-dashboard-content">
+    <div className="role-dashboard-heading">
+      <p className="role-dashboard-eyebrow">
+        DecisionHub administration
+      </p>
+      <h1>Administrator Dashboard</h1>
+      <p>Monitor users, decisions, communities and platform activity.</p>
+    </div>
+
+    {summaryError && (
+      <p className="role-dashboard-error" role="alert">
+        {summaryError}
+      </p>
+    )}
+
+    <div className="role-dashboard-cards">
+      <article className="role-dashboard-card">
+        <span>Total Users</span>
+        <strong>
+          {summaryLoading ? "..." : summary?.totalUsers ?? "—"}
+        </strong>
+      </article>
+
+      <article className="role-dashboard-card">
+        <span>Administrators</span>
+        <strong>
+          {summaryLoading ? "..." : summary?.totalAdmins ?? "—"}
+        </strong>
+      </article>
+
+      <article className="role-dashboard-card">
+        <span>Community Moderators</span>
+        <strong>
+          {summaryLoading ? "..." : summary?.totalModerators ?? "—"}
+        </strong>
+      </article>
+
+      <article className="role-dashboard-card">
+        <span>Decision Boards</span>
+        <strong>
+          {summaryLoading ? "..." : summary?.totalDecisionBoards ?? "—"}
+        </strong>
+      </article>
+
+      <article className="role-dashboard-card">
+        <span>Communities</span>
+        <strong>
+          {summaryLoading ? "..." : summary?.totalCommunities ?? "—"}
+        </strong>
+      </article>
+
+      <article className="role-dashboard-card">
+        <span>Polls</span>
+        <strong>
+          {summaryLoading ? "..." : summary?.totalPolls ?? "—"}
+        </strong>
+      </article>
+
+      <article className="role-dashboard-card">
+        <span>Total Votes</span>
+        <strong>
+          {summaryLoading ? "..." : summary?.totalVotes ?? "—"}
+        </strong>
+      </article>
+    </div>
+
+    <button
+      className="role-dashboard-primary"
+      onClick={loadSummary}
+      type="button"
+      disabled={summaryLoading}
+    >
+      {summaryLoading ? "Refreshing..." : "Refresh Statistics"}
+    </button>
+  </div>
+) : (
         <div className="role-dashboard-content">
           <div className="role-dashboard-heading">
             <p className="role-dashboard-eyebrow">Accounts and permissions</p>

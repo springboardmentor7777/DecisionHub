@@ -94,7 +94,9 @@ export function changeUserRole(token, userId, role) {
     token,
   });
 }
-
+export function getAdminDashboardSummary(token) {
+  return request("/api/admin/dashboard/summary", { token });
+}
 export function getModeratorStatus(token) {
   return request("/api/moderator/ping", { token });
 }
