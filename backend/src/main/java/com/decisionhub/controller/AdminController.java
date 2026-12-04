@@ -1,5 +1,6 @@
 package com.decisionhub.controller;
-
+import com.decisionhub.dto.AdminDtos.AdminDashboardSummary;
+import com.decisionhub.service.AdminDashboardService;
 import com.decisionhub.dto.AuthDtos.MessageResponse;
 import com.decisionhub.dto.UserDtos.ChangeRoleRequest;
 import com.decisionhub.dto.UserDtos.UserResponse;
@@ -17,12 +18,17 @@ import java.util.List;
 @RequiredArgsConstructor
 public class AdminController {
     private final UserService userService;
-
+    private final AdminDashboardService adminDashboardService;
     @GetMapping("/ping")
     public MessageResponse ping() { return new MessageResponse("admin ok"); }
 
     @GetMapping("/users")
     public List<UserResponse> users() { return userService.listUsers(); }
+
+    @GetMapping("/dashboard/summary")
+public AdminDashboardSummary dashboardSummary() {
+    return adminDashboardService.getSummary();
+}
 
     @PutMapping("/users/{id}/role")
     public UserResponse changeRole(Authentication auth, @PathVariable Long id,
