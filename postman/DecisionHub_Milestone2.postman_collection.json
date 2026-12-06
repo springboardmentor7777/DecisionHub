@@ -1,0 +1,734 @@
+
+{
+  "info": {
+    "name": "DecisionHub - Milestone 2",
+    "description": "API validation for authentication, decisions, options, comparison, voting, communities and access control.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{token}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {"key": "baseUrl", "value": "http://localhost:8080/api"},
+    {"key": "token", "value": ""},
+    {"key": "otherToken", "value": ""},
+    {"key": "email", "value": ""},
+    {"key": "password", "value": ""},
+    {"key": "decisionId", "value": ""},
+    {"key": "privateDecisionId", "value": ""},
+    {"key": "optionId", "value": ""},
+    {"key": "optionId2", "value": ""},
+    {"key": "newOptionId", "value": ""},
+    {"key": "communityId", "value": ""},
+    {"key": "multipleDecisionId", "value": ""},
+    {"key": "multipleOptionId1", "value": ""},
+    {"key": "multipleOptionId2", "value": ""},
+    {"key": "ratingDecisionId", "value": ""},
+    {"key": "ratingOptionId1", "value": ""},
+    {"key": "ratingOptionId2", "value": ""}
+  ],
+  "item": [
+    {
+      "name": "01 - Authentication",
+      "item": [
+        {
+          "name": "Register User",
+          "request": {
+            "auth": {"type": "noauth"},
+            "method": "POST",
+            "header": [
+              {"key": "Content-Type", "value": "application/json"}
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"name\":\"Postman Test User\",\"email\":\"{{email}}\",\"password\":\"{{password}}\"}"
+            },
+            "url": "{{baseUrl}}/auth/register"
+          }
+        },
+        {
+          "name": "Login User",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Login successful', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "  const data = pm.response.json();",
+                  "  const token = data.accessToken || data.token;",
+                  "  pm.test('Token received', () => pm.expect(token).to.be.a('string').and.not.empty);",
+                  "  if (token) pm.environment.set('token', token);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": {"type": "noauth"},
+            "method": "POST",
+            "header": [
+              {"key": "Content-Type", "value": "application/json"}
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\":\"{{email}}\",\"password\":\"{{password}}\"}"
+            },
+            "url": "{{baseUrl}}/auth/login"
+          }
+        },
+        {
+          "name": "Invalid Login",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Invalid credentials rejected', () => pm.expect([400,401,403]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {"type": "noauth"},
+            "method": "POST",
+            "header": [
+              {"key": "Content-Type", "value": "application/json"}
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\":\"{{email}}\",\"password\":\"invalid-password\"}"
+            },
+            "url": "{{baseUrl}}/auth/login"
+          }
+        }
+      ]
+    },
+    {
+      "name": "02 - User Management",
+      "item": [
+        {
+          "name": "Get Current User",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/users/me"
+          }
+        },
+        {
+          "name": "Get User Count",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/users/count"
+          }
+        },
+        {
+          "name": "Get Users - Permission Check",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/users"
+          }
+        }
+      ]
+    },
+    {
+      "name": "03 - Decision Management",
+      "item": [
+        {
+          "name": "Create Public Decision",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Decision created', () => pm.expect([200,201]).to.include(pm.response.code));",
+                  "if ([200,201].includes(pm.response.code)) {",
+                  "  pm.collectionVariables.set('decisionId', pm.response.json().id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {"key": "Content-Type", "value": "application/json"}
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"title\":\"Postman Public Decision\",\"visibility\":\"PUBLIC\",\"options\":[\"Java\",\"Python\"],\"pollType\":\"SINGLE_CHOICE\",\"anonymous\":false}"
+            },
+            "url": "{{baseUrl}}/decisions"
+          }
+        },
+        {
+          "name": "Create Private Decision",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Private decision created', () => pm.expect([200,201]).to.include(pm.response.code));",
+                  "if ([200,201].includes(pm.response.code)) pm.collectionVariables.set('privateDecisionId', pm.response.json().id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {"key": "Content-Type", "value": "application/json"}
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"title\":\"Postman Private Decision\",\"visibility\":\"PRIVATE\",\"options\":[\"Option A\",\"Option B\"],\"pollType\":\"SINGLE_CHOICE\",\"anonymous\":false}"
+            },
+            "url": "{{baseUrl}}/decisions"
+          }
+        },
+        {
+          "name": "Get All Decisions",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/decisions"
+          }
+        },
+        {
+          "name": "Get Decision By ID",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/decisions/{{decisionId}}"
+          }
+        },
+        {
+          "name": "Update Decision",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {"key": "Content-Type", "value": "application/json"}
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"title\":\"Postman Updated Decision\",\"visibility\":\"PUBLIC\",\"options\":[\"Java\",\"Python\"]}"
+            },
+            "url": "{{baseUrl}}/decisions/{{decisionId}}"
+          }
+        },
+        {
+          "name": "Invalid Decision - One Option",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Validation rejects one option', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {"key": "Content-Type", "value": "application/json"}
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"title\":\"Invalid Decision\",\"visibility\":\"PUBLIC\",\"options\":[\"Java\"],\"pollType\":\"SINGLE_CHOICE\"}"
+            },
+            "url": "{{baseUrl}}/decisions"
+          }
+        }
+      ]
+    },
+    {
+      "name": "04 - Option CRUD",
+      "item": [
+        {
+          "name": "Get Decision Options",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Options retrieved', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "  const options = pm.response.json();",
+                  "  pm.expect(options.length).to.be.at.least(2);",
+                  "  pm.collectionVariables.set('optionId', options[0].id);",
+                  "  pm.collectionVariables.set('optionId2', options[1].id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/options/decision/{{decisionId}}"
+          }
+        },
+        {
+          "name": "Get Option By ID",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/options/{{optionId}}"
+          }
+        },
+        {
+          "name": "Add Option",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Option created', () => pm.response.to.have.status(201));",
+                  "if (pm.response.code === 201) pm.collectionVariables.set('newOptionId', pm.response.json().id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {"key": "Content-Type", "value": "application/json"}
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"decisionId\":\"{{decisionId}}\",\"optionText\":\"C++\"}"
+            },
+            "url": "{{baseUrl}}/options"
+          }
+        },
+        {
+          "name": "Update Option",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Option updated', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {"key": "Content-Type", "value": "application/json"}
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"optionText\":\"TypeScript\"}"
+            },
+            "url": "{{baseUrl}}/options/{{newOptionId}}"
+          }
+        },
+        {
+          "name": "Delete Added Option",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Option deleted', () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "url": "{{baseUrl}}/options/{{newOptionId}}"
+          }
+        },
+        {
+          "name": "Reject Duplicate Option",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Duplicate option rejected', () => pm.expect([400,409,422]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {"key": "Content-Type", "value": "application/json"}
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"decisionId\":\"{{decisionId}}\",\"optionText\":\"Java\"}"
+            },
+            "url": "{{baseUrl}}/options"
+          }
+        }
+      ]
+    },
+    {
+      "name": "05 - Option Comparison",
+      "item": [
+        {
+          "name": "Save Comparison",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {"key": "Content-Type", "value": "application/json"}
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"criteria\":[\"Cost\",\"Performance\"],\"weights\":{\"Cost\":3,\"Performance\":5},\"evaluations\":[{\"optionId\":\"{{optionId}}\",\"ratings\":{\"Cost\":4,\"Performance\":5},\"pros\":\"Fast execution\",\"cons\":\"More boilerplate\"},{\"optionId\":\"{{optionId2}}\",\"ratings\":{\"Cost\":5,\"Performance\":3},\"pros\":\"Easy to learn\",\"cons\":\"Slower execution\"}]}"
+            },
+            "url": "{{baseUrl}}/decisions/{{decisionId}}/comparison"
+          }
+        },
+        {
+          "name": "Get Comparison Results",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/decisions/{{decisionId}}/comparison"
+          }
+        },
+        {
+          "name": "Legacy Pros Cons Endpoint",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Legacy endpoint retired', () => pm.response.to.have.status(410));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/pros-cons"
+          }
+        }
+      ]
+    },
+    {
+      "name": "06 - Voting and Polling",
+      "item": [
+        {
+          "name": "Submit Single Choice Vote",
+          "request": {
+            "method": "POST",
+            "header": [
+              {"key": "Content-Type", "value": "application/json"}
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"decisionId\":\"{{decisionId}}\",\"optionId\":\"{{optionId}}\"}"
+            },
+            "url": "{{baseUrl}}/votes"
+          }
+        },
+        {
+          "name": "Reject Duplicate Vote",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Duplicate vote rejected', () => pm.expect([400,403,409,422]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {"key": "Content-Type", "value": "application/json"}
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"decisionId\":\"{{decisionId}}\",\"optionId\":\"{{optionId}}\"}"
+            },
+            "url": "{{baseUrl}}/votes"
+          }
+        },
+        {
+          "name": "Get Voting Results",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/votes/{{decisionId}}/results"
+          }
+        },
+        {
+          "name": "Submit Multiple Choice Vote",
+          "request": {
+            "method": "POST",
+            "header": [
+              {"key": "Content-Type", "value": "application/json"}
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"decisionId\":\"{{multipleDecisionId}}\",\"optionIds\":[\"{{multipleOptionId1}}\",\"{{multipleOptionId2}}\"]}"
+            },
+            "url": "{{baseUrl}}/votes"
+          }
+        },
+        {
+          "name": "Submit Rating Based Vote",
+          "request": {
+            "method": "POST",
+            "header": [
+              {"key": "Content-Type", "value": "application/json"}
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"decisionId\":\"{{ratingDecisionId}}\",\"ratings\":{\"{{ratingOptionId1}}\":5,\"{{ratingOptionId2}}\":4}}"
+            },
+            "url": "{{baseUrl}}/votes"
+          }
+        },
+        {
+          "name": "Reject Option Changes After Voting",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Voting data protected', () => pm.expect([400,403,409,422]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {"key": "Content-Type", "value": "application/json"}
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"decisionId\":\"{{decisionId}}\",\"optionText\":\"New Option After Vote\"}"
+            },
+            "url": "{{baseUrl}}/options"
+          }
+        }
+      ]
+    },
+    {
+      "name": "07 - Community Management",
+      "item": [
+        {
+          "name": "Create Community",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Community created', () => pm.expect([200,201]).to.include(pm.response.code));",
+                  "if ([200,201].includes(pm.response.code)) pm.collectionVariables.set('communityId', pm.response.json().id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {"key": "Content-Type", "value": "application/json"}
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"name\":\"Postman Test Community\",\"description\":\"Milestone 2 API verification\",\"category\":\"Technology\"}"
+            },
+            "url": "{{baseUrl}}/communities"
+          }
+        },
+        {
+          "name": "Get Communities",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/communities"
+          }
+        },
+        {
+          "name": "Join Community - Second User",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {"key": "token", "value": "{{otherToken}}", "type": "string"}
+              ]
+            },
+            "method": "POST",
+            "url": "{{baseUrl}}/communities/{{communityId}}/join"
+          }
+        },
+        {
+          "name": "Leave Community - Second User",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {"key": "token", "value": "{{otherToken}}", "type": "string"}
+              ]
+            },
+            "method": "DELETE",
+            "url": "{{baseUrl}}/communities/{{communityId}}/leave"
+          }
+        },
+        {
+          "name": "Invalid Community Category",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Invalid category rejected', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {"key": "Content-Type", "value": "application/json"}
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"name\":\"Invalid Test Community\",\"description\":\"Validation test\",\"category\":\"InvalidCategory\"}"
+            },
+            "url": "{{baseUrl}}/communities"
+          }
+        }
+      ]
+    },
+    {
+      "name": "08 - Security and Access Control",
+      "item": [
+        {
+          "name": "Unauthorized Request Without Token",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Unauthenticated access rejected', () => pm.expect([401,403]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {"type": "noauth"},
+            "method": "GET",
+            "url": "{{baseUrl}}/decisions"
+          }
+        },
+        {
+          "name": "Unauthorized Private Decision Access",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Private decision protected', () => pm.expect([403,404]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {"key": "token", "value": "{{otherToken}}", "type": "string"}
+              ]
+            },
+            "method": "GET",
+            "url": "{{baseUrl}}/decisions/{{privateDecisionId}}"
+          }
+        },
+        {
+          "name": "Unauthorized Decision Update",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Ownership enforced', () => pm.expect([403,404]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {"key": "token", "value": "{{otherToken}}", "type": "string"}
+              ]
+            },
+            "method": "PUT",
+            "header": [
+              {"key": "Content-Type", "value": "application/json"}
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"title\":\"Unauthorized Update\",\"visibility\":\"PUBLIC\",\"options\":[\"Java\",\"Python\"]}"
+            },
+            "url": "{{baseUrl}}/decisions/{{decisionId}}"
+          }
+        },
+        {
+          "name": "Unauthorized Private Options Access",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Private options protected', () => pm.expect([403,404]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {"key": "token", "value": "{{otherToken}}", "type": "string"}
+              ]
+            },
+            "method": "GET",
+            "url": "{{baseUrl}}/options/decision/{{privateDecisionId}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "09 - Test Data Cleanup",
+      "description": "Run manually after verifying that IDs belong to disposable Postman test records only.",
+      "item": [
+        {
+          "name": "Delete Test Private Decision",
+          "request": {
+            "method": "DELETE",
+            "url": "{{baseUrl}}/decisions/{{privateDecisionId}}"
+          }
+        },
+        {
+          "name": "Delete Test Public Decision",
+          "request": {
+            "method": "DELETE",
+            "url": "{{baseUrl}}/decisions/{{decisionId}}"
+          }
+        },
+        {
+          "name": "Delete Test Community",
+          "request": {
+            "method": "DELETE",
+            "url": "{{baseUrl}}/communities/{{communityId}}"
+          }
+        }
+      ]
+    }
+  ]
+}
