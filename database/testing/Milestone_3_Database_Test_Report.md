@@ -2,11 +2,13 @@
 
 
 
-\## Project Details
+\## 1. Project Details
 
 
 
 \- Project: DecisionHub
+
+\- Project Description: Collaborative Decision-Making \& Community Polling Platform
 
 \- Team: Team 4
 
@@ -14,13 +16,35 @@
 
 \- Database: Neon PostgreSQL
 
-\- Testing Branch: milestone-3-testing
+\- GitHub Branch: team-four
+
+\- Functional Testing Branch: milestone-3-testing
+
+\- Migration Testing Branch: milestone-3-migration-test
 
 \- Test Date: December 6, 2026
 
 
 
-\## Database Migrations
+\## 2. Milestone 3 Objectives
+
+
+
+\- Threaded Discussions and Replies
+
+\- Notifications Integration
+
+\- Decision and Voting Analytics
+
+\- Community Roles and Moderation
+
+\- Database Schema Migration
+
+\- Database Integration Testing
+
+
+
+\## 3. Database Migration Files
 
 
 
@@ -30,21 +54,65 @@
 
 
 
-\## Schema Verification
+\### V4 Schema Migration
 
 
 
-\- Existing database tables: 13
+\- Added parent comment relationship.
 
-\- New columns: 10
+\- Added threaded discussion constraints.
 
-\- Additional indexes: 11
+\- Added notification type and delivery channel.
 
-\- Analytics views: 2
+\- Added notification delivery status.
+
+\- Added notification read and sent timestamps.
+
+\- Added report resolution details.
+
+\- Added database performance indexes.
 
 
 
-\## Test Results
+\### V5 Analytics Migration
+
+
+
+\- Created decision\_analytics view.
+
+\- Created option\_analytics view.
+
+\- Added analytics performance indexes.
+
+\- Supported participant and vote counts.
+
+\- Supported comment and option counts.
+
+\- Supported average rating calculations.
+
+
+
+\## 4. Database Schema Verification
+
+
+
+| Component | Verified Count | Status |
+
+|---|---|---|
+
+| Existing database tables | 13 | PASS |
+
+| New columns | 10 | PASS |
+
+| Additional indexes | 11 | PASS |
+
+| Analytics views | 2 | PASS |
+
+| Discussion constraints | 3 | PASS |
+
+
+
+\## 5. Database Functional Test Results
 
 
 
@@ -86,7 +154,61 @@
 
 
 
-\## Community Roles Verified
+\### Test Summary
+
+
+
+\- Total documented SQL test cases: 16
+
+\- Passed: 16
+
+\- Failed: 0
+
+\- Pass percentage: 100%
+
+
+
+The pass percentage applies only to the documented
+
+independent SQL test cases.
+
+
+
+\## 6. Database Constraint Verification
+
+
+
+The following invalid operations were successfully
+
+rejected by PostgreSQL:
+
+
+
+| Validation | SQLSTATE | Result |
+
+|---|---|---|
+
+| Invalid notification channel | 23514 | PASS |
+
+| Self-referencing comment | 23514 | PASS |
+
+| Cross-decision comment reply | 23503 | PASS |
+
+| Invalid report status | 23514 | PASS |
+
+
+
+Database integrity constraints are functioning
+
+correctly for the tested scenarios.
+
+
+
+\## 7. Community Roles Verification
+
+
+
+Supported community roles:
 
 
 
@@ -98,13 +220,45 @@
 
 
 
-Database role constraints verified.
-
-Backend authorization testing is pending.
+Supported report target types:
 
 
 
-\## Analytics Results
+\- USER
+
+\- COMMUNITY
+
+\- DECISION
+
+\- COMMENT
+
+
+
+Supported report statuses:
+
+
+
+\- PENDING
+
+\- REVIEWED
+
+\- RESOLVED
+
+\- REJECTED
+
+
+
+Database role and report constraints were verified.
+
+
+
+Backend authorization and role-based permission
+
+testing remain pending.
+
+
+
+\## 8. Analytics Verification
 
 
 
@@ -112,53 +266,307 @@ Backend authorization testing is pending.
 
 \- Total options retrieved: 32
 
-\- Participant counts and voting responses retrieved.
+\- Participant counts retrieved successfully.
 
-\- Average ratings successfully retrieved.
+\- Voting response counts retrieved successfully.
 
+\- Comment counts verified.
 
+\- Option counts retrieved successfully.
 
-\## Pending Integration
+\- Average ratings retrieved successfully.
 
-
-
-\- Full V4 and V5 migration execution on a clean branch
-
-\- Backend API compatibility verification
-
-\- Spring Boot testing database connection
-
-\- Backend and database integration testing
-
-\- Automatic notification generation
-
-\- Email and push notification delivery testing
-
-\- Moderator and Admin authorization testing
-
-\- Multi-level comment cycle prevention
-
-\- Production migration after team approval
+\- Options with zero votes were included.
 
 
 
-\## Conclusion
+\### Rating-Based Analytics Example
 
 
 
-Database schema preparation and independent SQL
+| Option | Responses | Average Rating |
 
-functional testing were completed successfully
+|---|---|---|
 
-on the milestone-3-testing branch.
+| IntelliJ IDEA | 2 | 5.00 |
+
+| VS Code | 2 | 4.00 |
+
+| Eclipse | 2 | 3.00 |
 
 
 
-All 16 documented SQL test cases passed.
+\## 9. Full Migration Execution Verification
 
-Full backend integration testing is pending.
+
+
+A separate temporary database branch was created
+
+from the production branch to verify the complete
+
+V4 and V5 migration scripts.
+
+
+
+\- Testing branch: milestone-3-migration-test
+
+\- Database: Neon PostgreSQL
+
+\- Testing language: Python 3.10.11
+
+\- Database driver: psycopg2-binary 2.9.13
+
+
+
+| Verification | Result |
+
+|---|---|
+
+| Database connection | PASS |
+
+| Clean database baseline | PASS |
+
+| Complete V4 migration execution | PASS |
+
+| Complete V5 migration execution | PASS |
+
+| New columns | 10/10 |
+
+| Additional indexes | 11/11 |
+
+| Analytics views | 2/2 |
+
+| Discussion constraints | 3/3 |
+
+| Decisions retrieved | 12 |
+
+| Options retrieved | 32 |
+
+| Final migration verification | PASS |
+
+
+
+Both complete migration scripts were executed
+
+successfully on the temporary testing branch.
+
+
+
+\## 10. Test Data Cleanup
+
+
+
+The following temporary test records were removed:
+
+
+
+\- Sample parent comment
+
+\- Sample reply comment
+
+\- Sample notification
+
+\- Sample moderation report
+
+
+
+Remaining test comments: 0
+
+
+
+Cascade deletion functionality was verified.
+
+
+
+\## 11. Security and Database Safety
+
+
+
+\- Separate database branches were used for testing.
+
+\- Production database was not modified.
+
+\- Database credentials were not hardcoded in
+
+&#x20; the migration files.
+
+\- Temporary database connection credentials
+
+&#x20; were entered securely at runtime.
+
+\- Invalid database operations were rejected
+
+&#x20; by constraints.
+
+\- Test records were cleaned up after testing.
+
+
+
+\## 12. Completed Work
+
+
+
+\- Existing database schema analysis.
+
+\- Neon testing branch creation.
+
+\- Threaded discussions schema preparation.
+
+\- Notification schema preparation.
+
+\- Moderation schema preparation.
+
+\- Community role constraint verification.
+
+\- Decision analytics view creation.
+
+\- Option analytics view creation.
+
+\- Database constraints and indexes verification.
+
+\- Independent SQL functional testing.
+
+\- Invalid data prevention testing.
+
+\- Test data cleanup.
+
+\- Complete V4 migration execution testing.
+
+\- Complete V5 migration execution testing.
+
+\- Database testing documentation.
+
+\- Database migration files pushed to GitHub.
+
+
+
+\## 13. Pending Backend Integration
+
+
+
+The following tasks will be completed after the
+
+Milestone 3 backend APIs are available:
+
+
+
+\- Backend entity and database schema compatibility.
+
+\- Spring Boot testing branch connection.
+
+\- Comments and replies API integration testing.
+
+\- Notifications API integration testing.
+
+\- Analytics API integration testing.
+
+\- Moderation API integration testing.
+
+\- Automatic notification generation testing.
+
+\- Email and push notification delivery testing.
+
+\- Moderator and Admin authorization testing.
+
+\- Private decision analytics access control.
+
+\- Multi-level comment cycle prevention.
+
+\- Confirmation of comment deletion behavior.
+
+\- Final frontend, backend and database integration.
+
+\- Production migration after team approval.
+
+\- Final integration test report.
+
+
+
+\## 14. Current Status
+
+
+
+| Task | Status |
+
+|---|---|
+
+| Database schema preparation | COMPLETED |
+
+| Independent SQL functional testing | COMPLETED |
+
+| Database constraints verification | COMPLETED |
+
+| Database indexes verification | COMPLETED |
+
+| V4 migration execution | PASSED |
+
+| V5 migration execution | PASSED |
+
+| Analytics verification | COMPLETED |
+
+| Test data cleanup | COMPLETED |
+
+| Database testing documentation | COMPLETED |
+
+| Backend integration testing | PENDING |
+
+| Production migration | PENDING |
+
+
+
+\## 15. Conclusion
+
+
+
+The Milestone 3 database schema preparation,
+
+independent SQL functional testing, and full
+
+migration script verification were successfully
+
+completed.
+
+
+
+All 16 documented SQL functional test cases passed.
+
+
+
+The complete V4 and V5 migration scripts were
+
+successfully executed and verified on a separate
+
+temporary database branch.
+
+
+
+All 10 new columns, 11 additional indexes,
+
+2 analytics views, and 3 discussion constraints
+
+were verified.
+
+
+
+The database schema is ready for backend
+
+compatibility verification and integration testing.
+
+
+
+Backend integration testing remains pending
+
+until the Milestone 3 backend APIs are available.
 
 
 
 The production database was not modified.
+
+
+
+Independent Database Testing Status: COMPLETED
+
+
+
+Overall Milestone 3 Integration Status: IN PROGRESS
 
