@@ -7,6 +7,7 @@ import com.decisionhub.dto.UpdateReportRequest;
 import com.decisionhub.entity.Report;
 import com.decisionhub.entity.User;
 import com.decisionhub.service.JwtService;
+import com.decisionhub.service.ModerationService;
 import com.decisionhub.service.ReportService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
@@ -39,6 +40,7 @@ class ReportControllerTest {
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     @MockitoBean ReportService reportService;
+    @MockitoBean ModerationService moderationService;
     @MockitoBean JwtService jwtService;
     @MockitoBean UserDetailsService userDetailsService;
     @MockitoBean PasswordEncoder passwordEncoder;

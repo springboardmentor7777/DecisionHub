@@ -5,6 +5,7 @@ import com.decisionhub.config.SecurityConfig;
 import com.decisionhub.dto.UserResponse;
 import com.decisionhub.entity.Notification;
 import com.decisionhub.entity.User;
+import com.decisionhub.exception.ResourceNotFoundException;
 import com.decisionhub.service.JwtService;
 import com.decisionhub.service.NotificationService;
 import com.decisionhub.service.UserService;
@@ -99,7 +100,7 @@ class NotificationControllerTest {
     @DisplayName("PATCH /api/notifications/{id}/read → 404 when notification not found")
     void markAsRead_notFound_returns404() throws Exception {
         when(notificationService.markAsRead(eq(99L), anyString()))
-                .thenThrow(new RuntimeException("Notification not found"));
+                .thenThrow(new ResourceNotFoundException("Notification not found"));
 
         mockMvc.perform(patch("/api/notifications/99/read")
                         .with(user("alice@decisionhub.com").roles("USER")))
@@ -123,6 +124,24 @@ class NotificationControllerTest {
     @DisplayName("PATCH /api/notifications/{id}/read → 401 when unauthenticated")
     void markAsRead_unauthenticated_returns401() throws Exception {
         mockMvc.perform(patch("/api/notifications/1/read"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    @DisplayName("PATCH /api/notifications/read-all → 200 updates unread notifications")
+    void markAllAsRead_authenticated_returns200() throws Exception {
+        when(notificationService.markAllAsRead("alice@decisionhub.com")).thenReturn(2);
+
+        mockMvc.perform(patch("/api/notifications/read-all")
+                        .with(user("alice@decisionhub.com").roles("USER")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.updated").value(2));
+    }
+
+    @Test
+    @DisplayName("PATCH /api/notifications/read-all → 401 when unauthenticated")
+    void markAllAsRead_unauthenticated_returns401() throws Exception {
+        mockMvc.perform(patch("/api/notifications/read-all"))
                 .andExpect(status().isUnauthorized());
     }
 }

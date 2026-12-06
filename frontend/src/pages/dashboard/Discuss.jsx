@@ -1,7 +1,8 @@
-﻿import { useState } from "react";
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import { Plus, MessageSquare, Clock, Tag, Flag } from "lucide-react";
 import { flagContent } from "../../hooks/useFlagged";
+import { DiscussionAnalyticsWidget } from "../../components/dashboard/AnalyticsWidgets.jsx";
 
 const loadDiscussions = () => { try { return JSON.parse(localStorage.getItem("dh_discussions")) ?? []; } catch { return []; } };
 
@@ -107,6 +108,8 @@ export default function Discuss() {
                     <Plus className="h-4 w-4" /> New Discussion
                 </Link>
             </div>
+
+            <DiscussionAnalyticsWidget title="Platform Discussion Insights" />
 
             {discussions.length === 0 ? (
                 <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-plum/15 bg-white py-20 text-center">

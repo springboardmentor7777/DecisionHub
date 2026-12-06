@@ -1,11 +1,16 @@
 import { useState, useEffect } from "react";
 import {
-    MessageSquare, ShieldCheck, CheckCircle2,
-    XCircle, Clock, AlertTriangle, Flag,
+    ShieldCheck, CheckCircle2,
+    XCircle, Clock, AlertTriangle, Flag, BarChart3, Lock, Sparkles,
 } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
-import { decisionApi } from "../../api/domain";
+import api from "../../api/axios.js";
+import { communityApi, decisionApi } from "../../api/domain";
 import { getFlagged, updateFlagStatus } from "../../hooks/useFlagged";
+import {
+    CommunityAnalyticsPanel,
+    DiscussionAnalyticsWidget,
+} from "../../components/dashboard/AnalyticsWidgets.jsx";
 
 function StatCard({ icon: Icon, label, value, color }) {
     return (
@@ -266,17 +271,195 @@ export function ModeratorFlagged() {
 
 // ── DISCUSSIONS ───────────────────────────────────────────────────────────────
 export function ModeratorDiscussions() {
+    const [discussions, setDiscussions] = useState([]);
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState("");
+    const [forbidden, setForbidden] = useState(false);
+
+    useEffect(() => {
+        let cancelled = false;
+
+        async function loadModeratedDiscussions() {
+            setLoading(true);
+            setError("");
+            setForbidden(false);
+            try {
+                const { data } = await api.get("/api/moderator/discussions");
+                if (!cancelled) setDiscussions(Array.isArray(data) ? data : []);
+            } catch (err) {
+                if (cancelled) return;
+                if (err.response?.status === 403) {
+                    setForbidden(true);
+                } else {
+                    setError(err.response?.data?.message || "Could not load moderated discussions.");
+                }
+            } finally {
+                if (!cancelled) setLoading(false);
+            }
+        }
+
+        loadModeratedDiscussions();
+        return () => { cancelled = true; };
+    }, []);
+
     return (
         <div className="space-y-6 pb-10">
             <div>
                 <h1 className="text-2xl font-extrabold text-plum">Discussions</h1>
-                <p className="mt-1 text-sm text-plum/50">Monitor and moderate community discussions.</p>
+                <p className="mt-1 text-sm text-plum/50">Monitor discussions and discussion engagement metrics.</p>
             </div>
-            <div className="rounded-2xl border border-dashed border-plum/15 bg-white p-16 text-center shadow-sm">
-                <MessageSquare className="mx-auto h-10 w-10 text-plum/15" />
-                <p className="mt-3 text-sm font-semibold text-plum/40">Discussions endpoint not yet available</p>
-                <p className="mt-1 text-xs text-plum/25">Will populate once the backend adds <code className="font-mono">GET /api/moderator/discussions</code></p>
+
+            <DiscussionAnalyticsWidget title="Accessible Discussion Analytics" />
+
+            <div className="rounded-2xl border border-plum/8 bg-white shadow-sm overflow-hidden">
+                <div className="border-b border-plum/8 px-5 py-4">
+                    <h2 className="text-sm font-bold text-plum">Moderated Community Discussions</h2>
+                </div>
+                {loading ? (
+                    <div className="py-12 text-center text-sm text-plum/40">Loading discussions…</div>
+                ) : forbidden ? (
+                    <div className="py-12 text-center text-sm text-plum/50">
+                        You are not currently assigned as a moderator of any communities.
+                    </div>
+                ) : error ? (
+                    <div className="flex items-center justify-center gap-2 py-12 text-sm text-burgundy">
+                        <AlertTriangle className="h-4 w-4" /> {error}
+                    </div>
+                ) : discussions.length === 0 ? (
+                    <div className="py-12 text-center text-sm text-plum/40">No discussions found in your moderated communities.</div>
+                ) : (
+                    <div className="divide-y divide-plum/5">
+                        {discussions.map((d) => (
+                            <div key={d.id} className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 hover:bg-plum/2">
+                                <div className="min-w-0 flex-1">
+                                    <div className="flex items-center gap-2">
+                                        <p className="truncate text-sm font-semibold text-plum">{d.title}</p>
+                                        {d.locked && <Lock className="h-3.5 w-3.5 text-plum/40" />}
+                                        {d.highlighted && <Sparkles className="h-3.5 w-3.5 text-orange" />}
+                                    </div>
+                                    <p className="mt-0.5 text-xs text-plum/45">
+                                        {d.discussionType || "DISCUSSION"} · {d.category} · {d.replies ?? 0} replies
+                                    </p>
+                                </div>
+                                <span className="rounded-full bg-plum/5 px-2.5 py-1 text-[11px] font-bold text-plum/70">
+                                    {d.expertAdvice ? "Expert Advice" : (d.discussionType || "DISCUSSION")}
+                                </span>
+                            </div>
+                        ))}
+                    </div>
+                )}
             </div>
+        </div>
+    );
+}
+
+// ── COMMUNITY ANALYTICS (MODERATOR) ───────────────────────────────────────────
+export function ModeratorAnalytics() {
+    const { user } = useAuth();
+    const [communities, setCommunities] = useState([]);
+    const [selectedCommunityId, setSelectedCommunityId] = useState(null);
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState("");
+
+    useEffect(() => {
+        let cancelled = false;
+
+        async function loadModeratedCommunities() {
+            setLoading(true);
+            setError("");
+            try {
+                const { data } = await communityApi.getAll();
+                const all = Array.isArray(data) ? data : [];
+                const isAdmin = String(user?.role || "").toLowerCase() === "admin";
+                const userEmail = String(user?.email || "").toLowerCase();
+
+                let permitted = [];
+                if (isAdmin) {
+                    permitted = all;
+                } else {
+                    const checks = await Promise.all(
+                        all.map(async (c) => {
+                            if (c.createdByEmail && c.createdByEmail.toLowerCase() === userEmail) {
+                                return c;
+                            }
+                            try {
+                                const modRes = await communityApi.getModerators(c.communityId);
+                                const mods = Array.isArray(modRes.data) ? modRes.data : [];
+                                const isMod = mods.some((m) => m.email?.toLowerCase() === userEmail);
+                                return isMod ? c : null;
+                            } catch {
+                                return null;
+                            }
+                        })
+                    );
+                    permitted = checks.filter(Boolean);
+                }
+
+                if (!cancelled) {
+                    setCommunities(permitted);
+                    setSelectedCommunityId(permitted.length > 0 ? permitted[0].communityId : null);
+                }
+            } catch (err) {
+                if (!cancelled) {
+                    setError(err.response?.data?.message || "Could not load your moderated communities.");
+                }
+            } finally {
+                if (!cancelled) setLoading(false);
+            }
+        }
+
+        loadModeratedCommunities();
+        return () => { cancelled = true; };
+    }, [user?.email, user?.role]);
+
+    return (
+        <div className="space-y-6 pb-10">
+            <div className="flex flex-wrap items-center justify-between gap-4">
+                <div>
+                    <h1 className="text-2xl font-extrabold text-plum">Community Analytics</h1>
+                    <p className="mt-1 text-sm text-plum/50">
+                        Engagement trends, membership growth, and discussion insights for your assigned communities.
+                    </p>
+                </div>
+
+                {communities.length > 0 && (
+                    <select
+                        aria-label="Select community"
+                        value={selectedCommunityId ?? ""}
+                        onChange={(e) => setSelectedCommunityId(Number(e.target.value))}
+                        className="rounded-xl border border-plum/15 bg-white px-4 py-2.5 text-sm font-semibold text-plum outline-none focus:border-sunset"
+                    >
+                        {communities.map((c) => (
+                            <option key={c.communityId} value={c.communityId}>
+                                {c.communityName}
+                            </option>
+                        ))}
+                    </select>
+                )}
+            </div>
+
+            {loading ? (
+                <div className="rounded-2xl border border-plum/8 bg-white p-12 text-center text-sm text-plum/45 shadow-sm">
+                    Loading moderated communities…
+                </div>
+            ) : error ? (
+                <div className="flex items-center gap-2 rounded-2xl border border-burgundy/20 bg-burgundy/5 p-5 text-sm text-burgundy">
+                    <AlertTriangle className="h-4 w-4 shrink-0" /> {error}
+                </div>
+            ) : communities.length === 0 ? (
+                <div className="space-y-6">
+                    <div className="flex flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-plum/15 bg-white py-12 text-center shadow-sm">
+                        <BarChart3 className="h-9 w-9 text-plum/20" />
+                        <p className="text-sm font-semibold text-plum/60">No moderated communities assigned</p>
+                        <p className="max-w-md text-xs text-plum/40">
+                            Community analytics are available once you create a community or are assigned as an approved community moderator.
+                        </p>
+                    </div>
+                    <DiscussionAnalyticsWidget title="Accessible Discussion Analytics" />
+                </div>
+            ) : (
+                <CommunityAnalyticsPanel communityId={selectedCommunityId} />
+            )}
         </div>
     );
 }

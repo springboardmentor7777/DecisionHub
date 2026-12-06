@@ -5,7 +5,7 @@ import Register from "./pages/Register.jsx";
 import DashboardLayout from "./components/dashboard/DashboardLayout.jsx";
 import UserDashboard from "./pages/dashboard/UserDashboard.jsx";
 import AdminDashboard, { AdminUsers, AdminAnalytics, AdminReports } from "./pages/dashboard/AdminDashboard.jsx";
-import ModeratorDashboard, { ModeratorFlagged, ModeratorDiscussions, ModeratorDecisions } from "./pages/dashboard/ModeratorDashboard.jsx";
+import ModeratorDashboard, { ModeratorFlagged, ModeratorDiscussions, ModeratorDecisions, ModeratorAnalytics } from "./pages/dashboard/ModeratorDashboard.jsx";
 import CreateBoard from "./pages/dashboard/CreateBoard.jsx";
 import CreatePoll from "./pages/dashboard/CreatePoll.jsx";
 import CompareOptions from "./pages/dashboard/CompareOptions.jsx";
@@ -97,6 +97,7 @@ export default function App() {
                         <Route path="moderator" element={<RequireRole allowed={["moderator"]}><ModeratorDashboard /></RequireRole>} />
                         <Route path="moderator/flagged" element={<RequireRole allowed={["moderator"]}><ModeratorFlagged /></RequireRole>} />
                         <Route path="moderator/discussions" element={<RequireRole allowed={["moderator"]}><ModeratorDiscussions /></RequireRole>} />
+                        <Route path="moderator/analytics" element={<RequireRole allowed={["moderator"]}><ModeratorAnalytics /></RequireRole>} />
                         <Route path="moderator/decisions" element={<RequireRole allowed={["moderator"]}><ModeratorDecisions /></RequireRole>} />
                     </Route>
 

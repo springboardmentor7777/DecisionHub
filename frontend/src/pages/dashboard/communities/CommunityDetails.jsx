@@ -5,6 +5,10 @@ import { ArrowLeft, Users, Check } from "lucide-react";
 
 import { communityApi } from "../../../api/domain";
 import { useAuth } from "../../../context/AuthContext";
+import {
+    CommunityAnalyticsPanel,
+    DiscussionAnalyticsWidget,
+} from "../../../components/dashboard/AnalyticsWidgets.jsx";
 
 export default function CommunityDetails() {
     const { id } = useParams();
@@ -38,6 +42,8 @@ export default function CommunityDetails() {
                     name: data.communityName,
                     category: data.category || "General",
                     description: data.description || "",
+                    createdByEmail: data.createdByEmail || "",
+                    requiresApproval: Boolean(data.requiresApproval),
                 });
 
                 setMembers(
@@ -75,6 +81,21 @@ export default function CommunityDetails() {
 
         return sameId || sameEmail;
     });
+
+    const userEmail = String(user?.email || "").toLowerCase();
+    const isAdmin = String(user?.role || "").toLowerCase() === "admin";
+    const isCreator = Boolean(
+        userEmail && community?.createdByEmail && community.createdByEmail.toLowerCase() === userEmail
+    );
+    const isApprovedModerator = members.some(
+        (member) =>
+            userEmail
+            && member.email?.toLowerCase() === userEmail
+            && member.role === "MODERATOR"
+            && member.status === "APPROVED"
+    );
+    const canViewModeratorAnalytics = isAdmin || isCreator || isApprovedModerator;
+    const canViewDiscussionAnalytics = canViewModeratorAnalytics || !community?.requiresApproval || isJoined;
 
     const toggleJoin = async () => {
         if (joining || !community) return;
@@ -206,6 +227,23 @@ export default function CommunityDetails() {
                             : "Join Community"}
                 </button>
             </div>
+
+            {canViewModeratorAnalytics && (
+                <div className="space-y-3">
+                    <h2 className="text-lg font-bold text-plum">Moderator Community Analytics</h2>
+                    <CommunityAnalyticsPanel communityId={community.id} />
+                </div>
+            )}
+
+            {!canViewModeratorAnalytics && canViewDiscussionAnalytics && (
+                <div className="space-y-3">
+                    <h2 className="text-lg font-bold text-plum">Community Discussion Insights</h2>
+                    <DiscussionAnalyticsWidget
+                        communityId={community.id}
+                        title={`${community.name} Discussion Insights`}
+                    />
+                </div>
+            )}
         </div>
     );
 }

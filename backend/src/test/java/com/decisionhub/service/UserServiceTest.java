@@ -1,5 +1,6 @@
 package com.decisionhub.service;
 
+import com.decisionhub.dto.AdminUserResponse;
 import com.decisionhub.dto.RegisterRequest;
 import com.decisionhub.dto.UserResponse;
 import com.decisionhub.entity.Role;
@@ -187,5 +188,21 @@ class UserServiceTest {
         assertEquals(ENCODED_HASH, storedHash);
         assertNotEquals(RAW_PASSWORD, storedHash);
         verify(passwordEncoder).encode(RAW_PASSWORD);
+    }
+
+    @Test
+    @DisplayName("getAllUsers() maps id, name, email, role and createdAt into AdminUserResponse")
+    void getAllUsers_mapsCreatedAt() {
+        when(userRepository.findAll()).thenReturn(java.util.List.of(savedUser));
+
+        java.util.List<AdminUserResponse> results = userService.getAllUsers();
+
+        assertEquals(1, results.size());
+        AdminUserResponse dto = results.get(0);
+        assertEquals(1L, dto.getId());
+        assertEquals(FULL_NAME, dto.getName());
+        assertEquals(EMAIL, dto.getEmail());
+        assertEquals("USER", dto.getRole());
+        assertEquals(LocalDateTime.of(2025, 1, 1, 12, 0), dto.getCreatedAt());
     }
 }

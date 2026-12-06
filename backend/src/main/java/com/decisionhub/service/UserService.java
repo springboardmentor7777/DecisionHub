@@ -79,7 +79,8 @@ public class UserService {
                                                 user.getUserId(),
                                                 user.getFullName(),
                                                 user.getEmail(),
-                                                user.getRole().getRoleName().toUpperCase()))
+                                                user.getRole().getRoleName().toUpperCase(),
+                                                user.getCreatedAt()))
                                 .collect(Collectors.toList());
         }
 

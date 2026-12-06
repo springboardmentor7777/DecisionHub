@@ -15,6 +15,8 @@ public class CommunityRequest {
     @Size(max = 50, message = "Category cannot exceed 50 characters")
     private String category = "General";
 
+    private Boolean requiresApproval = false;
+
     public CommunityRequest() {
     }
 
@@ -40,5 +42,13 @@ public class CommunityRequest {
 
     public void setCategory(String category) {
         this.category = category;
+    }
+
+    public Boolean getRequiresApproval() {
+        return requiresApproval;
+    }
+
+    public void setRequiresApproval(Boolean requiresApproval) {
+        this.requiresApproval = requiresApproval;
     }
 }

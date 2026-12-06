@@ -195,51 +195,49 @@ function BoardCard({ board, onDelete }) {
     );
 }
 
+async function fetchBoardsData() {
+    const response = await decisionApi.getAll();
+    const decisions = response.data || [];
+
+    return Promise.all(
+        decisions.map(async (decision) => {
+            const optionsResponse = await optionApi.getAll(
+                decision.decisionId
+            );
+
+            return {
+                id: decision.decisionId,
+                title: decision.title,
+                description: decision.description,
+                category: "General",
+                duration: decision.endsAt
+                    ? new Date(decision.endsAt).toLocaleDateString()
+                    : "No deadline",
+                visibility: decision.visibility?.toLowerCase() || "public",
+                status:
+                    decision.status?.toUpperCase() === "OPEN"
+                        ? "active"
+                        : "closed",
+                createdAt: decision.createdAt,
+                options: (optionsResponse.data || []).map((option) => ({
+                    label: option.optionText,
+                    votes: option.voteCount || 0,
+                })),
+            };
+        })
+    );
+}
+
 export default function AllBoards() {
     const [boards, setBoards] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
 
-    useEffect(() => {
-        loadBoards();
-    }, []);
-
     const loadBoards = async () => {
         try {
             setLoading(true);
             setError("");
-
-            const response = await decisionApi.getAll();
-            const decisions = response.data || [];
-
-            const boardsWithOptions = await Promise.all(
-                decisions.map(async (decision) => {
-                    const optionsResponse = await optionApi.getAll(
-                        decision.decisionId
-                    );
-
-                    return {
-                        id: decision.decisionId,
-                        title: decision.title,
-                        description: decision.description,
-                        category: "General",
-                        duration: decision.endsAt
-                            ? new Date(decision.endsAt).toLocaleDateString()
-                            : "No deadline",
-                        visibility: decision.visibility?.toLowerCase() || "public",
-                        status:
-                            decision.status?.toUpperCase() === "OPEN"
-                                ? "active"
-                                : "closed",
-                        createdAt: decision.createdAt,
-                        options: (optionsResponse.data || []).map((option) => ({
-                            label: option.optionText,
-                            votes: option.voteCount || 0,
-                        })),
-                    };
-                })
-            );
-
+            const boardsWithOptions = await fetchBoardsData();
             setBoards(boardsWithOptions);
         } catch (err) {
             console.error("Failed to load boards:", err);
@@ -251,6 +249,36 @@ export default function AllBoards() {
             setLoading(false);
         }
     };
+
+    useEffect(() => {
+        let cancelled = false;
+
+        fetchBoardsData()
+            .then((boardsWithOptions) => {
+                if (!cancelled) {
+                    setBoards(boardsWithOptions);
+                    setError("");
+                }
+            })
+            .catch((err) => {
+                console.error("Failed to load boards:", err);
+                if (!cancelled) {
+                    setError(
+                        err.response?.data?.message ||
+                        "Unable to load boards. Please try again."
+                    );
+                }
+            })
+            .finally(() => {
+                if (!cancelled) {
+                    setLoading(false);
+                }
+            });
+
+        return () => {
+            cancelled = true;
+        };
+    }, []);
 
     const deleteBoard = async (id) => {
         try {

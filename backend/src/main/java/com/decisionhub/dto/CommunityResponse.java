@@ -11,6 +11,7 @@ public class CommunityResponse {
     private String category;
     private String createdByEmail;
     private LocalDateTime createdAt;
+    private boolean requiresApproval;
 
     public CommunityResponse() {
     }
@@ -18,12 +19,20 @@ public class CommunityResponse {
     public CommunityResponse(Long communityId, String communityName,
                              String description, String category,
                              String createdByEmail, LocalDateTime createdAt) {
+        this(communityId, communityName, description, category, createdByEmail, createdAt, false);
+    }
+
+    public CommunityResponse(Long communityId, String communityName,
+                             String description, String category,
+                             String createdByEmail, LocalDateTime createdAt,
+                             boolean requiresApproval) {
         this.communityId = communityId;
         this.communityName = communityName;
         this.description = description;
         this.category = category;
         this.createdByEmail = createdByEmail;
         this.createdAt = createdAt;
+        this.requiresApproval = requiresApproval;
     }
 
     public Long getCommunityId() {
@@ -72,5 +81,13 @@ public class CommunityResponse {
 
     public void setCreatedAt(LocalDateTime createdAt) {
         this.createdAt = createdAt;
+    }
+
+    public boolean isRequiresApproval() {
+        return requiresApproval;
+    }
+
+    public void setRequiresApproval(boolean requiresApproval) {
+        this.requiresApproval = requiresApproval;
     }
 }

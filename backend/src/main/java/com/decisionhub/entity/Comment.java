@@ -31,6 +31,9 @@ public class Comment {
     @Column(name = "created_at")
     private LocalDateTime createdAt;
 
+    @Column(name = "is_hidden", nullable = false)
+    private boolean isHidden = false;
+
     public Comment() {}
 
     public Long getCommentId() { return commentId; }
@@ -45,4 +48,7 @@ public class Comment {
     public void setCommentText(String commentText) { this.commentText = commentText; }
     public LocalDateTime getCreatedAt() { return createdAt; }
     public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
+
+    public boolean isHidden() { return isHidden; }
+    public void setHidden(boolean hidden) { isHidden = hidden; }
 }

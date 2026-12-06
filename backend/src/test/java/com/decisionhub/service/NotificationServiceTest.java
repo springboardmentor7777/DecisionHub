@@ -285,4 +285,64 @@ class NotificationServiceTest {
         assertEquals(HttpStatus.FORBIDDEN, ex.getStatusCode());
         verify(notificationRepository, never()).save(any());
     }
+
+    @Test
+    @DisplayName("notifyUser() sets event metadata and dispatches async delivery")
+    void notifyUser_dispatchesAsync() {
+        NotificationDeliveryService deliveryService = mock(NotificationDeliveryService.class);
+        NotificationService serviceWithDelivery =
+                new NotificationService(notificationRepository, userRepository, deliveryService);
+
+        when(userRepository.findById(1L)).thenReturn(Optional.of(recipient));
+        when(notificationRepository.save(any(Notification.class))).thenAnswer(inv -> {
+            Notification n = inv.getArgument(0);
+            n.setNotificationId(88L);
+            return n;
+        });
+
+        Notification result = serviceWithDelivery.notifyUser(
+                1L,
+                "Discussion locked",
+                "DISCUSSION_LOCKED",
+                "DISCUSSION",
+                12L,
+                "Discussion Locked");
+
+        assertEquals(88L, result.getNotificationId());
+        verify(deliveryService).recordPendingDelivery(any(Notification.class), eq("DISCUSSION_LOCKED"), eq("DISCUSSION"), eq(12L));
+        verify(deliveryService).dispatchAsync(88L, "Discussion Locked", "DISCUSSION_LOCKED", "DISCUSSION", 12L);
+    }
+
+    @Test
+    @DisplayName("notifyUserSafe() swallows errors when user is missing")
+    void notifyUserSafe_swallowsErrors() {
+        when(userRepository.findById(999L)).thenReturn(Optional.empty());
+
+        assertDoesNotThrow(() -> notificationService.notifyUserSafe(
+                999L, "Msg", "TEST", "REPORT", 1L, "Test"));
+    }
+
+    @Test
+    @DisplayName("markAllAsRead() marks unread notifications for owner and returns count")
+    void markAllAsRead_marksUnreadOnly() {
+        Notification unread = new Notification();
+        unread.setNotificationId(1L);
+        unread.setUser(recipient);
+        unread.setIsRead(false);
+
+        Notification alreadyRead = new Notification();
+        alreadyRead.setNotificationId(2L);
+        alreadyRead.setUser(recipient);
+        alreadyRead.setIsRead(true);
+
+        when(userRepository.findByEmail(ALICE_EMAIL)).thenReturn(Optional.of(recipient));
+        when(notificationRepository.findByUser_UserIdOrderByCreatedAtDesc(1L))
+                .thenReturn(List.of(unread, alreadyRead));
+
+        int updated = notificationService.markAllAsRead(ALICE_EMAIL);
+
+        assertEquals(1, updated);
+        assertTrue(unread.getIsRead());
+        verify(notificationRepository, times(1)).save(unread);
+    }
 }

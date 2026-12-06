@@ -27,6 +27,7 @@ const NAV_BY_ROLE = {
         { icon: LayoutDashboard, label: "Overview", to: "/dashboard/moderator" },
         { icon: FileWarning, label: "Flagged Content", to: "/dashboard/moderator/flagged" },
         { icon: MessageSquare, label: "Discussions", to: "/dashboard/moderator/discussions" },
+        { icon: BarChart3, label: "Analytics", to: "/dashboard/moderator/analytics" },
         { icon: ShieldCheck, label: "Decisions", to: "/dashboard/moderator/decisions" },
     ],
 };

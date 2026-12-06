@@ -5,6 +5,7 @@ import jakarta.persistence.*;
 import java.time.LocalDateTime;
 import java.util.HashSet;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 @Entity
 @Table(name = "communities")
@@ -24,12 +25,11 @@ public class Community {
     @Column(name = "category", nullable = false, length = 50)
     private String category = "General";
 
-    @ManyToMany(fetch = FetchType.LAZY)
-    @JoinTable(
-            name = "community_members",
-            joinColumns = @JoinColumn(name = "community_id"),
-            inverseJoinColumns = @JoinColumn(name = "user_id"))
-    private Set<User> members = new HashSet<>();
+    @Column(name = "requires_approval", nullable = false)
+    private boolean requiresApproval = false;
+
+    @OneToMany(mappedBy = "community", fetch = FetchType.LAZY, cascade = CascadeType.ALL, orphanRemoval = true)
+    private Set<CommunityMember> memberships = new HashSet<>();
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "created_by")
@@ -73,12 +73,31 @@ public class Community {
         this.category = category;
     }
 
-    public Set<User> getMembers() {
-        return members;
+    public boolean isRequiresApproval() {
+        return requiresApproval;
     }
 
-    public void setMembers(Set<User> members) {
-        this.members = members;
+    public void setRequiresApproval(boolean requiresApproval) {
+        this.requiresApproval = requiresApproval;
+    }
+
+    public Set<CommunityMember> getMemberships() {
+        return memberships;
+    }
+
+    public void setMemberships(Set<CommunityMember> memberships) {
+        this.memberships = memberships;
+    }
+
+    /**
+     * Returns approved member users for backward-compatible membership lookups.
+     */
+    @Transient
+    public Set<User> getMembers() {
+        return memberships.stream()
+                .filter(m -> m.getStatus() == MembershipStatus.APPROVED && m.getUser() != null)
+                .map(CommunityMember::getUser)
+                .collect(Collectors.toSet());
     }
 
     public User getCreatedBy() {

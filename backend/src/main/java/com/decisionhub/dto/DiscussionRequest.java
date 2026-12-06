@@ -19,6 +19,9 @@ public class DiscussionRequest {
     private String category;
 
     private List<String> tags; // up to 5 tags
+    private Long communityId;
+    private String discussionType = "DISCUSSION";
+    private Boolean expertAdvice = false;
 
     public String getTitle() { return title; }
     public void setTitle(String title) { this.title = title; }
@@ -28,4 +31,10 @@ public class DiscussionRequest {
     public void setCategory(String category) { this.category = category; }
     public List<String> getTags() { return tags; }
     public void setTags(List<String> tags) { this.tags = tags; }
+    public Long getCommunityId() { return communityId; }
+    public void setCommunityId(Long communityId) { this.communityId = communityId; }
+    public String getDiscussionType() { return discussionType; }
+    public void setDiscussionType(String discussionType) { this.discussionType = discussionType; }
+    public Boolean getExpertAdvice() { return expertAdvice; }
+    public void setExpertAdvice(Boolean expertAdvice) { this.expertAdvice = expertAdvice; }
 }

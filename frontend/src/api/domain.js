@@ -55,6 +55,10 @@ export const communityApi = {
   // Get community members
   getMembers: (id) =>
     api.get(`/api/communities/${id}/members`),
+
+  // Get approved community moderators
+  getModerators: (id) =>
+    api.get(`/api/communities/${id}/moderators`),
 };
 
 // ── Decisions ────────────────────────────────────────────────────────────────
@@ -180,6 +184,26 @@ export const reportApi = {
   // Admin: Update report status
   updateStatus: (reportId, status) =>
     api.patch(`/api/admin/reports/${reportId}`, { status }),
+};
+
+// ── Analytics ─────────────────────────────────────────────────────────────────
+
+export const analyticsApi = {
+  // Admin: Platform-wide analytics
+  getPlatformAnalytics: (params = {}) =>
+    api.get("/api/admin/analytics", { params }),
+
+  // Admin: Paginated community metrics
+  getPlatformCommunities: (params = {}) =>
+    api.get("/api/admin/analytics/communities", { params }),
+
+  // Community Moderator / Admin: Community-scoped analytics
+  getCommunityAnalytics: (communityId, params = {}) =>
+    api.get(`/api/communities/${communityId}/analytics`, { params }),
+
+  // Authenticated: Discussion analytics (respects community access & hidden content)
+  getDiscussionAnalytics: (params = {}) =>
+    api.get("/api/discussions/analytics", { params }),
 };
 
 // ── Users ─────────────────────────────────────────────────────────────────────

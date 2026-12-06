@@ -11,12 +11,25 @@ public class ReportResponse {
     private String status;
     private LocalDateTime createdAt;
     private String reportedByEmail;
+    private Long communityId;
+    private String reviewedByEmail;
+    private LocalDateTime reviewedAt;
+    private String resolutionNote;
 
     public ReportResponse() {}
 
     public ReportResponse(Long reportId, String targetType, Long targetId,
                           String reason, String status, LocalDateTime createdAt,
                           String reportedByEmail) {
+        this(reportId, targetType, targetId, reason, status, createdAt, reportedByEmail,
+                null, null, null, null);
+    }
+
+    public ReportResponse(Long reportId, String targetType, Long targetId,
+                          String reason, String status, LocalDateTime createdAt,
+                          String reportedByEmail, Long communityId,
+                          String reviewedByEmail, LocalDateTime reviewedAt,
+                          String resolutionNote) {
         this.reportId = reportId;
         this.targetType = targetType;
         this.targetId = targetId;
@@ -24,6 +37,10 @@ public class ReportResponse {
         this.status = status;
         this.createdAt = createdAt;
         this.reportedByEmail = reportedByEmail;
+        this.communityId = communityId;
+        this.reviewedByEmail = reviewedByEmail;
+        this.reviewedAt = reviewedAt;
+        this.resolutionNote = resolutionNote;
     }
 
     public Long getReportId() { return reportId; }
@@ -46,4 +63,16 @@ public class ReportResponse {
 
     public String getReportedByEmail() { return reportedByEmail; }
     public void setReportedByEmail(String reportedByEmail) { this.reportedByEmail = reportedByEmail; }
+
+    public Long getCommunityId() { return communityId; }
+    public void setCommunityId(Long communityId) { this.communityId = communityId; }
+
+    public String getReviewedByEmail() { return reviewedByEmail; }
+    public void setReviewedByEmail(String reviewedByEmail) { this.reviewedByEmail = reviewedByEmail; }
+
+    public LocalDateTime getReviewedAt() { return reviewedAt; }
+    public void setReviewedAt(LocalDateTime reviewedAt) { this.reviewedAt = reviewedAt; }
+
+    public String getResolutionNote() { return resolutionNote; }
+    public void setResolutionNote(String resolutionNote) { this.resolutionNote = resolutionNote; }
 }

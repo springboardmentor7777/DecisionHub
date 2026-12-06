@@ -4,6 +4,7 @@ import com.decisionhub.dto.ReportRequest;
 import com.decisionhub.dto.ReportResponse;
 import com.decisionhub.dto.UpdateReportRequest;
 import com.decisionhub.entity.Report;
+import com.decisionhub.service.ModerationService;
 import com.decisionhub.service.ReportService;
 
 import jakarta.validation.Valid;
@@ -19,9 +20,11 @@ import java.util.stream.Collectors;
 public class ReportController {
 
     private final ReportService reportService;
+    private final ModerationService moderationService;
 
-    public ReportController(ReportService reportService) {
+    public ReportController(ReportService reportService, ModerationService moderationService) {
         this.reportService = reportService;
+        this.moderationService = moderationService;
     }
 
     // POST /api/reports — any authenticated user
@@ -55,7 +58,17 @@ public class ReportController {
             @PathVariable Long id,
             @Valid @RequestBody UpdateReportRequest request) {
 
-        Report report = reportService.updateReportStatus(id, request.getStatus());
+        Report report;
+        if (Boolean.TRUE.equals(request.getHideTarget())
+                || (request.getResolutionNote() != null && !request.getResolutionNote().isBlank())) {
+            report = moderationService.reviewReport(
+                    id,
+                    request.getStatus(),
+                    request.getResolutionNote(),
+                    Boolean.TRUE.equals(request.getHideTarget()));
+        } else {
+            report = reportService.updateReportStatus(id, request.getStatus());
+        }
         return ResponseEntity.ok(toResponse(report));
     }
 
@@ -67,6 +80,10 @@ public class ReportController {
                 r.getReason(),
                 r.getStatus(),
                 r.getCreatedAt(),
-                r.getReportedBy() != null ? r.getReportedBy().getEmail() : null);
+                r.getReportedBy() != null ? r.getReportedBy().getEmail() : null,
+                r.getCommunity() != null ? r.getCommunity().getCommunityId() : null,
+                r.getReviewedBy() != null ? r.getReviewedBy().getEmail() : null,
+                r.getReviewedAt(),
+                r.getResolutionNote());
     }
 }

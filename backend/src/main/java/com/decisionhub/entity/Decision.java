@@ -43,6 +43,9 @@ public class Decision {
     @Column(name = "created_at")
     private LocalDateTime createdAt;
 
+    @Column(name = "is_hidden", nullable = false)
+    private boolean isHidden = false;
+
     @OneToMany(mappedBy = "decision", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
     private List<Option> options = new ArrayList<>();
 
@@ -80,4 +83,7 @@ public class Decision {
 
     public List<Option> getOptions() { return options; }
     public void setOptions(List<Option> options) { this.options = options; }
+
+    public boolean isHidden() { return isHidden; }
+    public void setHidden(boolean hidden) { isHidden = hidden; }
 }

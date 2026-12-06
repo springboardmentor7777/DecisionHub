@@ -7,6 +7,7 @@ import com.decisionhub.dto.LoginResponse;
 import com.decisionhub.dto.RegisterRequest;
 import com.decisionhub.entity.User;
 import com.decisionhub.entity.Role;
+import com.decisionhub.exception.ResourceNotFoundException;
 import com.decisionhub.repository.UserRepository;
 import com.decisionhub.repository.RoleRepository;
 
@@ -93,7 +94,7 @@ public class AuthService {
                                 request.getPassword()));
 
                 User user = userRepository.findByEmail(email)
-                        .orElseThrow(() -> new RuntimeException("User not found"));
+                        .orElseThrow(() -> new ResourceNotFoundException("User not found"));
 
                 String token = jwtService.generateToken(user.getEmail());
 
@@ -110,7 +111,7 @@ public class AuthService {
         public UserResponse getCurrentUser(String email) {
 
                 User user = userRepository.findByEmail(email)
-                        .orElseThrow(() -> new RuntimeException("User not found"));
+                        .orElseThrow(() -> new ResourceNotFoundException("User not found"));
 
                 return new UserResponse(
                         user.getUserId(),

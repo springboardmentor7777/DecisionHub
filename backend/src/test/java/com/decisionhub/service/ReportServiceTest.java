@@ -1,8 +1,14 @@
 package com.decisionhub.service;
 
+import com.decisionhub.entity.Community;
+import com.decisionhub.entity.Decision;
 import com.decisionhub.entity.Report;
 import com.decisionhub.entity.Role;
 import com.decisionhub.entity.User;
+import com.decisionhub.repository.CommentRepository;
+import com.decisionhub.repository.DecisionRepository;
+import com.decisionhub.repository.DiscussionCommentRepository;
+import com.decisionhub.repository.DiscussionRepository;
 import com.decisionhub.repository.ReportRepository;
 import com.decisionhub.repository.UserRepository;
 
@@ -40,8 +46,12 @@ import static org.mockito.Mockito.*;
 @DisplayName("ReportService unit tests")
 class ReportServiceTest {
 
-    @Mock private ReportRepository reportRepository;
-    @Mock private UserRepository   userRepository;
+    @Mock private ReportRepository     reportRepository;
+    @Mock private UserRepository       userRepository;
+    @Mock private DecisionRepository          decisionRepository;
+    @Mock private CommentRepository           commentRepository;
+    @Mock private DiscussionRepository        discussionRepository;
+    @Mock private DiscussionCommentRepository discussionCommentRepository;
 
     @InjectMocks
     private ReportService reportService;
@@ -244,5 +254,39 @@ class ReportServiceTest {
 
         assertEquals("Report not found", ex.getMessage());
         verify(reportRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("createReport() rejects unsupported targetType with IllegalArgumentException")
+    void createReport_invalidTargetType_throwsIllegalArgumentException() {
+        assertThrows(IllegalArgumentException.class,
+                () -> reportService.createReport("UNKNOWN_TYPE", 1L, "Spam"));
+        verify(reportRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("updateReportStatus() rejects invalid status with IllegalArgumentException")
+    void updateReportStatus_invalidStatus_throwsIllegalArgumentException() {
+        assertThrows(IllegalArgumentException.class,
+                () -> reportService.updateReportStatus(1L, "INVALID_STATE"));
+        verify(reportRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("createReport() resolves and attaches target Decision community")
+    void createReport_decisionTarget_attachesCommunity() {
+        authenticateAs(EMAIL);
+        Community community = new Community();
+        community.setCommunityId(55L);
+        Decision decision = new Decision();
+        decision.setDecisionId(10L);
+        decision.setCommunity(community);
+
+        when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.of(reporter));
+        when(decisionRepository.findById(10L)).thenReturn(Optional.of(decision));
+        when(reportRepository.save(any(Report.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        Report saved = reportService.createReport("DECISION", 10L, "Off-topic");
+        assertEquals(community, saved.getCommunity());
     }
 }
