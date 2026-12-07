@@ -6,10 +6,12 @@ import {
   getAdminUsers,
 } from "../services/authApi.js";
 import RoleDashboardShell from "./RoleDashboardShell.jsx";
+import ModerationReports from "./pages/ModerationReports.jsx";
 
 const navigation = [
   { name: "Overview", icon: "⌂" },
   { name: "User Management", icon: "♙" },
+  { name: "Content Moderation", icon: "⚑" },
 ];
 
 const roles = ["USER", "COMMUNITY_MODERATOR", "ADMIN"];
@@ -19,33 +21,47 @@ function AdminDashboard() {
   const [activePage, setActivePage] = useState("Overview");
   const [users, setUsers] = useState([]);
   const [summary, setSummary] = useState(null);
-const [summaryLoading, setSummaryLoading] = useState(false);
-const [summaryError, setSummaryError] = useState("");
+  const [summaryRequest, setSummaryRequest] = useState(0);
+  const [loadedSummaryRequest, setLoadedSummaryRequest] = useState("");
+  const [summaryError, setSummaryError] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [loadingError, setLoadingError] = useState("");
   const [actionError, setActionError] = useState("");
   const [savingUserId, setSavingUserId] = useState(null);
-  
-   const loadSummary = useCallback(async () => {
-  setSummaryLoading(true);
-  setSummaryError("");
 
-  try {
-    const data = await getAdminDashboardSummary(token);
-    setSummary(data);
-  } catch (error) {
-    setSummaryError(
-      error instanceof Error
-        ? error.message
-        : "Could not load dashboard statistics.",
-    );
-  } finally {
-    setSummaryLoading(false);
+  const summaryRequestKey = `${token}:${summaryRequest}`;
+  const summaryLoading = loadedSummaryRequest !== summaryRequestKey;
+
+  useEffect(() => {
+    let active = true;
+    getAdminDashboardSummary(token)
+      .then((data) => {
+        if (active) {
+          setSummary(data);
+          setSummaryError("");
+          setLoadedSummaryRequest(summaryRequestKey);
+        }
+      })
+      .catch((error) => {
+        if (active) {
+          setSummaryError(
+            error instanceof Error
+              ? error.message
+              : "Could not load dashboard statistics.",
+          );
+          setLoadedSummaryRequest(summaryRequestKey);
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [token, summaryRequest, summaryRequestKey]);
+
+  function loadSummary() {
+    setSummaryRequest((current) => current + 1);
   }
-}, [token]);
-useEffect(() => {
-  loadSummary();
-}, [loadSummary]);
+
   const loadUsers = useCallback(async () => {
     setIsLoading(true);
     setLoadingError("");
@@ -93,14 +109,6 @@ useEffect(() => {
     signOut();
     window.location.replace("/admin/login");
   }
-
-  const roleCounts = users.reduce(
-    (counts, listedUser) => {
-      counts[listedUser.role] = (counts[listedUser.role] || 0) + 1;
-      return counts;
-    },
-    { USER: 0, COMMUNITY_MODERATOR: 0, ADMIN: 0 },
-  );
 
   return (
     <RoleDashboardShell
@@ -187,7 +195,7 @@ useEffect(() => {
       {summaryLoading ? "Refreshing..." : "Refresh Statistics"}
     </button>
   </div>
-) : (
+      ) : activePage === "User Management" ? (
         <div className="role-dashboard-content">
           <div className="role-dashboard-heading">
             <p className="role-dashboard-eyebrow">Accounts and permissions</p>
@@ -246,6 +254,8 @@ useEffect(() => {
             </div>
           )}
         </div>
+      ) : (
+        <ModerationReports />
       )}
     </RoleDashboardShell>
   );

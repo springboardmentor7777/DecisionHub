@@ -2,6 +2,8 @@ package com.decisionhub.integration;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.decisionhub.entity.Role;
+import com.decisionhub.repository.UserRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -28,6 +30,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class MilestoneTwoApiIntegrationTest {
     @Autowired
     private TestRestTemplate http;
+
+    @Autowired
+    private UserRepository userRepository;
 
     private final ObjectMapper objectMapper = new ObjectMapper();
 
@@ -231,10 +236,83 @@ class MilestoneTwoApiIntegrationTest {
                 ownerHeaders, HttpStatus.OK).size());
     }
 
+    @Test
+    void reportsCommentsAndAllowsModeratorsToDismissOrRemoveContent() throws Exception {
+        String ownerToken = register("moderation-owner");
+        HttpHeaders ownerHeaders = bearer(ownerToken);
+        JsonNode board = post("/api/decisions", Map.of(
+                "title", "Community discussion",
+                "category", "Education",
+                "visibility", "PUBLIC",
+                "options", List.of()), ownerHeaders, HttpStatus.CREATED);
+        long boardId = board.get("id").asLong();
+
+        JsonNode comment = post("/api/decisions/" + boardId + "/comments",
+                Map.of("text", "Please review this comment."),
+                ownerHeaders, HttpStatus.CREATED);
+        String reporterEmail = "moderation-reporter-" + UUID.randomUUID() + "@example.com";
+        String reporterToken = register("moderation-reporter", reporterEmail);
+        HttpHeaders reporterHeaders = bearer(reporterToken);
+
+        JsonNode report = post("/api/reports/comments/" + comment.get("id").asLong(),
+                Map.of("reason", "SPAM", "details", "This appears to be unrelated."),
+                reporterHeaders, HttpStatus.CREATED);
+        assertEquals("OPEN", report.get("status").asText());
+        assertEquals("Please review this comment.", report.get("commentText").asText());
+        post("/api/reports/comments/" + comment.get("id").asLong(),
+                Map.of("reason", "SPAM"), reporterHeaders, HttpStatus.CONFLICT);
+        get("/api/moderator/reports", reporterHeaders, HttpStatus.FORBIDDEN);
+
+        String moderatorEmail = "moderation-reviewer-" + UUID.randomUUID() + "@example.com";
+        String moderatorToken = register("moderation-reviewer", moderatorEmail);
+        var moderator = userRepository.findByEmail(moderatorEmail).orElseThrow();
+        moderator.setRole(Role.COMMUNITY_MODERATOR);
+        userRepository.save(moderator);
+        HttpHeaders moderatorHeaders = bearer(moderatorToken);
+
+        JsonNode openReports = get("/api/moderator/reports?status=OPEN",
+                moderatorHeaders, HttpStatus.OK);
+        assertEquals(1, openReports.size());
+        assertEquals("moderation-reporter", openReports.get(0).get("reporterName").asText());
+
+        JsonNode dismissed = exchange(
+                "/api/moderator/reports/" + report.get("id").asLong() + "/review",
+                HttpMethod.PATCH, Map.of("action", "DISMISS"),
+                moderatorHeaders, HttpStatus.OK);
+        assertEquals("DISMISSED", dismissed.get("status").asText());
+
+        JsonNode removableComment = post("/api/decisions/" + boardId + "/comments",
+                Map.of("text", "Remove this comment and its reply."),
+                ownerHeaders, HttpStatus.CREATED);
+        post("/api/decisions/" + boardId + "/comments", Map.of(
+                "text", "A reply that should also be removed.",
+                "parentCommentId", removableComment.get("id").asLong()),
+                reporterHeaders, HttpStatus.CREATED);
+        JsonNode removalReport = post(
+                "/api/reports/comments/" + removableComment.get("id").asLong(),
+                Map.of("reason", "INAPPROPRIATE_CONTENT"),
+                reporterHeaders, HttpStatus.CREATED);
+
+        JsonNode removed = exchange(
+                "/api/moderator/reports/" + removalReport.get("id").asLong() + "/review",
+                HttpMethod.PATCH, Map.of("action", "REMOVE_CONTENT"),
+                moderatorHeaders, HttpStatus.OK);
+        assertEquals("REMOVED", removed.get("status").asText());
+        assertEquals("Remove this comment and its reply.", removed.get("commentText").asText());
+        JsonNode remainingComments = get("/api/decisions/" + boardId + "/comments",
+                ownerHeaders, HttpStatus.OK);
+        assertEquals(1, remainingComments.size());
+        assertEquals(comment.get("id").asLong(), remainingComments.get(0).get("id").asLong());
+    }
+
     private String register(String prefix) throws Exception {
+        return register(prefix, prefix + "-" + UUID.randomUUID() + "@example.com");
+    }
+
+    private String register(String prefix, String email) throws Exception {
         JsonNode response = post("/api/auth/register", Map.of(
                 "name", prefix,
-                "email", prefix + "-" + UUID.randomUUID() + "@example.com",
+                "email", email,
                 "password", "TestPassword123!"),
                 new HttpHeaders(), HttpStatus.CREATED);
         String token = response.get("token").asText();

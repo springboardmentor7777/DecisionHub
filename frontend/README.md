@@ -36,3 +36,17 @@ corresponding `/api/auth/*` endpoints.
 Administrators can view registered users and assign user roles through the
 protected `/api/admin/users` endpoints. The frontend prevents changing the
 signed-in administrator's own role; the backend also enforces that rule.
+
+## Content moderation
+
+Users can report discussion comments from the Discussions page. Community
+moderators and administrators can review reports from **Content Moderation**
+in their dashboard, then dismiss a report or remove the reported comment and
+its replies. Report records retain a snapshot of removed comments for review
+history.
+
+The backend exposes `POST /api/reports/comments/{commentId}` for reporting,
+`GET /api/moderator/reports` for the protected review queue, and
+`PATCH /api/moderator/reports/{reportId}/review` for moderator actions. Apply
+`database/migrations/V5__create_content_reports.sql` to the database before
+using this workflow when Flyway is disabled.

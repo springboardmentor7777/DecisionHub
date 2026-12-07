@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { MessageCircle, Send, Trash2 } from "lucide-react";
+import { Flag, MessageCircle, Send, Trash2 } from "lucide-react";
 import { useAuth } from "../../auth/useAuth.js";
 import { getCurrentUser } from "../../services/authApi.js";
 import {
@@ -7,6 +7,7 @@ import {
   deleteDiscussionComment,
   listDecisionBoards,
   listDiscussionComments,
+  reportDiscussionComment,
 } from "../../services/decisionApi.js";
 
 function Discussions() {
@@ -21,6 +22,12 @@ function Discussions() {
   const [loadingComments, setLoadingComments] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
+  const [reportingComment, setReportingComment] = useState(null);
+  const [reportReason, setReportReason] = useState("SPAM");
+  const [reportDetails, setReportDetails] = useState("");
+  const [reportError, setReportError] = useState("");
+  const [reportSuccess, setReportSuccess] = useState("");
+  const [submittingReport, setSubmittingReport] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -121,6 +128,28 @@ function Discussions() {
     }
   }
 
+  async function handleReport(event) {
+    event.preventDefault();
+    if (!reportingComment) return;
+
+    setSubmittingReport(true);
+    setReportError("");
+    try {
+      await reportDiscussionComment(token, reportingComment.id, {
+        reason: reportReason,
+        details: reportDetails.trim() || null,
+      });
+      setReportSuccess("Thanks. Your report has been sent to the moderation team.");
+      setReportingComment(null);
+      setReportDetails("");
+      setReportReason("SPAM");
+    } catch (requestError) {
+      setReportError(requestError.message);
+    } finally {
+      setSubmittingReport(false);
+    }
+  }
+
   function renderComment(comment, depth = 0) {
     const canDelete = comment.userId === userId || selectedBoard?.ownerId === userId;
     const replies = comments.filter((item) => item.parentCommentId === comment.id);
@@ -156,6 +185,21 @@ function Discussions() {
                 <Trash2 size={16} />
               </button>
             )}
+            {comment.userId !== userId && (
+              <button
+                type="button"
+                onClick={() => {
+                  setReportError("");
+                  setReportSuccess("");
+                  setReportingComment(comment);
+                }}
+                aria-label={`Report comment by ${comment.authorName}`}
+                title="Report comment"
+                className="rounded-lg p-2 text-slate-400 hover:bg-amber-50 hover:text-amber-700"
+              >
+                <Flag size={16} />
+              </button>
+            )}
           </div>
         </div>
         <p className="mt-3 whitespace-pre-wrap text-sm leading-6 text-slate-700">
@@ -185,6 +229,11 @@ function Discussions() {
       {error && (
         <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
           {error}
+        </p>
+      )}
+      {reportSuccess && (
+        <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800">
+          {reportSuccess}
         </p>
       )}
 
@@ -262,6 +311,85 @@ function Discussions() {
             )}
           </div>
         </>
+      )}
+
+      {reportingComment && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget && !submittingReport) {
+              setReportingComment(null);
+            }
+          }}
+        >
+          <form
+            aria-labelledby="report-comment-title"
+            aria-modal="true"
+            onSubmit={handleReport}
+            role="dialog"
+            className="w-full max-w-lg space-y-4 rounded-3xl bg-white p-6 shadow-2xl"
+          >
+            <div>
+              <h2 id="report-comment-title" className="text-xl font-bold text-slate-900">
+                Report comment
+              </h2>
+              <p className="mt-1 text-sm text-slate-500">
+                Reports are reviewed by the DecisionHub moderation team.
+              </p>
+            </div>
+            <blockquote className="max-h-28 overflow-y-auto rounded-xl bg-slate-50 p-3 text-sm text-slate-600">
+              {reportingComment.text}
+            </blockquote>
+            {reportError && (
+              <p role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+                {reportError}
+              </p>
+            )}
+            <label className="block text-sm font-medium text-slate-700">
+              Reason
+              <select
+                required
+                value={reportReason}
+                onChange={(event) => setReportReason(event.target.value)}
+                className="mt-2 w-full rounded-xl border border-slate-200 bg-white px-4 py-3"
+              >
+                <option value="SPAM">Spam</option>
+                <option value="HARASSMENT">Harassment or bullying</option>
+                <option value="INAPPROPRIATE_CONTENT">Inappropriate content</option>
+                <option value="MISINFORMATION">Misinformation</option>
+                <option value="OTHER">Other</option>
+              </select>
+            </label>
+            <label className="block text-sm font-medium text-slate-700">
+              Additional details (optional)
+              <textarea
+                maxLength={1000}
+                rows={3}
+                value={reportDetails}
+                onChange={(event) => setReportDetails(event.target.value)}
+                placeholder="Add context to help the moderators review this report."
+                className="mt-2 w-full rounded-xl border border-slate-200 px-4 py-3"
+              />
+            </label>
+            <div className="flex justify-end gap-3">
+              <button
+                type="button"
+                disabled={submittingReport}
+                onClick={() => setReportingComment(null)}
+                className="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700 disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={submittingReport}
+                className="rounded-xl bg-amber-600 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50"
+              >
+                {submittingReport ? "Sending..." : "Submit report"}
+              </button>
+            </div>
+          </form>
+        </div>
       )}
     </section>
   );

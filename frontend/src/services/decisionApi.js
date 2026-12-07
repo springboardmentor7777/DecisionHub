@@ -143,6 +143,25 @@ export function deleteDiscussionComment(token, decisionId, commentId) {
   });
 }
 
+export function reportDiscussionComment(token, commentId, report) {
+  return request(`/api/reports/comments/${commentId}`, token, {
+    method: "POST",
+    body: report,
+  });
+}
+
+export function listModerationReports(token, status) {
+  const query = status ? `?status=${encodeURIComponent(status)}` : "";
+  return request(`/api/moderator/reports${query}`, token);
+}
+
+export function reviewModerationReport(token, reportId, action) {
+  return request(`/api/moderator/reports/${reportId}/review`, token, {
+    method: "PATCH",
+    body: { action },
+  });
+}
+
 export function getAnalyticsSummary(token) {
   return request("/api/analytics/summary", token);
 }

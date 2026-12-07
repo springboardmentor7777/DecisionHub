@@ -3,12 +3,14 @@ import { useAuth } from "../auth/useAuth.js";
 import { getModeratorStatus } from "../services/authApi.js";
 import Communities from "./pages/Communities.jsx";
 import Discussions from "./pages/Discussions.jsx";
+import ModerationReports from "./pages/ModerationReports.jsx";
 import RoleDashboardShell from "./RoleDashboardShell.jsx";
 
 const navigation = [
   { name: "Overview", icon: "⌂" },
   { name: "Communities", icon: "♧" },
   { name: "Discussions", icon: "☷" },
+  { name: "Content Moderation", icon: "⚑" },
 ];
 
 function ModeratorDashboard() {
@@ -99,8 +101,10 @@ function ModeratorDashboard() {
         </div>
       ) : activePage === "Communities" ? (
         <Communities />
-      ) : (
+      ) : activePage === "Discussions" ? (
         <Discussions />
+      ) : (
+        <ModerationReports />
       )}
     </RoleDashboardShell>
   );
