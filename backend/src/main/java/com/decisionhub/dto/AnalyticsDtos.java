@@ -1,4 +1,7 @@
+
 package com.decisionhub.dto;
+
+import java.time.YearMonth;
 
 public final class AnalyticsDtos {
     private AnalyticsDtos() {}
@@ -12,4 +15,8 @@ public final class AnalyticsDtos {
             long discussionComments,
             long communitiesOwned,
             long communitiesJoined) {}
+
+    public record DecisionTrend(
+            YearMonth month,
+            long decisionCount) {}
 }

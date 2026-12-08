@@ -5,6 +5,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
 public final class DiscussionDtos {
     private DiscussionDtos() {}
@@ -20,16 +21,23 @@ public final class DiscussionDtos {
             Long userId,
             String authorName,
             String text,
-            LocalDateTime createdAt) {
+            LocalDateTime createdAt,
+            List<CommentResponse> replies) {
+
         public static CommentResponse from(DiscussionComment comment) {
             return new CommentResponse(
                     comment.getId(),
                     comment.getDecision().getId(),
-                    comment.getParent() == null ? null : comment.getParent().getId(),
+                    comment.getParent() == null
+                            ? null : comment.getParent().getId(),
                     comment.getAuthor().getId(),
                     comment.getAuthor().getName(),
                     comment.getText(),
-                    comment.getCreatedAt());
+                    comment.getCreatedAt(),
+                    comment.getReplies().stream()
+                            .map(CommentResponse::from)
+                            .toList()
+            );
         }
     }
 }

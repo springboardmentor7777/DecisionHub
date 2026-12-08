@@ -26,7 +26,8 @@ public class DiscussionService {
     @Transactional(readOnly = true)
     public List<CommentResponse> list(String email, Long decisionId) {
         boardService.accessibleBoard(email, decisionId);
-        return commentRepository.findAllByDecisionIdOrderByCreatedAtAsc(decisionId)
+        return commentRepository
+        .findAllByDecisionIdAndParentIsNullOrderByCreatedAtAsc(decisionId)
                 .stream().map(CommentResponse::from).toList();
     }
 
@@ -67,7 +68,29 @@ public class DiscussionService {
         }
         return CommentResponse.from(saved);
     }
+    @Transactional
+public CommentResponse update(
+        String email,
+        Long decisionId,
+        Long commentId,
+        CreateCommentRequest request) {
 
+    boardService.accessibleBoard(email, decisionId);
+
+    DiscussionComment comment = commentRepository
+            .findByIdAndDecisionId(commentId, decisionId)
+            .orElseThrow(() ->
+                    new ResourceNotFoundException("Comment not found"));
+
+    if (!comment.getAuthor().getEmail().equals(email)) {
+        throw new ForbiddenException(
+                "Only the comment author can edit it");
+    }
+
+    comment.setText(request.text().trim());
+
+    return CommentResponse.from(commentRepository.save(comment));
+}
     @Transactional
     public void delete(String email, Long decisionId, Long commentId) {
         DecisionBoard board = boardService.accessibleBoard(email, decisionId);

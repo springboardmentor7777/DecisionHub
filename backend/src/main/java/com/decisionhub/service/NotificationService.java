@@ -14,16 +14,19 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class NotificationService {
     private final UserNotificationRepository notificationRepository;
-
+    private final EmailService emailService;
     @Transactional
-    public void create(User recipient, String title, String message, String type) {
-        UserNotification notification = new UserNotification();
-        notification.setRecipient(recipient);
-        notification.setTitle(title);
-        notification.setMessage(message);
-        notification.setType(type);
-        notificationRepository.save(notification);
-    }
+public void create(User recipient, String title, String message, String type) {
+    UserNotification notification = new UserNotification();
+    notification.setRecipient(recipient);
+    notification.setTitle(title);
+    notification.setMessage(message);
+    notification.setType(type);
+
+    notificationRepository.save(notification);
+
+    emailService.sendNotification(recipient, title, message);
+}
 
     @Transactional(readOnly = true)
     public NotificationListResponse list(String email) {

@@ -39,4 +39,27 @@ public class EmailService {
                 + "(valid for 30 minutes):\n" + link + "\n\nIf you did not request this, ignore this email.");
         sender.send(msg);
     }
+    public void sendNotification(User user, String title, String message) {
+    JavaMailSender sender = mailSender.getIfAvailable();
+
+    if (sender == null) {
+        log.warn("SMTP not configured. Email notification skipped for {}",
+                user.getEmail());
+        return;
+    }
+
+    SimpleMailMessage mail = new SimpleMailMessage();
+    mail.setFrom(from);
+    mail.setTo(user.getEmail());
+    mail.setSubject(title);
+    mail.setText("Hi " + user.getName() + ",\n\n"
+            + message + "\n\nRegards,\nDecisionHub Team");
+
+    try {
+        sender.send(mail);
+    } catch (org.springframework.mail.MailException ex) {
+        log.error("Failed to send notification email to {}",
+                user.getEmail(), ex);
+    }
+}
 }

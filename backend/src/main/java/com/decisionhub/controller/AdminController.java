@@ -35,4 +35,16 @@ public AdminDashboardSummary dashboardSummary() {
                                    @Valid @RequestBody ChangeRoleRequest req) {
         return userService.changeRole(auth.getName(), id, req.role());
     }
+    @PutMapping("/users/{id}/status")
+public UserResponse changeAccountStatus(
+        Authentication auth,
+        @PathVariable Long id,
+        @RequestParam boolean enabled
+) {
+    return userService.changeAccountStatus(
+            auth.getName(),
+            id,
+            enabled
+    );
+}
 }

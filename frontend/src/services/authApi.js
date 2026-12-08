@@ -94,6 +94,15 @@ export function changeUserRole(token, userId, role) {
     token,
   });
 }
+export function changeUserAccountStatus(token, userId, enabled) {
+  return request(
+    `/api/admin/users/${userId}/status?enabled=${enabled}`,
+    {
+      method: "PUT",
+      token,
+    },
+  );
+}
 export function getAdminDashboardSummary(token) {
   return request("/api/admin/dashboard/summary", { token });
 }

@@ -198,13 +198,44 @@ class MilestoneTwoApiIntegrationTest {
 
         JsonNode comments = get("/api/decisions/" + boardId + "/comments",
                 ownerHeaders, HttpStatus.OK);
-        assertEquals(3, comments.size());
-        assertEquals(comment.get("id").asLong(), comments.get(1).get("parentCommentId").asLong());
+        assertEquals(2, comments.size());
 
+assertEquals(1, comments.get(0).get("replies").size());
+
+assertEquals(
+        comment.get("id").asLong(),
+        comments.get(0).get("replies").get(0)
+                .get("parentCommentId").asLong()
+);
+        // Comment author can update their own comment
+JsonNode updatedComment = exchange(
+        "/api/decisions/" + boardId + "/comments/" + comment.get("id").asLong(),
+        HttpMethod.PUT,
+        Map.of("text", "Updated discussion comment."),
+        bearer(commenterToken),
+        HttpStatus.OK);
+
+assertEquals("Updated discussion comment.",
+        updatedComment.get("text").asText());
+
+// Another user cannot update the comment
+exchange(
+        "/api/decisions/" + boardId + "/comments/" + comment.get("id").asLong(),
+        HttpMethod.PUT,
+        Map.of("text", "Unauthorized update."),
+        ownerHeaders,
+        HttpStatus.FORBIDDEN);
         JsonNode analytics = get("/api/analytics/summary", ownerHeaders, HttpStatus.OK);
         assertEquals(1, analytics.get("decisionBoards").asInt());
         assertEquals(3, analytics.get("discussionComments").asInt());
+        JsonNode trends = get(
+        "/api/analytics/monthly-trends",
+        ownerHeaders,
+        HttpStatus.OK);
 
+assertEquals(1, trends.size());
+assertTrue(trends.get(0).hasNonNull("month"));
+assertEquals(1, trends.get(0).get("decisionCount").asLong());
         JsonNode report = get("/api/decisions/" + boardId + "/report",
                 ownerHeaders, HttpStatus.OK);
         assertEquals("Dashboard feature review", report.get("title").asText());

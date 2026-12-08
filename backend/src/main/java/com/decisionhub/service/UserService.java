@@ -47,7 +47,23 @@ public class UserService {
         target.setRole(newRole);
         return UserResponse.from(userRepository.save(target));
     }
+    @Transactional
+public UserResponse changeAccountStatus(
+        String actingAdminEmail,
+        Long userId,
+        boolean enabled
+) {
+    User target = userRepository.findById(userId)
+            .orElseThrow(() -> new ResourceNotFoundException("User not found"));
 
+    if (target.getEmail().equals(actingAdminEmail)) {
+        throw new BadRequestException("You cannot disable your own account");
+    }
+
+    target.setEnabled(enabled);
+
+    return UserResponse.from(userRepository.save(target));
+}
     private User findByEmail(String email) {
         return userRepository.findByEmail(email)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found"));

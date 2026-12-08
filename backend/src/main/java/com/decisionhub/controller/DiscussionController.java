@@ -35,4 +35,14 @@ public class DiscussionController {
                        @PathVariable Long commentId) {
         discussionService.delete(auth.getName(), decisionId, commentId);
     }
+    @PutMapping("/{commentId}")
+public CommentResponse update(
+        Authentication auth,
+        @PathVariable Long decisionId,
+        @PathVariable Long commentId,
+        @Valid @RequestBody CreateCommentRequest request) {
+
+    return discussionService.update(
+            auth.getName(), decisionId, commentId, request);
+}
 }

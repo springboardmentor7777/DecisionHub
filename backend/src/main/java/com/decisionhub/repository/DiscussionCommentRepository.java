@@ -7,7 +7,8 @@ import java.util.List;
 import java.util.Optional;
 
 public interface DiscussionCommentRepository extends JpaRepository<DiscussionComment, Long> {
-    List<DiscussionComment> findAllByDecisionIdOrderByCreatedAtAsc(Long decisionId);
+   List<DiscussionComment> findAllByDecisionIdAndParentIsNullOrderByCreatedAtAsc(
+        Long decisionId);
     Optional<DiscussionComment> findByIdAndDecisionId(Long id, Long decisionId);
     long countByDecision_CreatedBy_Email(String email);
     long countByDecisionId(Long decisionId);

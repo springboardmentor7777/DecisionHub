@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useAuth } from "../auth/useAuth.js";
 import {
   changeUserRole,
+  changeUserAccountStatus,
   getAdminDashboardSummary,
   getAdminUsers,
 } from "../services/authApi.js";
@@ -104,7 +105,32 @@ function AdminDashboard() {
       setSavingUserId(null);
     }
   }
+  async function handleAccountStatusChange(targetUser, enabled) {
+  setActionError("");
+  setSavingUserId(targetUser.id);
 
+  try {
+    const updatedUser = await changeUserAccountStatus(
+      token,
+      targetUser.id,
+      enabled,
+    );
+
+    setUsers((currentUsers) =>
+      currentUsers.map((currentUser) =>
+        currentUser.id === updatedUser.id ? updatedUser : currentUser,
+      ),
+    );
+  } catch (error) {
+    setActionError(
+      error instanceof Error
+        ? error.message
+        : "Could not update account status.",
+    );
+  } finally {
+    setSavingUserId(null);
+  }
+}
   function handleLogout() {
     signOut();
     window.location.replace("/admin/login");
@@ -241,7 +267,26 @@ function AdminDashboard() {
                           ))}
                         </select>
                       </td>
-                      <td>{listedUser.enabled ? "Enabled" : "Disabled"}</td>
+                      <td>
+  <span>{listedUser.enabled ? "Enabled" : "Disabled"}</span>
+
+  <button
+    type="button"
+    disabled={
+      listedUser.email === user?.email ||
+      savingUserId === listedUser.id
+    }
+    onClick={() =>
+      handleAccountStatusChange(listedUser, !listedUser.enabled)
+    }
+  >
+    {savingUserId === listedUser.id
+      ? "Updating..."
+      : listedUser.enabled
+        ? "Disable"
+        : "Enable"}
+  </button>
+</td>
                     </tr>
                   ))}
                   {!users.length && (
