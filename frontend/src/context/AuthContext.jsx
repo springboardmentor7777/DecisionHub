@@ -27,10 +27,10 @@ export function AuthProvider({ children }) {
     // Restore and validate an existing session
     useEffect(() => {
         const restoreSession = async () => {
-            const token = localStorage.getItem("token");
+            const token = sessionStorage.getItem("token");
 
             if (!token) {
-                localStorage.removeItem("dh_user");
+                sessionStorage.removeItem("dh_user");
                 setLoading(false);
                 return;
             }
@@ -40,15 +40,15 @@ export function AuthProvider({ children }) {
 
                 const userData = formatUser(data);
 
-                localStorage.setItem(
+                sessionStorage.setItem(
                     "dh_user",
                     JSON.stringify(userData)
                 );
 
                 setUser(userData);
             } catch {
-                localStorage.removeItem("token");
-                localStorage.removeItem("dh_user");
+                sessionStorage.removeItem("token");
+                sessionStorage.removeItem("dh_user");
                 setUser(null);
             } finally {
                 setLoading(false);
@@ -69,11 +69,11 @@ export function AuthProvider({ children }) {
             throw new Error("Authentication token was not received.");
         }
 
-        localStorage.setItem("token", data.accessToken);
+        sessionStorage.setItem("token", data.accessToken);
 
         const userData = formatUser(data);
 
-        localStorage.setItem(
+        sessionStorage.setItem(
             "dh_user",
             JSON.stringify(userData)
         );
@@ -85,8 +85,8 @@ export function AuthProvider({ children }) {
 
     // Logout and clear session
     const logout = () => {
-        localStorage.removeItem("token");
-        localStorage.removeItem("dh_user");
+        sessionStorage.removeItem("token");
+        sessionStorage.removeItem("dh_user");
 
         setUser(null);
     };

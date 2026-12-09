@@ -20,7 +20,7 @@ export default function Topbar({ onMenuClick }) {
         .toUpperCase();
 
     const loadNotifications = useCallback(async () => {
-        if (!localStorage.getItem("token")) return;
+        if (!sessionStorage.getItem("token")) return;
         setLoading(true);
         setError("");
         try {
@@ -34,7 +34,7 @@ export default function Topbar({ onMenuClick }) {
     }, []);
 
     useEffect(() => {
-        if (!localStorage.getItem("token")) return;
+        if (!sessionStorage.getItem("token")) return;
         let active = true;
         notificationApi.getMyNotifications()
             .then(({ data }) => {
