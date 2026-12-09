@@ -1,10 +1,14 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import commentsApi from '../../api/comments';
+import useAuth from '../../hooks/useAuth';
+import ReportButton from '../reports/ReportButton';
 import Alert from '../common/Alert';
 import Button from '../common/Button';
 import Spinner from '../common/Spinner';
 
-const CommentItem = ({ comment, onReply }) => {
+const CommentItem = ({ comment, onReply, reportable }) => {
+  const { user } = useAuth();
+  const canReport = reportable && String(comment.authorId) !== String(user?.id);
   const [replying, setReplying] = useState(false);
   const [content, setContent] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -38,6 +42,7 @@ const CommentItem = ({ comment, onReply }) => {
         <button type="button" className="font-semibold text-brand-800" onClick={() => setReplying((value) => !value)}>
           {replying ? 'Cancel reply' : 'Reply'}
         </button>
+        {canReport && <ReportButton targetType="COMMENT" targetId={comment.id} />}
       </div>
       {error && <div className="mt-3"><Alert type="error">{error}</Alert></div>}
       {replying && <form onSubmit={submitReply} className="mt-3 space-y-2">
@@ -48,14 +53,15 @@ const CommentItem = ({ comment, onReply }) => {
       </form>}
       {comment.replies?.length > 0 && (
         <ul className="mt-4 space-y-4">
-          {comment.replies.map((reply) => <CommentItem key={reply.id} comment={reply} onReply={onReply} />)}
+          {comment.replies.map((reply) => <CommentItem key={reply.id} comment={reply} onReply={onReply} reportable={reportable} />)}
         </ul>
       )}
     </li>
   );
 };
 
-const CommentsSection = ({ boardId }) => {
+/** `reportable` shows the Report link; pass true only for public boards (the only content moderators can see). */
+const CommentsSection = ({ boardId, reportable = false }) => {
   const [comments, setComments] = useState([]);
   const [content, setContent] = useState('');
   const [loading, setLoading] = useState(true);
@@ -116,7 +122,7 @@ const CommentsSection = ({ boardId }) => {
       {loading ? <div className="flex justify-center py-6"><Spinner className="text-brand-700" /></div>
         : comments.length ? (
           <ul className="mt-6 space-y-5">
-            {comments.map((comment) => <CommentItem key={comment.id} comment={comment} onReply={postComment} />)}
+            {comments.map((comment) => <CommentItem key={comment.id} comment={comment} onReply={postComment} reportable={reportable} />)}
           </ul>
         ) : <p className="mt-6 text-sm text-ink/55">No comments yet. Start the discussion.</p>}
     </section>

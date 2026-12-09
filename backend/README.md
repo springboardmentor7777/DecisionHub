@@ -45,7 +45,9 @@ All routes are prefixed with `/api`. Send `Authorization: Bearer <token>` for au
 |---|---|
 | Authentication | `POST /auth/register`, `POST /auth/login` |
 | Profile | `GET /users/me`, `PUT /users/me`, `PUT /users/me/password` |
-| Administration | `PATCH /admin/users/{id}/role` (ADMIN only) |
+| Administration | `GET /admin/users`, `PATCH /admin/users/{id}/role`, `PATCH /admin/users/{id}/status` (enable or disable an account), `GET /admin/audit-logs` (ADMIN only) |
+| Moderation | `GET /moderation/comments`, `DELETE /moderation/comments/{id}`, `DELETE /moderation/boards/{id}`, `GET /moderation/reports`, `PATCH /moderation/reports/{id}` (MODERATOR or ADMIN) |
+| Reports | `POST /reports` (report a comment or public board) |
 | Boards | `GET /boards/public`, `GET /boards/mine`, `POST /boards`, `GET /boards/{id}`, `PUT /boards/{id}`, `DELETE /boards/{id}`, `POST /boards/{id}/options` |
 | Voting | `POST /boards/{id}/votes`, `GET /boards/{id}/votes` |
 | Discussion | `GET /boards/{id}/comments`, `POST /boards/{id}/comments` |

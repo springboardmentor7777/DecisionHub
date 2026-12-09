@@ -40,6 +40,10 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             String email = jwtService.extractUsername(token);
             if (email != null && SecurityContextHolder.getContext().getAuthentication() == null) {
                 UserDetails user = userDetailsService.loadUserByUsername(email);
+                if (!user.isEnabled()) {
+                    writeUnauthorized(response, "This account has been disabled");
+                    return;
+                }
                 if (!jwtService.isTokenValid(token, user)) {
                     writeUnauthorized(response);
                     return;
@@ -56,8 +60,12 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     }
 
     private void writeUnauthorized(HttpServletResponse response) throws IOException {
+        writeUnauthorized(response, "Invalid or expired bearer token");
+    }
+
+    private void writeUnauthorized(HttpServletResponse response, String message) throws IOException {
         response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
         response.setContentType(MediaType.APPLICATION_JSON_VALUE);
-        response.getWriter().write("{\"error\":\"Invalid or expired bearer token\"}");
+        response.getWriter().write("{\"error\":\"" + message + "\"}");
     }
 }

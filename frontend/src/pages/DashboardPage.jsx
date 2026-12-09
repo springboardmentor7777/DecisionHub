@@ -8,6 +8,16 @@ import Alert from "../components/common/Alert";
 import Spinner from "../components/common/Spinner";
 import Button from "../components/common/Button";
 import Input from "../components/common/Input";
+import {
+  AdminOverview,
+  AuditLogView,
+  CommentsView,
+  GuidelinesView,
+  ModeratorOverview,
+  PublicBoardsView,
+  ReportsView,
+  UsersView,
+} from "../components/management/ManagementViews";
 
 const panel = "rounded-2xl border border-slate-200 bg-white p-5 shadow-sm";
 const field = "w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100";
@@ -25,7 +35,7 @@ function DashboardShell({ role, children, activePage, setActivePage }) {
 
   const roleName = role === "admin" ? "Administrator" : role === "moderator" ? "Moderator" : "User";
   const links = role === "admin"
-    ? ["Overview", "Users", "Roles", "Decisions", "Analytics", "Settings"]
+    ? ["Overview", "Users", "Roles", "Decisions", "Reports", "Audit Log", "Settings"]
     : role === "moderator"
       ? ["Overview", "Reported Content", "Discussions", "Comments", "Guidelines", "History"]
       : ["Overview", "My Decisions", "Create Decision", "Community", "Settings"];
@@ -400,50 +410,31 @@ export function UserDashboard() {
 function ManagementDashboard({ role }) {
   const isAdmin = role === "admin";
   const [activePage, setActivePage] = useState("Overview");
-  const [users, setUsers] = useState([
-    { id: 1, name: "Alex Morgan", role: "User", active: true },
-    { id: 2, name: "Jamie Lee", role: "Moderator", active: true },
-    { id: 3, name: "Taylor Kim", role: "User", active: false }
-  ]);
-  const [reports, setReports] = useState([
-    { id: 101, subject: "Inappropriate comment", status: "Pending" },
-    { id: 102, subject: "Spam decision board", status: "Pending" },
-    { id: 103, subject: "Harassment report", status: "Pending" }
-  ]);
 
-  const content = activePage === "Overview" ? (
-    <>
-      <StatCards items={isAdmin
-        ? [["Total users", users.length], ["Active users", users.filter((user) => user.active).length], ["Pending reports", reports.filter((report) => report.status === "Pending").length], ["Platform status", "Operational"]]
-        : [["Open reports", reports.filter((report) => report.status === "Pending").length], ["Resolved reports", reports.filter((report) => report.status === "Resolved").length], ["Users monitored", users.length], ["Community status", "Active"]]} />
-      <section className={panel}><h2 className="text-lg font-bold">{isAdmin ? "Administration overview" : "Moderation overview"}</h2><p className="mt-2 text-sm text-slate-500">{isAdmin ? "Use the sidebar to manage users and review platform areas." : "Use the sidebar to review reports and community discussions."}</p></section>
-    </>
-  ) : isAdmin && activePage === "Users" ? (
-    <section className={panel}>
-      <h2 className="mb-4 text-lg font-bold">User management</h2>
-      <div className="space-y-3">{users.map((user) => (
-        <div key={user.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 p-3">
-          <div><p className="font-semibold">{user.name}</p><p className="text-xs text-slate-500">{user.role} · {user.active ? "Active" : "Disabled"}</p></div>
-          <button className={secondaryButton} onClick={() => setUsers((current) => current.map((item) => item.id === user.id ? { ...item, active: !item.active } : item))}>{user.active ? "Disable user" : "Enable user"}</button>
-        </div>
-      ))}</div>
-    </section>
-  ) : !isAdmin && ["Reported Content", "Comments", "Discussions", "History"].includes(activePage) ? (
-    <section className={panel}>
-      <h2 className="mb-4 text-lg font-bold">{activePage}</h2>
-      <div className="space-y-3">{reports.map((report) => (
-        <div key={report.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 p-3">
-          <div><p className="font-semibold">{report.subject}</p><p className="text-xs text-slate-500">Report #{report.id} · {report.status}</p></div>
-          {report.status === "Pending" && <div className="flex gap-2">
-            <button className={secondaryButton} onClick={() => setReports((current) => current.map((item) => item.id === report.id ? { ...item, status: "Dismissed" } : item))}>Dismiss</button>
-            <button className={primaryButton} onClick={() => setReports((current) => current.map((item) => item.id === report.id ? { ...item, status: "Resolved" } : item))}>Resolve</button>
-          </div>}
-        </div>
-      ))}</div>
-    </section>
-  ) : (
-    <section className={panel}><h2 className="text-lg font-bold">{activePage}</h2><p className="mt-2 text-sm text-slate-500">{activePage === "Settings" ? "Platform settings will be connected to the backend." : activePage === "Analytics" ? "Analytics summaries will appear here when platform data is connected." : activePage === "Roles" ? "Role assignment is controlled by the authenticated backend." : activePage === "Guidelines" ? "Community rules and moderation guidance." : "This section is ready for its authorized backend workflow."}</p></section>
-  );
+  // Each page loads its own data from the backend (see components/management/ManagementViews.jsx).
+  // Profile and Settings (also reachable from the profile menu) use the shared account profile form.
+  let content;
+  if (activePage === "Profile" || activePage === "Settings") {
+    content = <ProfileView />;
+  } else if (isAdmin) {
+    switch (activePage) {
+      case "Users": content = <UsersView mode="status" />; break;
+      case "Roles": content = <UsersView mode="roles" />; break;
+      case "Decisions": content = <PublicBoardsView />; break;
+      case "Reports": content = <ReportsView mode="pending" />; break;
+      case "Audit Log": content = <AuditLogView />; break;
+      default: content = <AdminOverview />;
+    }
+  } else {
+    switch (activePage) {
+      case "Reported Content": content = <ReportsView mode="pending" />; break;
+      case "Discussions": content = <PublicBoardsView />; break;
+      case "Comments": content = <CommentsView />; break;
+      case "History": content = <ReportsView mode="history" />; break;
+      case "Guidelines": content = <GuidelinesView />; break;
+      default: content = <ModeratorOverview />;
+    }
+  }
 
   return (
     <DashboardShell role={role} activePage={activePage} setActivePage={setActivePage}>

@@ -12,6 +12,7 @@ import Input from '../components/common/Input';
 import Alert from '../components/common/Alert';
 import Spinner from '../components/common/Spinner';
 import CommentsSection from '../components/boards/CommentsSection';
+import ReportButton from '../components/reports/ReportButton';
 
 const BoardDetailPage = () => {
   const { id } = useParams();
@@ -119,6 +120,7 @@ const BoardDetailPage = () => {
             <Button variant="outline" onClick={() => navigate(`/boards/${id}/edit`)}>Edit</Button>
             <Button variant="danger" icon={Trash2} loading={deleting} onClick={deleteBoard}>Delete</Button>
           </div>}
+          {!isOwner && board.visibility === 'PUBLIC' && <ReportButton targetType="BOARD" targetId={board.id} label="Report board" />}
         </div>
         {board.description && <p className="mt-5 max-w-3xl whitespace-pre-wrap leading-relaxed text-ink/75">{board.description}</p>}
       </Card>
@@ -149,7 +151,7 @@ const BoardDetailPage = () => {
           <div className="sm:col-span-2"><Button type="submit" loading={adding} icon={Plus}>Add option</Button></div>
         </form>
       </Card>}
-      <CommentsSection boardId={id} />
+      <CommentsSection boardId={id} reportable={board.visibility === 'PUBLIC'} />
     </div>
   );
 };

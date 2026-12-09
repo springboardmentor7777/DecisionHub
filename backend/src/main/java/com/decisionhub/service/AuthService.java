@@ -41,6 +41,7 @@ public class AuthService {
         if (!passwordEncoder.matches(request.password(), user.getPasswordHash())) {
             throw new BadCredentialsException("Invalid email or password");
         }
+        requireEnabled(user);
         return response(user);
     }
 
@@ -51,7 +52,15 @@ public class AuthService {
                 users.save(new AppUser(normalizedEmail,
                         passwordEncoder.encode(UUID.randomUUID().toString()),
                         displayName == null || displayName.isBlank() ? normalizedEmail : displayName)));
+        requireEnabled(user);
         return response(user);
+    }
+
+    /** Checked only after the password matched, so the status is not revealed to anyone without credentials. */
+    private void requireEnabled(AppUser user) {
+        if (!user.isEnabled()) {
+            throw new ForbiddenException("This account has been disabled");
+        }
     }
 
     private AuthResponse response(AppUser user) {

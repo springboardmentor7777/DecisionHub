@@ -25,11 +25,13 @@ public class BoardService {
     private final OptionRatingRepository ratings;
     private final CommunityRepository communities;
     private final CommunityMembershipRepository memberships;
+    private final ReportService reports;
 
     public BoardService(DecisionBoardRepository boards, BoardVoteRepository votes,
                         BoardCommentRepository comments, UserRepository users,
                         ComparisonCriterionRepository criteria, OptionRatingRepository ratings,
-                        CommunityRepository communities, CommunityMembershipRepository memberships) {
+                        CommunityRepository communities, CommunityMembershipRepository memberships,
+                        ReportService reports) {
         this.boards = boards;
         this.votes = votes;
         this.comments = comments;
@@ -38,6 +40,7 @@ public class BoardService {
         this.ratings = ratings;
         this.communities = communities;
         this.memberships = memberships;
+        this.reports = reports;
     }
 
     /** Public boards, newest first. All filters are optional and can be combined. */
@@ -93,6 +96,7 @@ public class BoardService {
     @Transactional
     public void delete(Long id, String email) {
         removeBoard(ownedBoard(id, email));
+        reports.closeForRemovedBoard(id, email); // no open report may point at a board that no longer exists
     }
 
     /** Deletes a board with its comments and votes. The caller must already have checked permissions. */

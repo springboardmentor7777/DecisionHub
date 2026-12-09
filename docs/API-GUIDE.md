@@ -350,13 +350,18 @@ Each community in a response includes `memberCount` and `member`, which is `true
 
 - **Profile:** `GET` and `PUT /api/users/me`; update the password with `PUT /api/users/me/password`.
 - **Administration** (administrators only):
-  - `GET /api/admin/users` lists accounts. Optional filters: `?role=USER|MODERATOR|ADMIN` and `?q=` (matches name or email).
+  - `GET /api/admin/users` lists accounts, including an `enabled` flag. Optional filters: `?role=USER|MODERATOR|ADMIN` and `?q=` (matches name or email).
+  - `PATCH /api/admin/users/{id}/status` with `{"enabled":false}` disables an account and `{"enabled":true}` enables it again. A disabled user cannot log in (`403`, "This account has been disabled") and any token issued earlier stops working (`401`). An administrator cannot disable their own account (`409`), and the last active administrator can never be disabled. The change is audited as `USER_DISABLED` or `USER_ENABLED`.
   - `PATCH /api/admin/users/{id}/role` with `{"role":"USER"}`, `{"role":"MODERATOR"}`, or `{"role":"ADMIN"}` changes an account's role. An administrator cannot change their own role (`409`), and the last administrator can never be demoted. The user is notified of the change.
-  - `GET /api/admin/audit-logs` returns the 100 most recent audited actions (role changes and content removals).
+  - `GET /api/admin/audit-logs` returns the 100 most recent audited actions (role changes, account status changes, content removals and report decisions).
 - **Moderation** (moderators and administrators; only content on public boards is visible to moderators):
   - `GET /api/moderation/comments` lists the 50 most recent comments on public boards.
   - `DELETE /api/moderation/comments/{id}` removes a comment (and its replies). The author is notified.
   - `DELETE /api/moderation/boards/{id}` removes a public board with its votes and comments. The owner is notified.
+  - `GET /api/moderation/reports` lists user reports, newest first, at most 100. Optional filter: `?status=PENDING|RESOLVED|DISMISSED`.
+  - `PATCH /api/moderation/reports/{id}` with `{"status":"RESOLVED"}` or `{"status":"DISMISSED"}` (and an optional `"note"`) records the decision. A report can only be reviewed once (`409`). The reporter is notified.
+  - Removing a comment or board with the endpoints above, or the owner deleting their own board, automatically closes the open reports about it as `RESOLVED`.
+- **Reports** (any signed-in user): `POST /api/reports` with `{"targetType":"COMMENT"|"BOARD","targetId":12,"reason":"SPAM|HARASSMENT|INAPPROPRIATE|MISINFORMATION|OTHER","details":"optional text"}` reports a comment or a board. Only content on public boards can be reported (anything else returns `404`). You cannot report your own content (`400`) and can report each item only once (`409`). Moderators see the report in `GET /api/moderation/reports`.
 - **Communities:** see [section 6](#6-communities).
 - **Notifications:** `GET /api/notifications` and `PATCH /api/notifications/{id}/read` require authentication.
 - **Dashboard:** `GET /api/analytics/dashboard` requires authentication.

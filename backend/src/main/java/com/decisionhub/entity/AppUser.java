@@ -29,6 +29,13 @@ public class AppUser {
     @Column(length = 500)
     private String interests;
 
+    /**
+     * Disabled accounts cannot log in and their existing tokens stop working. The column default
+     * keeps every existing row enabled when Hibernate adds the column to a populated table.
+     */
+    @Column(nullable = false, columnDefinition = "boolean default true")
+    private boolean enabled = true;
+
     @Column(nullable = false, updatable = false)
     private Instant createdAt = Instant.now();
 
@@ -48,6 +55,8 @@ public class AppUser {
     public String getBio() { return bio; }
     public String getInterests() { return interests; }
     public Instant getCreatedAt() { return createdAt; }
+    public boolean isEnabled() { return enabled; }
+    public void setEnabled(boolean enabled) { this.enabled = enabled; }
     public void setDisplayName(String displayName) { this.displayName = displayName; }
     public void setRole(Role role) { this.role = role; }
     public void setBio(String bio) { this.bio = bio; }

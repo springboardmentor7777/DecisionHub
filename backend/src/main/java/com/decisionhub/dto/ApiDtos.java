@@ -26,7 +26,10 @@ public final class ApiDtos {
                                   String bio, String interests, Instant createdAt) {}
     public record UserRoleUpdateRequest(@NotNull Role role) {}
     public record UserRoleResponse(Long id, String email, Role role) {}
-    public record AdminUserResponse(Long id, String email, String displayName, Role role, Instant createdAt) {}
+    public record AdminUserResponse(Long id, String email, String displayName, Role role, boolean enabled,
+                                    Instant createdAt) {}
+    public record UserStatusRequest(@NotNull Boolean enabled) {}
+    public record UserStatusResponse(Long id, String email, boolean enabled) {}
     public record AuditLogResponse(Long id, String actorEmail, String action, String targetType,
                                    Long targetId, String details, Instant createdAt) {}
     public record ModerationCommentResponse(Long id, Long boardId, String boardTitle, Long parentId,
@@ -104,6 +107,16 @@ public final class ApiDtos {
                                    List<CriterionScore> breakdown) {}
     public record ComparisonResponse(Long boardId, boolean complete, List<CriterionResponse> criteria,
                                      List<OptionComparison> options) {}
+    // ---- content reports ----
+    public record CreateReportRequest(@NotNull ReportTargetType targetType, @NotNull Long targetId,
+                                      @NotNull ReportReason reason, @Size(max = 1000) String details) {}
+    /** status must be RESOLVED or DISMISSED. */
+    public record ReportDecisionRequest(@NotNull ReportStatus status, @Size(max = 500) String note) {}
+    /** boardId is the board the content is on (or the board itself); targetSummary is a snapshot kept after removal. */
+    public record ReportResponse(Long id, ReportTargetType targetType, Long targetId, Long boardId,
+                                 String targetSummary, ReportReason reason, String details,
+                                 ReportStatus status, Long reporterId, String reporterName,
+                                 Instant createdAt, String reviewedBy, Instant reviewedAt, String reviewNote) {}
     public record NotificationResponse(Long id, String message, String link, boolean read, Instant createdAt) {}
 
     public record DashboardResponse(long activeDecisions, long votesCast, long communityMemberships,

@@ -9,6 +9,7 @@ import com.decisionhub.entity.UserNotification;
 import com.decisionhub.repository.BoardCommentRepository;
 import com.decisionhub.repository.DecisionBoardRepository;
 import com.decisionhub.repository.UserNotificationRepository;
+import java.util.ArrayList;
 import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -24,15 +25,17 @@ public class ModerationService {
     private final BoardService boardService;
     private final AuditService audit;
     private final UserNotificationRepository notifications;
+    private final ReportService reports;
 
     public ModerationService(BoardCommentRepository comments, DecisionBoardRepository boards,
                              BoardService boardService, AuditService audit,
-                             UserNotificationRepository notifications) {
+                             UserNotificationRepository notifications, ReportService reports) {
         this.comments = comments;
         this.boards = boards;
         this.boardService = boardService;
         this.audit = audit;
         this.notifications = notifications;
+        this.reports = reports;
     }
 
     @Transactional(readOnly = true)
@@ -54,6 +57,8 @@ public class ModerationService {
         String boardTitle = comment.getBoard().getTitle();
         AppUser author = comment.getAuthor();
         BoardComment parent = comment.getParent();
+        List<Long> removedIds = new ArrayList<>(List.of(comment.getId()));
+        comment.getReplies().forEach(reply -> removedIds.add(reply.getId()));
 
         if (parent != null) {
             parent.getReplies().remove(comment); // orphan removal deletes the reply
@@ -66,6 +71,7 @@ public class ModerationService {
                 "/boards/" + boardId));
         audit.record(moderatorEmail, "COMMENT_REMOVED", "COMMENT", id,
                 "Board " + boardId + ", author " + author.getEmail());
+        reports.closeForRemovedComments(removedIds, moderatorEmail);
     }
 
     @Transactional
@@ -82,6 +88,7 @@ public class ModerationService {
                 "A moderator removed your decision \"" + shorten(title, 150) + "\"", null));
         audit.record(moderatorEmail, "BOARD_REMOVED", "BOARD", id,
                 "\"" + shorten(title, 150) + "\" by " + owner.getEmail());
+        reports.closeForRemovedBoard(id, moderatorEmail);
     }
 
     private static String shorten(String text, int max) {

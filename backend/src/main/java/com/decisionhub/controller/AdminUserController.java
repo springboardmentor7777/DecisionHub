@@ -4,6 +4,8 @@ import com.decisionhub.dto.ApiDtos.AdminUserResponse;
 import com.decisionhub.dto.ApiDtos.AuditLogResponse;
 import com.decisionhub.dto.ApiDtos.UserRoleResponse;
 import com.decisionhub.dto.ApiDtos.UserRoleUpdateRequest;
+import com.decisionhub.dto.ApiDtos.UserStatusRequest;
+import com.decisionhub.dto.ApiDtos.UserStatusResponse;
 import com.decisionhub.entity.Role;
 import com.decisionhub.service.AuditService;
 import com.decisionhub.service.UserManagementService;
@@ -53,6 +55,15 @@ public class AdminUserController {
                                        @Valid @RequestBody UserRoleUpdateRequest request,
                                        @AuthenticationPrincipal UserDetails admin) {
         return userManagement.updateRole(admin.getUsername(), id, request.role());
+    }
+
+    /** Body: {"enabled": false} disables the account, {"enabled": true} enables it again. */
+    @PatchMapping("/users/{id}/status")
+    @PreAuthorize("hasRole('ADMIN')")
+    public UserStatusResponse updateStatus(@PathVariable long id,
+                                           @Valid @RequestBody UserStatusRequest request,
+                                           @AuthenticationPrincipal UserDetails admin) {
+        return userManagement.updateStatus(admin.getUsername(), id, request.enabled());
     }
 
     @GetMapping("/audit-logs")

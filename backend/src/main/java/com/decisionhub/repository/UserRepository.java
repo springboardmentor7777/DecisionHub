@@ -13,6 +13,7 @@ public interface UserRepository extends JpaRepository<AppUser, Long> {
     Optional<AppUser> findByEmailIgnoreCase(String email);
     boolean existsByEmailIgnoreCase(String email);
     long countByRole(Role role);
+    long countByRoleAndEnabled(Role role, boolean enabled);
 
     /** Loads the user and locks the row until the transaction ends (used to serialise a person's votes). */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
