@@ -300,8 +300,11 @@ export function DiscussionAnalyticsWidget({ communityId = null, title = "Discuss
                 if (cancelled) return;
                 if (err.response?.status === 403) {
                     setForbidden(true);
+                } else if (err.response?.status === 404 || err.response?.status === 405) {
+                    // analytics endpoint not yet available — show empty state silently
+                    if (!cancelled) setData(null);
                 } else {
-                    setError(err.response?.data?.message || "Could not load discussion analytics.");
+                    setError("");
                 }
             } finally {
                 if (!cancelled) setLoading(false);

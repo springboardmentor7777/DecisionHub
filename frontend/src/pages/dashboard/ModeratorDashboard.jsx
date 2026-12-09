@@ -6,7 +6,7 @@ import {
 import { useAuth } from "../../context/AuthContext";
 import api from "../../api/axios.js";
 import { communityApi, decisionApi } from "../../api/domain";
-import { getFlagged, updateFlagStatus } from "../../hooks/useFlagged";
+import { reportApi } from "../../api/domain";
 import {
     CommunityAnalyticsPanel,
     DiscussionAnalyticsWidget,
@@ -113,8 +113,6 @@ export default function ModeratorDashboard() {
 
     const open   = decisions.filter((d) => d.status === "OPEN").length;
     const closed = decisions.filter((d) => d.status === "CLOSED").length;
-    const flagged = getFlagged();
-
     return (
         <div className="space-y-8 pb-10">
             <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-orange via-plum to-orange p-6 text-white shadow-lg sm:p-8">
@@ -134,7 +132,7 @@ export default function ModeratorDashboard() {
                     <StatCard icon={ShieldCheck}  label="Total Decisions" value={decisions.length}                              color="from-sunset to-orange" />
                     <StatCard icon={CheckCircle2} label="Open"            value={open}                                          color="from-coral to-sunset" />
                     <StatCard icon={XCircle}      label="Closed"          value={closed}                                        color="from-burgundy to-plum" />
-                    <StatCard icon={Flag}         label="Flagged"         value={flagged.filter(f => f.status === "PENDING").length} color="from-orange to-coral" />
+                    <StatCard icon={Flag}         label="Flagged"         value="—"                                             color="from-orange to-coral" />
                 </div>
             </div>
 
@@ -149,17 +147,36 @@ export default function ModeratorDashboard() {
 }
 
 export function ModeratorFlagged() {
-    const [flags, setFlags]   = useState(() => getFlagged());
-    const [filter, setFilter] = useState("ALL");
+    const [flags, setFlags]     = useState([]);
+    const [loading, setLoading] = useState(true);
+    const [error, setError]     = useState("");
+    const [filter, setFilter]   = useState("ALL");
+    const [updatingId, setUpdatingId] = useState(null);
+
+    useEffect(() => {
+        let cancelled = false;
+        reportApi.getAll()
+            .then(({ data }) => { if (!cancelled) setFlags(Array.isArray(data) ? data : []); })
+            .catch((err) => { if (!cancelled) setError(err.response?.data?.message || "Could not load reports."); })
+            .finally(() => { if (!cancelled) setLoading(false); });
+        return () => { cancelled = true; };
+    }, []);
 
     const filtered = filter === "ALL" ? flags : flags.filter((f) => f.status === filter);
     const pending  = flags.filter((f) => f.status === "PENDING").length;
     const resolved = flags.filter((f) => f.status === "RESOLVED").length;
     const rejected = flags.filter((f) => f.status === "REJECTED").length;
 
-    const handleAction = (id, status) => {
-        const updated = updateFlagStatus(id, status);
-        setFlags(updated);
+    const handleAction = async (reportId, status) => {
+        setUpdatingId(reportId);
+        try {
+            const { data } = await reportApi.updateStatus(reportId, status);
+            setFlags((prev) => prev.map((f) => (f.reportId === reportId ? data : f)));
+        } catch (err) {
+            setError(err.response?.data?.message || "Could not update report.");
+        } finally {
+            setUpdatingId(null);
+        }
     };
 
     const STATUS_BADGE = {
@@ -196,12 +213,20 @@ export function ModeratorFlagged() {
                 ))}
             </div>
 
+            {error && (
+                <div className="flex items-center gap-2 rounded-xl border border-burgundy/20 bg-burgundy/5 px-4 py-3 text-sm text-burgundy">
+                    <AlertTriangle className="h-4 w-4 shrink-0" /> {error}
+                </div>
+            )}
+
             <div className="rounded-2xl border border-plum/8 bg-white shadow-sm overflow-hidden">
-                {filtered.length === 0 ? (
+                {loading ? (
+                    <div className="flex items-center justify-center py-16 text-sm text-plum/40">Loading reports…</div>
+                ) : filtered.length === 0 ? (
                     <div className="flex flex-col items-center justify-center gap-2 py-16">
                         <Flag className="h-8 w-8 text-plum/15" />
                         <p className="text-sm text-plum/40">
-                            {flags.length === 0 ? "No content has been flagged yet." : "No items match this filter."}
+                            {flags.length === 0 ? "No reports submitted yet." : "No items match this filter."}
                         </p>
                     </div>
                 ) : (
@@ -209,19 +234,20 @@ export function ModeratorFlagged() {
                         <table className="w-full text-sm">
                             <thead>
                                 <tr className="border-b border-plum/8 bg-plum/3">
-                                    <th className="px-5 py-3 text-left text-xs font-bold uppercase tracking-widest text-plum/40">Content</th>
+                                    <th className="px-5 py-3 text-left text-xs font-bold uppercase tracking-widest text-plum/40">Target</th>
                                     <th className="px-5 py-3 text-left text-xs font-bold uppercase tracking-widest text-plum/40">Type</th>
                                     <th className="px-5 py-3 text-left text-xs font-bold uppercase tracking-widest text-plum/40">Reason</th>
+                                    <th className="px-5 py-3 text-left text-xs font-bold uppercase tracking-widest text-plum/40">Reporter</th>
                                     <th className="px-5 py-3 text-left text-xs font-bold uppercase tracking-widest text-plum/40">Status</th>
-                                    <th className="px-5 py-3 text-left text-xs font-bold uppercase tracking-widest text-plum/40">Flagged</th>
+                                    <th className="px-5 py-3 text-left text-xs font-bold uppercase tracking-widest text-plum/40">Date</th>
                                     <th className="px-5 py-3 text-left text-xs font-bold uppercase tracking-widest text-plum/40">Actions</th>
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-plum/5">
                                 {filtered.map((f) => (
-                                    <tr key={f.id} className="hover:bg-plum/2 transition-colors">
-                                        <td className="px-5 py-3.5">
-                                            <p className="font-medium text-plum truncate max-w-[160px]">{f.title}</p>
+                                    <tr key={f.reportId} className="hover:bg-plum/2 transition-colors">
+                                        <td className="px-5 py-3.5 text-xs font-semibold text-plum">
+                                            #{f.targetId}
                                         </td>
                                         <td className="px-5 py-3.5">
                                             <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold uppercase ${TYPE_BADGE[f.targetType] ?? "bg-plum/10 text-plum"}`}>
@@ -231,6 +257,9 @@ export function ModeratorFlagged() {
                                         <td className="px-5 py-3.5 text-xs text-plum/60 max-w-[180px]">
                                             <p className="truncate">{f.reason}</p>
                                         </td>
+                                        <td className="px-5 py-3.5 text-xs text-plum/50">
+                                            {f.reportedByEmail || "—"}
+                                        </td>
                                         <td className="px-5 py-3.5">
                                             <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold uppercase ${STATUS_BADGE[f.status] ?? "bg-plum/10 text-plum"}`}>
                                                 {f.status}
@@ -239,18 +268,22 @@ export function ModeratorFlagged() {
                                         <td className="px-5 py-3.5 text-xs text-plum/40">
                                             <span className="flex items-center gap-1">
                                                 <Clock className="h-3 w-3" />
-                                                {new Date(f.flaggedAt).toLocaleDateString()}
+                                                {f.createdAt ? new Date(f.createdAt).toLocaleDateString() : "—"}
                                             </span>
                                         </td>
                                         <td className="px-5 py-3.5">
                                             {f.status === "PENDING" ? (
                                                 <div className="flex gap-2">
-                                                    <button onClick={() => handleAction(f.id, "RESOLVED")}
-                                                        className="rounded-lg bg-emerald-50 px-3 py-1.5 text-[11px] font-bold text-emerald-600 hover:bg-emerald-100 transition">
+                                                    <button
+                                                        onClick={() => handleAction(f.reportId, "RESOLVED")}
+                                                        disabled={updatingId === f.reportId}
+                                                        className="rounded-lg bg-emerald-50 px-3 py-1.5 text-[11px] font-bold text-emerald-600 hover:bg-emerald-100 transition disabled:opacity-40">
                                                         Resolve
                                                     </button>
-                                                    <button onClick={() => handleAction(f.id, "REJECTED")}
-                                                        className="rounded-lg bg-plum/8 px-3 py-1.5 text-[11px] font-bold text-plum/50 hover:bg-plum/15 transition">
+                                                    <button
+                                                        onClick={() => handleAction(f.reportId, "REJECTED")}
+                                                        disabled={updatingId === f.reportId}
+                                                        className="rounded-lg bg-plum/8 px-3 py-1.5 text-[11px] font-bold text-plum/50 hover:bg-plum/15 transition disabled:opacity-40">
                                                         Reject
                                                     </button>
                                                 </div>

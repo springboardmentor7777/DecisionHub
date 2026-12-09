@@ -2,8 +2,7 @@
 import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import { Plus, Clock, Search, Flag, Pencil, Trash2 } from "lucide-react";
-import { decisionApi, optionApi } from "../../api/domain";
-import { flagContent } from "../../hooks/useFlagged";
+import { decisionApi, optionApi, reportApi } from "../../api/domain";
 
 const STATUS_STYLES = {
     active: "bg-sunset/10 text-sunset",
@@ -26,20 +25,23 @@ function BoardCard({ board, onDelete }) {
     const [flagged, setFlagged] = useState(false);
     const [showModal, setShowModal] = useState(false);
     const [reason, setReason] = useState("");
+    const [submitting, setSubmitting] = useState(false);
+    const [flagError, setFlagError] = useState("");
 
-    const handleFlag = () => {
-        if (!reason.trim()) return;
-
-        const ok = flagContent({
-            targetType: "BOARD",
-            targetId: id,
-            title,
-            reason: reason.trim(),
-        });
-
-        setFlagged(ok);
-        setShowModal(false);
-        setReason("");
+    const handleFlag = async () => {
+        if (!reason.trim() || submitting) return;
+        setSubmitting(true);
+        setFlagError("");
+        try {
+            await reportApi.create("DECISION", id, reason.trim());
+            setFlagged(true);
+            setShowModal(false);
+            setReason("");
+        } catch (err) {
+            setFlagError(err.response?.data?.message || "Failed to submit report.");
+        } finally {
+            setSubmitting(false);
+        }
     };
 
     const handleDelete = () => {
@@ -88,12 +90,15 @@ function BoardCard({ board, onDelete }) {
                                 Cancel
                             </button>
 
+                            {flagError && (
+                                <p className="w-full text-xs text-red-600">{flagError}</p>
+                            )}
                             <button
                                 onClick={handleFlag}
-                                disabled={!reason.trim()}
+                                disabled={!reason.trim() || submitting}
                                 className="flex-1 rounded-xl bg-burgundy py-2.5 text-sm font-semibold text-white hover:brightness-110 disabled:opacity-40"
                             >
-                                Submit Flag
+                                {submitting ? "Submitting..." : "Submit Report"}
                             </button>
                         </div>
                     </div>

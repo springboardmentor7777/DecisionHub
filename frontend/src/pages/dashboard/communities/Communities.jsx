@@ -53,8 +53,6 @@ export default function Communities() {
                 if (cancelled) return;
 
                 setCommunities(formattedCommunities);
-
-                // Fetch membership information for each community
                 const memberResults = await Promise.all(
                     formattedCommunities.map(async (community) => {
                         try {
@@ -105,8 +103,6 @@ export default function Communities() {
             cancelled = true;
         };
     }, [selectedCategory]);
-
-    // Check whether the current user has joined
     const isUserJoined = (members = []) => {
         return members.some((member) => {
             const sameId =
@@ -121,7 +117,6 @@ export default function Communities() {
         });
     };
 
-    // Join or leave a community through backend
     const toggleJoin = async (id) => {
         if (joiningIds.includes(id)) return;
 
@@ -138,7 +133,6 @@ export default function Communities() {
                 await communityApi.join(id);
             }
 
-            // Refresh membership information after the action
             const response = await communityApi.getMembers(id);
 
             setMembersByCommunity((previous) => ({
@@ -157,7 +151,6 @@ export default function Communities() {
         }
     };
 
-    // Search communities locally
     const filteredCommunities = communities.filter((community) => {
         const searchText = search.toLowerCase();
 
@@ -169,7 +162,6 @@ export default function Communities() {
 
     return (
         <div className="space-y-6">
-            {/* Page Header */}
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                 <div>
                     <h1 className="text-2xl font-bold text-plum sm:text-3xl">
@@ -190,7 +182,6 @@ export default function Communities() {
                 </Link>
             </div>
 
-            {/* Search */}
             <div className="relative">
                 <Search
                     size={19}
@@ -206,7 +197,6 @@ export default function Communities() {
                 />
             </div>
 
-            {/* Categories */}
             <div>
                 <h2 className="mb-3 text-sm font-semibold text-plum">
                     Explore Categories
@@ -229,14 +219,12 @@ export default function Communities() {
                 </div>
             </div>
 
-            {/* Error Message */}
             {error && (
                 <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
                     {error}
                 </div>
             )}
 
-            {/* Community Count */}
             <div className="flex items-center justify-between">
                 <h2 className="text-lg font-bold text-plum">
                     Discover Communities
@@ -247,7 +235,6 @@ export default function Communities() {
                 </span>
             </div>
 
-            {/* Loading State */}
             {loading ? (
                 <div className="rounded-2xl border border-plum/10 bg-white p-10 text-center">
                     <p className="text-sm text-plum/60">
@@ -321,7 +308,6 @@ export default function Communities() {
                     })}
                 </div>
             ) : (
-                /* Empty State */
                 <div className="rounded-2xl border border-dashed border-plum/20 bg-white p-10 text-center">
                     <Users
                         className="mx-auto mb-3 text-plum/30"

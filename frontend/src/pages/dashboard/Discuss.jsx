@@ -1,10 +1,8 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import { Plus, MessageSquare, Clock, Tag, Flag } from "lucide-react";
-import { flagContent } from "../../hooks/useFlagged";
+import { discussionApi, reportApi } from "../../api/domain";
 import { DiscussionAnalyticsWidget } from "../../components/dashboard/AnalyticsWidgets.jsx";
-
-const loadDiscussions = () => { try { return JSON.parse(localStorage.getItem("dh_discussions")) ?? []; } catch { return []; } };
 
 const CATEGORY_COLORS = {
     Tech: "bg-sunset/10 text-sunset",
@@ -21,13 +19,23 @@ function DiscussionCard({ id, title, body, category, tags, replies, createdAt })
     const [flagged, setFlagged] = useState(false);
     const [showModal, setShowModal] = useState(false);
     const [reason, setReason] = useState("");
+    const [submitting, setSubmitting] = useState(false);
+    const [flagError, setFlagError] = useState("");
 
-    const handleFlag = () => {
-        if (!reason.trim()) return;
-        const ok = flagContent({ targetType: "DISCUSSION", targetId: id, title, reason: reason.trim() });
-        setFlagged(ok);
-        setShowModal(false);
-        setReason("");
+    const handleFlag = async () => {
+        if (!reason.trim() || submitting) return;
+        setSubmitting(true);
+        setFlagError("");
+        try {
+            await reportApi.create("DISCUSSION", id, reason.trim());
+            setFlagged(true);
+            setShowModal(false);
+            setReason("");
+        } catch (err) {
+            setFlagError(err.response?.data?.message || "Failed to submit report.");
+        } finally {
+            setSubmitting(false);
+        }
     };
 
     return (
@@ -46,7 +54,12 @@ function DiscussionCard({ id, title, body, category, tags, replies, createdAt })
                         />
                         <div className="mt-4 flex gap-2">
                             <button onClick={() => setShowModal(false)} className="flex-1 rounded-xl border border-plum/10 py-2.5 text-sm font-medium text-plum/60 hover:bg-plum/5">Cancel</button>
-                            <button onClick={handleFlag} disabled={!reason.trim()} className="flex-1 rounded-xl bg-burgundy py-2.5 text-sm font-semibold text-white disabled:opacity-40 hover:brightness-110">Submit Flag</button>
+                        {flagError && (
+                                <p className="text-xs text-red-600">{flagError}</p>
+                            )}
+                            <button onClick={handleFlag} disabled={!reason.trim() || submitting} className="flex-1 rounded-xl bg-burgundy py-2.5 text-sm font-semibold text-white disabled:opacity-40 hover:brightness-110">
+                                {submitting ? "Submitting..." : "Submit Report"}
+                            </button>
                         </div>
                     </div>
                 </div>
@@ -90,8 +103,16 @@ function DiscussionCard({ id, title, body, category, tags, replies, createdAt })
 }
 
 export default function Discuss() {
-    const [discussions] = useState(loadDiscussions);
+    const [discussions, setDiscussions] = useState([]);
+    const [loading, setLoading] = useState(true);
     const [filter, setFilter] = useState("All");
+
+    useEffect(() => {
+        discussionApi.getAll()
+            .then(({ data }) => setDiscussions(Array.isArray(data) ? data : []))
+            .catch(() => {})
+            .finally(() => setLoading(false));
+    }, []);
 
     const categories = ["All", ...new Set(discussions.map((d) => d.category))];
     const filtered = filter === "All" ? discussions : discussions.filter((d) => d.category === filter);
@@ -101,7 +122,9 @@ export default function Discuss() {
             <div className="flex items-center justify-between">
                 <div>
                     <h1 className="text-2xl font-extrabold text-plum">Discussions</h1>
-                    <p className="mt-1 text-sm text-plum/50">{discussions.length} discussion{discussions.length !== 1 ? "s" : ""} started</p>
+                    <p className="mt-1 text-sm text-plum/50">
+                        {loading ? "Loading..." : `${discussions.length} discussion${discussions.length !== 1 ? "s" : ""} started`}
+                    </p>
                 </div>
                 <Link to="/dashboard/discuss/new"
                     className="flex items-center gap-2 rounded-xl bg-gradient-to-r from-burgundy to-plum px-4 py-2.5 text-sm font-semibold text-white shadow-md shadow-plum/20 transition hover:brightness-110">

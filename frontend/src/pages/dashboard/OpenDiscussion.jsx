@@ -1,10 +1,7 @@
-﻿import { useState } from "react";
+import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { ChevronLeft, CheckCircle2, Tag, X } from "lucide-react";
-
-const KEY = "dh_discussions";
-const load = () => { try { return JSON.parse(localStorage.getItem(KEY)) ?? []; } catch { return []; } };
-const persist = (d) => localStorage.setItem(KEY, JSON.stringify(d));
+import { discussionApi } from "../../api/domain";
 
 const CATEGORIES  = ["Tech", "Social", "Work", "Lifestyle", "Education", "Finance", "Health", "Other"];
 const TAG_SUGGESTIONS = ["advice", "opinion", "help", "career", "tools", "team", "productivity", "learning"];
@@ -41,23 +38,28 @@ export default function OpenDiscussion() {
         return Object.keys(e).length === 0;
     };
 
-    const handleSubmit = (e) => {
+    const [submitting, setSubmitting] = useState(false);
+    const [apiError, setApiError] = useState("");
+
+    const handleSubmit = async (e) => {
         e.preventDefault();
-        if (!validate()) return;
-        const item = {
-            id: Date.now(),
-            title: form.title,
-            body: form.body,
-            category: form.category,
-            tags: form.tags,
-            replies: 0,
-            createdAt: new Date().toISOString(),
-            // TODO: replace with real userId from backend
-        };
-        const updated = [item, ...load()];
-        persist(updated);
-        setSavedItem(item);
-        setSubmitted(true);
+        if (!validate() || submitting) return;
+        setSubmitting(true);
+        setApiError("");
+        try {
+            const { data } = await discussionApi.create({
+                title: form.title.trim(),
+                body: form.body.trim(),
+                category: form.category,
+                tags: form.tags,
+            });
+            setSavedItem(data);
+            setSubmitted(true);
+        } catch (err) {
+            setApiError(err.response?.data?.message || err.message || "Something went wrong.");
+        } finally {
+            setSubmitting(false);
+        }
     };
 
     if (submitted) return (
@@ -71,7 +73,7 @@ export default function OpenDiscussion() {
             </p>
             <div className="mt-8 flex flex-wrap justify-center gap-3">
                 <button
-                    onClick={() => { setSubmitted(false); setForm({ title: "", body: "", category: "", tags: [] }); setErrors({}); setTagInput(""); }}
+                    onClick={() => { setSubmitted(false); setForm({ title: "", body: "", category: "", tags: [] }); setErrors({}); setTagInput(""); setApiError(""); }}
                     className="rounded-xl border border-plum/12 bg-white px-5 py-2.5 text-sm font-semibold text-plum transition hover:border-plum/25">
                     Start Another
                 </button>
@@ -184,14 +186,18 @@ export default function OpenDiscussion() {
                     </div>
                 </div>
 
+                {apiError && (
+                    <div className="rounded-xl border border-coral/20 bg-coral/5 p-4 text-sm text-coral">{apiError}</div>
+                )}
+
                 <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-                    <button type="button" onClick={() => navigate("/dashboard")}
-                        className="rounded-xl border border-plum/12 bg-white px-6 py-3 text-sm font-semibold text-plum transition hover:border-plum/25">
+                    <button type="button" onClick={() => navigate("/dashboard")} disabled={submitting}
+                        className="rounded-xl border border-plum/12 bg-white px-6 py-3 text-sm font-semibold text-plum transition hover:border-plum/25 disabled:opacity-50">
                         Cancel
                     </button>
-                    <button type="submit"
-                        className="rounded-xl bg-gradient-to-r from-burgundy to-plum px-6 py-3 text-sm font-semibold text-white shadow-lg shadow-plum/20 transition hover:brightness-110 active:scale-[0.99]">
-                        Post Discussion 💬
+                    <button type="submit" disabled={submitting}
+                        className="rounded-xl bg-gradient-to-r from-burgundy to-plum px-6 py-3 text-sm font-semibold text-white shadow-lg shadow-plum/20 transition hover:brightness-110 active:scale-[0.99] disabled:opacity-60 disabled:cursor-not-allowed">
+                        {submitting ? "Posting..." : "Post Discussion 💬"}
                     </button>
                 </div>
             </form>

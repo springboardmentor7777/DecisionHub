@@ -17,6 +17,7 @@ import {
     communityApi,
     comparisonApi,
     decisionApi,
+    discussionApi,
     optionApi,
 } from "../../api/domain";
 
@@ -25,15 +26,6 @@ ChartJS.register(
     CategoryScale, LinearScale, BarElement,
     PointElement, LineElement, Filler
 );
-
-// localStorage helper for discussions
-const loadKey = (key) => {
-    try {
-        return JSON.parse(localStorage.getItem(key)) ?? [];
-    } catch {
-        return [];
-    }
-};
 
 // Quick Actions
 const QUICK_ACTIONS = [
@@ -214,9 +206,7 @@ export default function UserDashboard() {
     const [loadingData, setLoadingData] = useState(true);
     const [dataError, setDataError] = useState("");
 
-    const [discussions] = useState(() =>
-        loadKey("dh_discussions")
-    );
+    const [discussions, setDiscussions] = useState([]);
 
     // Fetch dashboard data from backend
     useEffect(() => {
@@ -231,10 +221,12 @@ export default function UserDashboard() {
                     decisionsResponse,
                     comparisonsResponse,
                     communitiesResponse,
+                    discussionsResponse,
                 ] = await Promise.all([
                     decisionApi.getAll(),
                     comparisonApi.getAll(),
                     communityApi.getAll(),
+                    discussionApi.getAll(),
                 ]);
 
                 const decisions = Array.isArray(decisionsResponse.data)
@@ -247,6 +239,10 @@ export default function UserDashboard() {
 
                 const communityList = Array.isArray(communitiesResponse.data)
                     ? communitiesResponse.data
+                    : [];
+
+                const discussionList = Array.isArray(discussionsResponse.data)
+                    ? discussionsResponse.data
                     : [];
 
                 // Fetch options for each decision
@@ -298,6 +294,7 @@ export default function UserDashboard() {
                 setPolls(decisions);
                 setComparisons(comparisonList);
                 setCommunities(communityList);
+                setDiscussions(discussionList);
             } catch (error) {
                 if (!active) return;
 

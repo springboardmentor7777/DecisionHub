@@ -139,6 +139,24 @@ export const comparisonApi = {
     api.delete(`/api/comparisons/${id}`),
 };
 
+// ── Discussions ─────────────────────────────────────────────────────────────
+
+export const discussionApi = {
+  // Create a discussion
+  create: (payload) =>
+    api.post("/api/discussions", payload),
+
+  // Get all discussions (optional ?category=Tech)
+  getAll: (category) =>
+    api.get("/api/discussions", {
+      params: category && category !== "All" ? { category } : {},
+    }),
+
+  // Get discussion by ID
+  getById: (id) =>
+    api.get(`/api/discussions/${id}`),
+};
+
 // ── Comments ─────────────────────────────────────────────────────────────────
 
 export const commentApi = {
