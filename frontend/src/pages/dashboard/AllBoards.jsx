@@ -1,8 +1,8 @@
-
 import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import { Plus, Clock, Search, Flag, Pencil, Trash2 } from "lucide-react";
-import { decisionApi, optionApi, reportApi } from "../../api/domain";
+import { decisionApi, optionApi } from "../../api/domain";
+import ReportModal from "../../components/ReportModal";
 
 const STATUS_STYLES = {
     active: "bg-sunset/10 text-sunset",
@@ -24,25 +24,6 @@ function BoardCard({ board, onDelete }) {
 
     const [flagged, setFlagged] = useState(false);
     const [showModal, setShowModal] = useState(false);
-    const [reason, setReason] = useState("");
-    const [submitting, setSubmitting] = useState(false);
-    const [flagError, setFlagError] = useState("");
-
-    const handleFlag = async () => {
-        if (!reason.trim() || submitting) return;
-        setSubmitting(true);
-        setFlagError("");
-        try {
-            await reportApi.create("DECISION", id, reason.trim());
-            setFlagged(true);
-            setShowModal(false);
-            setReason("");
-        } catch (err) {
-            setFlagError(err.response?.data?.message || "Failed to submit report.");
-        } finally {
-            setSubmitting(false);
-        }
-    };
 
     const handleDelete = () => {
         const confirmed = window.confirm(
@@ -56,54 +37,14 @@ function BoardCard({ board, onDelete }) {
 
     return (
         <div className="rounded-2xl border border-plum/8 bg-white p-5 shadow-sm transition-all hover:border-sunset/30 hover:shadow-md">
-
-            {showModal && (
-                <div
-                    className="fixed inset-0 z-50 flex items-center justify-center bg-plum/40 backdrop-blur-sm"
-                    onClick={() => setShowModal(false)}
-                >
-                    <div
-                        className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-xl"
-                        onClick={(e) => e.stopPropagation()}
-                    >
-                        <h3 className="text-base font-bold text-plum">
-                            Flag this Board
-                        </h3>
-
-                        <p className="mt-1 truncate text-xs text-plum/50">
-                            {title}
-                        </p>
-
-                        <textarea
-                            value={reason}
-                            onChange={(e) => setReason(e.target.value)}
-                            placeholder="Describe why you're flagging this..."
-                            rows={3}
-                            className="mt-4 w-full resize-none rounded-xl border border-plum/10 px-3 py-2.5 text-sm text-plum outline-none focus:border-sunset focus:ring-2 focus:ring-sunset/20"
-                        />
-
-                        <div className="mt-4 flex gap-2">
-                            <button
-                                onClick={() => setShowModal(false)}
-                                className="flex-1 rounded-xl border border-plum/10 py-2.5 text-sm font-medium text-plum/60 hover:bg-plum/5"
-                            >
-                                Cancel
-                            </button>
-
-                            {flagError && (
-                                <p className="w-full text-xs text-red-600">{flagError}</p>
-                            )}
-                            <button
-                                onClick={handleFlag}
-                                disabled={!reason.trim() || submitting}
-                                className="flex-1 rounded-xl bg-burgundy py-2.5 text-sm font-semibold text-white hover:brightness-110 disabled:opacity-40"
-                            >
-                                {submitting ? "Submitting..." : "Submit Report"}
-                            </button>
-                        </div>
-                    </div>
-                </div>
-            )}
+            <ReportModal
+                isOpen={showModal}
+                onClose={() => setShowModal(false)}
+                targetType="DECISION"
+                targetId={id}
+                targetLabel={`Board: ${title}`}
+                onSubmitted={() => setFlagged(true)}
+            />
 
             <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0 flex-1">
@@ -120,19 +61,22 @@ function BoardCard({ board, onDelete }) {
 
                 <div className="flex shrink-0 items-center gap-2">
                     <span
-                        className={`rounded-full px-2.5 py-1 text-[11px] font-semibold capitalize ${STATUS_STYLES[status] || STATUS_STYLES.active
-                            }`}
+                        className={`rounded-full px-2.5 py-1 text-[11px] font-semibold capitalize ${
+                            STATUS_STYLES[status] || STATUS_STYLES.active
+                        }`}
                     >
                         {status}
                     </span>
 
                     <button
+                        type="button"
                         onClick={() => !flagged && setShowModal(true)}
                         title={flagged ? "Already flagged" : "Flag this board"}
-                        className={`rounded-lg p-1.5 transition ${flagged
-                            ? "cursor-default text-burgundy"
-                            : "text-plum/20 hover:bg-burgundy/8 hover:text-burgundy"
-                            }`}
+                        className={`rounded-lg p-1.5 transition ${
+                            flagged
+                                ? "cursor-default text-burgundy"
+                                : "text-plum/20 hover:bg-burgundy/8 hover:text-burgundy"
+                        }`}
                     >
                         <Flag className="h-3.5 w-3.5" />
                     </button>
@@ -189,6 +133,7 @@ function BoardCard({ board, onDelete }) {
                 </Link>
 
                 <button
+                    type="button"
                     onClick={handleDelete}
                     className="flex flex-1 items-center justify-center gap-2 rounded-xl border border-red-200 py-2.5 text-sm font-semibold text-red-600 transition hover:bg-red-50"
                 >
@@ -237,6 +182,8 @@ export default function AllBoards() {
     const [boards, setBoards] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
+    const [search, setSearch] = useState("");
+    const [filter, setFilter] = useState("All");
 
     const loadBoards = async () => {
         try {
@@ -300,9 +247,6 @@ export default function AllBoards() {
         }
     };
 
-    const [search, setSearch] = useState("");
-    const [filter, setFilter] = useState("All");
-
     const categories = [
         "All",
         ...new Set(boards.map((board) => board.category).filter(Boolean)),
@@ -318,6 +262,7 @@ export default function AllBoards() {
 
         return matchCategory && matchSearch;
     });
+
     if (loading) {
         return (
             <div className="py-20 text-center text-sm text-plum/50">
@@ -331,6 +276,7 @@ export default function AllBoards() {
             <div className="space-y-4 py-10 text-center">
                 <p className="text-sm text-red-600">{error}</p>
                 <button
+                    type="button"
                     onClick={loadBoards}
                     className="rounded-xl bg-sunset px-5 py-2.5 text-sm font-semibold text-white"
                 >
@@ -400,11 +346,13 @@ export default function AllBoards() {
                             {categories.map((category) => (
                                 <button
                                     key={category}
+                                    type="button"
                                     onClick={() => setFilter(category)}
-                                    className={`rounded-full border px-3 py-1.5 text-xs font-semibold transition ${filter === category
-                                        ? "border-sunset bg-sunset/10 text-sunset"
-                                        : "border-plum/10 bg-white text-plum/60 hover:border-sunset/40 hover:text-sunset"
-                                        }`}
+                                    className={`rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
+                                        filter === category
+                                            ? "border-sunset bg-sunset/10 text-sunset"
+                                            : "border-plum/10 bg-white text-plum/60 hover:border-sunset/40 hover:text-sunset"
+                                    }`}
                                 >
                                     {category}
                                 </button>

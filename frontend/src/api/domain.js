@@ -13,13 +13,16 @@ import api from "./axios";
 
 // ── Communities ──────────────────────────────────────────────────────────────
 
+// ── Communities ──────────────────────────────────────────────────────────────
+
 export const communityApi = {
   // Create a community
-  create: (communityName, description, category) =>
+  create: (communityName, description, category, requiresApproval = false) =>
     api.post("/api/communities", {
       communityName,
       description,
       category,
+      requiresApproval,
     }),
 
   // Get all communities or filter by category
@@ -33,11 +36,12 @@ export const communityApi = {
     api.get(`/api/communities/${id}`),
 
   // Update a community
-  update: (id, communityName, description, category) =>
+  update: (id, communityName, description, category, requiresApproval) =>
     api.put(`/api/communities/${id}`, {
       communityName,
       description,
       category,
+      requiresApproval,
     }),
 
   // Delete a community
@@ -52,15 +56,32 @@ export const communityApi = {
   leave: (id) =>
     api.delete(`/api/communities/${id}/members/me`),
 
-  // Get community members
-  getMembers: (id) =>
-    api.get(`/api/communities/${id}/members`),
+  // Get community members (optional ?status=PENDING|APPROVED)
+  getMembers: (id, status) =>
+    api.get(`/api/communities/${id}/members`, {
+      params: status ? { status } : {},
+    }),
 
   // Get approved community moderators
   getModerators: (id) =>
     api.get(`/api/communities/${id}/moderators`),
-};
 
+  // Moderator / Creator: Approve a pending join request
+  approveMember: (communityId, userId) =>
+    api.patch(`/api/communities/${communityId}/members/${userId}/approve`),
+
+  // Moderator / Creator: Reject a pending join request
+  rejectMember: (communityId, userId) =>
+    api.patch(`/api/communities/${communityId}/members/${userId}/reject`),
+
+  // Moderator / Creator: Remove a member from the community
+  removeMember: (communityId, userId) =>
+    api.delete(`/api/communities/${communityId}/members/${userId}`),
+
+  // Creator / Admin: Promote to MODERATOR or demote to MEMBER
+  updateMemberRole: (communityId, userId, role) =>
+    api.patch(`/api/communities/${communityId}/members/${userId}/role`, { role }),
+};
 // ── Decisions ────────────────────────────────────────────────────────────────
 
 
@@ -146,15 +167,54 @@ export const discussionApi = {
   create: (payload) =>
     api.post("/api/discussions", payload),
 
-  // Get all discussions (optional ?category=Tech)
-  getAll: (category) =>
+  // Get all discussions (optional ?category=Tech&communityId=1&type=ADVICE)
+  getAll: (params = {}) =>
     api.get("/api/discussions", {
-      params: category && category !== "All" ? { category } : {},
+      params: typeof params === "string"
+        ? (params && params !== "All" ? { category: params } : {})
+        : params,
     }),
 
   // Get discussion by ID
   getById: (id) =>
     api.get(`/api/discussions/${id}`),
+
+  // Lock or unlock a discussion
+  lock: (id) =>
+    api.patch(`/api/discussions/${id}/lock`),
+
+  unlock: (id) =>
+    api.patch(`/api/discussions/${id}/unlock`),
+
+  // Highlight / pin a discussion
+  highlight: (id, highlighted = true) =>
+    api.patch(`/api/discussions/${id}/highlight`, { highlighted }),
+
+  // Toggle expert advice badge on a discussion
+  setExpertAdvice: (id, expertAdvice = true) =>
+    api.patch(`/api/discussions/${id}/expert-advice`, { expertAdvice }),
+
+  // Get threaded comments for a discussion
+  getComments: (discussionId, threaded = true) =>
+    api.get(`/api/discussions/${discussionId}/comments`, {
+      params: { threaded },
+    }),
+
+  // Add a root comment or nested reply
+  addComment: (discussionId, payload) =>
+    api.post(`/api/discussions/${discussionId}/comments`, payload),
+
+  // Delete a discussion comment
+  deleteComment: (discussionId, commentId) =>
+    api.delete(`/api/discussions/${discussionId}/comments/${commentId}`),
+
+  // Highlight a discussion comment
+  highlightComment: (discussionId, commentId, highlighted = true) =>
+    api.patch(`/api/discussions/${discussionId}/comments/${commentId}/highlight`, { highlighted }),
+
+  // Toggle expert advice badge on a discussion comment
+  setCommentExpertAdvice: (discussionId, commentId, expertAdvice = true) =>
+    api.patch(`/api/discussions/${discussionId}/comments/${commentId}/expert-advice`, { expertAdvice }),
 };
 
 // ── Comments ─────────────────────────────────────────────────────────────────
@@ -182,6 +242,10 @@ export const notificationApi = {
   // Mark notification as read
   markAsRead: (notificationId) =>
     api.patch(`/api/notifications/${notificationId}/read`),
+
+  // Mark all notifications as read
+  markAllAsRead: () =>
+    api.patch("/api/notifications/read-all"),
 };
 
 // ── Reports ───────────────────────────────────────────────────────────────────

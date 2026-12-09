@@ -59,6 +59,17 @@ export default function Topbar({ onMenuClick }) {
         }
     };
 
+    const handleMarkAllRead = async () => {
+        try {
+            await notificationApi.markAllAsRead();
+            setNotifications((prev) =>
+                prev.map((n) => ({ ...n, isRead: true }))
+            );
+        } catch (err) {
+            setError(err.response?.data?.message || "Could not mark all notifications as read.");
+        }
+    };
+
     const unreadCount = notifications.filter((n) => !n.isRead).length;
 
     return (
@@ -93,17 +104,28 @@ export default function Topbar({ onMenuClick }) {
 
                     {open && (
                         <div className="absolute right-0 mt-2 w-80 rounded-2xl border border-plum/10 bg-white p-4 shadow-xl z-50">
-                            <div className="mb-3 flex items-center justify-between">
+                           <div className="mb-3 flex items-center justify-between gap-2">
                                 <h3 className="text-sm font-bold text-plum">Notifications</h3>
-                                <button
-                                    type="button"
-                                    onClick={loadNotifications}
-                                    disabled={loading}
-                                    className="rounded-lg p-1 text-plum/40 hover:text-sunset disabled:opacity-50"
-                                    aria-label="Refresh notifications"
-                                >
-                                    <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
-                                </button>
+                                <div className="flex items-center gap-1.5">
+                                    {unreadCount > 0 && (
+                                        <button
+                                            type="button"
+                                            onClick={handleMarkAllRead}
+                                            className="rounded-lg px-2 py-1 text-[11px] font-semibold text-sunset transition hover:bg-sunset/10"
+                                        >
+                                            Mark all read
+                                        </button>
+                                    )}
+                                    <button
+                                        type="button"
+                                        onClick={loadNotifications}
+                                        disabled={loading}
+                                        className="rounded-lg p-1 text-plum/40 hover:text-sunset disabled:opacity-50"
+                                        aria-label="Refresh notifications"
+                                    >
+                                        <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
+                                    </button>
+                                </div>
                             </div>
 
                             {error && (
