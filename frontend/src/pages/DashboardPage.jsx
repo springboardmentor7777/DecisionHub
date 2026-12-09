@@ -8,10 +8,13 @@ import Alert from "../components/common/Alert";
 import Spinner from "../components/common/Spinner";
 import Button from "../components/common/Button";
 import Input from "../components/common/Input";
+import NotificationCenter from "../components/notifications/NotificationCenter";
+import DashboardAnalytics from "../components/analytics/DashboardAnalytics";
 import {
   AdminOverview,
   AuditLogView,
   CommentsView,
+  CommunitiesView,
   GuidelinesView,
   ModeratorOverview,
   PublicBoardsView,
@@ -35,9 +38,9 @@ function DashboardShell({ role, children, activePage, setActivePage }) {
 
   const roleName = role === "admin" ? "Administrator" : role === "moderator" ? "Moderator" : "User";
   const links = role === "admin"
-    ? ["Overview", "Users", "Roles", "Decisions", "Reports", "Audit Log", "Settings"]
+    ? ["Overview", "Users", "Roles", "Decisions", "Communities", "Reports", "Audit Log", "Settings"]
     : role === "moderator"
-      ? ["Overview", "Reported Content", "Discussions", "Comments", "Guidelines", "History"]
+      ? ["Overview", "Reported Content", "Discussions", "Comments", "Communities", "Guidelines", "History"]
       : ["Overview", "My Decisions", "Create Decision", "Community", "Settings"];
 
   async function handleLogout() {
@@ -97,6 +100,8 @@ function DashboardShell({ role, children, activePage, setActivePage }) {
               </select>
             </div>
 
+            <div className="flex items-center gap-3">
+            <NotificationCenter />
             <div className="relative">
               <button
                 type="button"
@@ -140,6 +145,7 @@ function DashboardShell({ role, children, activePage, setActivePage }) {
                   </button>
                 </div>
               )}
+            </div>
             </div>
           </header>
           <main className="mx-auto max-w-7xl space-y-6 p-4 sm:p-6 lg:p-8">{children}</main>
@@ -366,6 +372,7 @@ export function UserDashboard() {
             ["Total votes", totalVotes],
             ["Public boards", publicBoards]
           ]} />
+          {!loading && !error && <DashboardAnalytics boards={boards} />}
           <section className={panel}>
             <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
               <div><h2 className="text-xl font-bold">Decision boards</h2><p className="text-sm text-slate-500">Your decisions, votes and comparisons.</p></div>
@@ -421,6 +428,7 @@ function ManagementDashboard({ role }) {
       case "Users": content = <UsersView mode="status" />; break;
       case "Roles": content = <UsersView mode="roles" />; break;
       case "Decisions": content = <PublicBoardsView />; break;
+      case "Communities": content = <CommunitiesView />; break;
       case "Reports": content = <ReportsView mode="pending" />; break;
       case "Audit Log": content = <AuditLogView />; break;
       default: content = <AdminOverview />;
@@ -430,6 +438,7 @@ function ManagementDashboard({ role }) {
       case "Reported Content": content = <ReportsView mode="pending" />; break;
       case "Discussions": content = <PublicBoardsView />; break;
       case "Comments": content = <CommentsView />; break;
+      case "Communities": content = <CommunitiesView />; break;
       case "History": content = <ReportsView mode="history" />; break;
       case "Guidelines": content = <GuidelinesView />; break;
       default: content = <ModeratorOverview />;

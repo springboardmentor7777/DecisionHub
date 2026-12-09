@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, Plus, Trash2 } from 'lucide-react';
 import boardsApi from '../api/boards';
 import votesApi from '../api/votes';
@@ -12,12 +12,14 @@ import Input from '../components/common/Input';
 import Alert from '../components/common/Alert';
 import Spinner from '../components/common/Spinner';
 import CommentsSection from '../components/boards/CommentsSection';
+import BoardAnalytics from '../components/analytics/BoardAnalytics';
 import ReportButton from '../components/reports/ReportButton';
 
 const BoardDetailPage = () => {
   const { id } = useParams();
   const { user } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
   const [board, setBoard] = useState(null);
   const [results, setResults] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -53,6 +55,25 @@ const BoardDetailPage = () => {
     });
     return () => { active = false; };
   }, [id]);
+
+  // Notification and moderation links such as /boards/5#comments or #comment-12 should land on that
+  // element once it exists (comments load after the board, so retry briefly).
+  useEffect(() => {
+    if (loading || !location.hash) return undefined;
+    const id = decodeURIComponent(location.hash.slice(1));
+    let attempts = 0;
+    const timer = setInterval(() => {
+      const target = document.getElementById(id);
+      attempts += 1;
+      if (target) {
+        target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        clearInterval(timer);
+      } else if (attempts >= 20) {
+        clearInterval(timer);
+      }
+    }, 150);
+    return () => clearInterval(timer);
+  }, [loading, location.hash]);
 
   const deleteBoard = async () => {
     if (!window.confirm('Delete this board? This cannot be undone.')) return;
@@ -128,6 +149,7 @@ const BoardDetailPage = () => {
       <div className="space-y-6">
         <VotePanel board={board} results={results} onVoted={loadResults} />
         <ComparisonTable options={board.options} votesByOption={results?.votesByOption} totalVotes={results?.totalVotes || 0} />
+        <BoardAnalytics boardId={id} results={results} pollType={board.pollType} isOwner={Boolean(isOwner)} />
       </div>
 
       {isOwner && <Card>
@@ -151,7 +173,7 @@ const BoardDetailPage = () => {
           <div className="sm:col-span-2"><Button type="submit" loading={adding} icon={Plus}>Add option</Button></div>
         </form>
       </Card>}
-      <CommentsSection boardId={id} reportable={board.visibility === 'PUBLIC'} />
+      <CommentsSection boardId={id} boardOwnerId={board.ownerId} reportable={board.visibility === 'PUBLIC'} />
     </div>
   );
 };

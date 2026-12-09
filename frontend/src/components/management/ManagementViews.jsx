@@ -4,6 +4,9 @@ import useAuth from "../../hooks/useAuth";
 import adminApi, { ROLES, roleLabel } from "../../api/admin";
 import moderationApi from "../../api/moderation";
 import boardsApi from "../../api/boards";
+import communitiesApi from "../../api/communities";
+import CommunityMembersModal from "../communities/CommunityMembersModal";
+import { PopularCategoriesPanel } from "../analytics/DashboardAnalytics";
 import { reasonLabel } from "../../api/reports";
 import Alert from "../common/Alert";
 import Spinner from "../common/Spinner";
@@ -277,6 +280,7 @@ export function AdminOverview() {
             ["Moderators and admins", users.filter((account) => account.role !== "USER").length],
             ["Pending reports", pending.length],
           ]} />
+          <PopularCategoriesPanel />
           <Section title="Recent activity" subtitle="Latest audited actions on the platform.">
             {logs.length ? (
               <div className="space-y-3">
@@ -371,7 +375,7 @@ export function CommentsView() {
               <div key={comment.id} className={row}>
                 <div className="min-w-0 flex-1">
                   <p className="text-xs text-slate-500">
-                    {comment.authorName} on <Link className="font-semibold text-indigo-700 hover:underline" to={`/boards/${comment.boardId}`}>{comment.boardTitle}</Link>
+                    {comment.authorName} on <Link className="font-semibold text-indigo-700 hover:underline" to={`/boards/${comment.boardId}#comment-${comment.id}`}>{comment.boardTitle}</Link>
                     {comment.parentId ? " (reply)" : ""} · {formatDate(comment.createdAt)}
                   </p>
                   <p className="mt-1 whitespace-pre-wrap break-words text-sm">{comment.content}</p>
@@ -434,7 +438,7 @@ export function ReportsView({ mode }) {
                   )}
                   {pending && (
                     <div className="mt-4 flex flex-wrap gap-2">
-                      <Link className={secondaryButton} to={`/boards/${report.boardId}`}>View</Link>
+                      <Link className={secondaryButton} to={report.targetType === "COMMENT" ? `/boards/${report.boardId}#comment-${report.targetId}` : `/boards/${report.boardId}`}>View</Link>
                       <button type="button" className={dangerButton} disabled={busyId === report.id}
                         onClick={() => removeContent(report)}>Remove content</button>
                       <button type="button" className={secondaryButton} disabled={busyId === report.id}
@@ -487,6 +491,47 @@ export function ModeratorOverview() {
         );
       }}
     </Async>
+  );
+}
+
+/** Every community, with its member list. Moderators and administrators can remove members there. */
+export function CommunitiesView() {
+  const [search, setSearch] = useState("");
+  const [selected, setSelected] = useState(null);
+  const state = useLoad(() => communitiesApi.list());
+
+  return (
+    <Section
+      title="Communities"
+      subtitle="Review community membership and remove members who break the guidelines."
+      action={<input className={`${field} w-56`} placeholder="Search communities..." value={search}
+        onChange={(event) => setSearch(event.target.value)} aria-label="Search communities" />}
+    >
+      <Async state={state}>
+        {(communities) => {
+          const needle = search.trim().toLowerCase();
+          const visible = communities.filter((community) => !needle
+            || `${community.name} ${community.ownerName || ""} ${community.category}`.toLowerCase().includes(needle));
+          return visible.length ? (
+            <div className="space-y-3">
+              {visible.map((community) => (
+                <div key={community.id} className={row}>
+                  <div className="min-w-0">
+                    <p className="truncate font-semibold">{community.name}</p>
+                    <p className="text-xs text-slate-500">
+                      {humanize(community.category)} · hosted by {community.ownerName || "a member"} · {community.memberCount} {community.memberCount === 1 ? "member" : "members"}
+                    </p>
+                  </div>
+                  <button type="button" className={secondaryButton} onClick={() => setSelected(community)}>Manage members</button>
+                </div>
+              ))}
+            </div>
+          ) : <Empty>No communities found.</Empty>;
+        }}
+      </Async>
+      <CommunityMembersModal community={selected} open={Boolean(selected)} onClose={() => setSelected(null)}
+        onMemberRemoved={() => state.reload()} />
+    </Section>
   );
 }
 

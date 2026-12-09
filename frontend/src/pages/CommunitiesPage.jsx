@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Plus } from 'lucide-react';
+import { Plus, Users } from 'lucide-react';
 import communitiesApi, { COMMUNITY_CATEGORIES } from '../api/communities';
 import useAuth from '../hooks/useAuth';
 import Button from '../components/common/Button';
@@ -7,12 +7,14 @@ import Card from '../components/common/Card';
 import Input from '../components/common/Input';
 import Alert from '../components/common/Alert';
 import Spinner from '../components/common/Spinner';
+import CommunityMembersModal, { canManageMembers } from '../components/communities/CommunityMembersModal';
 
 const labelCategory = (category) =>
   category.charAt(0) + category.slice(1).toLowerCase();
 
 const CommunitiesPage = () => {
-  const { user } = useAuth();
+  const { user, role } = useAuth();
+  const [membersOf, setMembersOf] = useState(null);
   const [communities, setCommunities] = useState([]);
   const [memberships, setMemberships] = useState({});
   const [filter, setFilter] = useState('');
@@ -148,7 +150,10 @@ const CommunitiesPage = () => {
               <h2 className="mt-4 font-display text-lg font-bold">{community.name}</h2>
               <p className="mt-2 flex-1 text-sm leading-relaxed text-ink/65">{community.description || 'A place to discuss shared interests and decisions.'}</p>
               <p className="mt-4 text-xs text-ink/55">{community.memberCount} members · Hosted by {community.ownerName || 'a member'}</p>
-              <Button className="mt-4" variant={memberships[community.id] ? 'outline' : 'primary'}
+              <Button className="mt-4" variant="ghost" icon={Users} onClick={() => setMembersOf(community)}>
+                {canManageMembers(community, user, role) ? 'Manage members' : 'View members'}
+              </Button>
+              <Button className="mt-2" variant={memberships[community.id] ? 'outline' : 'primary'}
                 loading={busyCommunity === community.id} disabled={isOwner}
                 onClick={() => toggleMembership(community)}>
                 {isOwner ? 'Community owner' : memberships[community.id] ? 'Leave community' : 'Join community'}
@@ -156,6 +161,9 @@ const CommunitiesPage = () => {
             </Card>;
           })}
         </div> : <p className="rounded-xl border border-dashed border-brand-900/20 p-8 text-center text-sm text-ink/60">No communities in this category yet.</p>}
+      <CommunityMembersModal community={membersOf} open={Boolean(membersOf)} onClose={() => setMembersOf(null)}
+        onMemberRemoved={(communityId) => setCommunities((current) => current.map((item) => item.id === communityId
+          ? { ...item, memberCount: Math.max(0, item.memberCount - 1) } : item))} />
     </div>
   );
 };

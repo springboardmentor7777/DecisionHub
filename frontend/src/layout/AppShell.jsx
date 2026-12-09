@@ -2,6 +2,7 @@ import React from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
 import useAuth from '../hooks/useAuth';
 import Button from '../components/common/Button';
+import NotificationCenter from '../components/notifications/NotificationCenter';
 
 const AppShell = ({ children }) => {
   const { user, logout } = useAuth();
@@ -30,6 +31,7 @@ const AppShell = ({ children }) => {
             <NavLink to="/communities" className={navClass}>Communities</NavLink>
           </nav>
           <div className="flex items-center gap-3">
+            <NotificationCenter />
             <span className="hidden max-w-40 truncate text-sm font-medium text-ink/70 sm:block">
               {user?.displayName || 'My account'}
             </span>
