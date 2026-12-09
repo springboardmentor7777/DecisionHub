@@ -122,6 +122,7 @@ public class BoardService {
         }
         board.addOption(new DecisionOption(request.name().trim(), request.description(),
                 request.pros(), request.cons(), request.score()));
+        boards.saveAndFlush(board);
         return response(board);
     }
 
