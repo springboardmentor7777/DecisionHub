@@ -25,23 +25,25 @@ public class CommentController {
     private final UserRepository userRepository;
 
     @PostMapping
-    public ResponseEntity<?> createComment(@RequestBody Map<String, String> request) {
-        UUID decisionId = UUID.fromString(request.get("decisionId"));
-        UUID userId = UUID.fromString(request.get("userId"));
-        String content = request.get("content");
+public ResponseEntity<?> createComment(@RequestBody Map<String, String> request) {
+    UUID decisionId = UUID.fromString(request.get("decisionId"));
+    UUID userId = UUID.fromString(request.get("userId"));
+    String content = request.get("content");
+    String commentType = request.getOrDefault("commentType", "STANDARD"); // 👈 New
 
-        Decision decision = decisionRepository.findById(decisionId).orElseThrow();
-        User user = userRepository.findById(userId).orElseThrow();
+    Decision decision = decisionRepository.findById(decisionId).orElseThrow();
+    User user = userRepository.findById(userId).orElseThrow();
 
-        Comment comment = Comment.builder()
-                .decision(decision)
-                .user(user)
-                .content(content)
-                .createdAt(LocalDateTime.now())
-                .build();
+    Comment comment = Comment.builder()
+            .decision(decision)
+            .user(user)
+            .content(content)
+            .commentType(commentType) // 👈 New
+            .createdAt(LocalDateTime.now())
+            .build();
 
-        return ResponseEntity.ok(commentRepository.save(comment));
-    }
+    return ResponseEntity.ok(commentRepository.save(comment));
+}
 
     @PostMapping("/{id}/reply")
     public ResponseEntity<?> replyToComment(@PathVariable UUID id, @RequestBody Map<String, String> request) {

@@ -51,37 +51,17 @@ public class SecurityConfig {
                         .sessionCreationPolicy(
                                 SessionCreationPolicy.STATELESS))
 
-
                                 .authorizeHttpRequests(auth -> auth
                                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                                         .requestMatchers("/api/auth/**").permitAll()
-                                        .requestMatchers("/api/moderation/**").hasAnyRole("COMMUNITY_MODERATOR", "ADMINISTRATOR") // 👈 New
-                                        .requestMatchers("/api/analytics/**").authenticated() 
-                                        .requestMatchers("/api/**").permitAll() 
+                                        .requestMatchers("/api/moderation/**").hasAnyRole("COMMUNITY_MODERATOR", "ADMINISTRATOR")
+                                        .requestMatchers("/api/analytics/**").authenticated()
+                                        .requestMatchers("/api/notifications/**").authenticated()
+                                        .requestMatchers(HttpMethod.GET, "/api/users/me").authenticated()
+                                        .requestMatchers("/api/users", "/api/users/**").hasRole("ADMINISTRATOR")
+                                        .requestMatchers("/api/**").permitAll()
                                         .anyRequest().authenticated()
                                 )
-                .authorizeHttpRequests(auth -> auth
-
-                        // Allow CORS preflight requests
-                        .requestMatchers(
-                                HttpMethod.OPTIONS, "/**").permitAll()
-
-                        // Allow login and registration
-                        .requestMatchers("/api/auth/**").permitAll()
-
-                        // Allow authenticated users to access own profile
-                        .requestMatchers(
-                                HttpMethod.GET, "/api/users/me")
-                        .authenticated()
-
-                        // Restrict user management APIs to administrators
-                        .requestMatchers(
-                                "/api/users", "/api/users/**")
-                        .hasRole("ADMINISTRATOR")
-
-                        // Require authentication for remaining APIs
-                        .anyRequest().authenticated()
-                )
 
 
                 .exceptionHandling(exception -> exception

@@ -25,7 +25,10 @@ public class Comment {
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "parent_comment_id")
-    private Comment parentComment; // 👈 For threaded replies
+    private Comment parentComment;
+
+    @Column(name = "comment_type")
+    private String commentType; // STANDARD, SUGGESTION, EXPERT_ADVICE
 
     @Column(name = "created_at")
     private LocalDateTime createdAt;
