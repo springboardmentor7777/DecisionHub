@@ -51,12 +51,14 @@ public class SecurityConfig {
                         .sessionCreationPolicy(
                                 SessionCreationPolicy.STATELESS))
 
-                .authorizeHttpRequests(auth -> auth
-                        .requestMatchers(
-                                HttpMethod.OPTIONS, "/**").permitAll()
-                        .requestMatchers("/api/auth/**").permitAll()
-                        .anyRequest().authenticated()
-                )
+                                .authorizeHttpRequests(auth -> auth
+                                        .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
+                                        .requestMatchers("/api/auth/**").permitAll()
+                                        .requestMatchers("/api/moderation/**").hasAnyRole("COMMUNITY_MODERATOR", "ADMINISTRATOR") // 👈 New
+                                        .requestMatchers("/api/analytics/**").authenticated() 
+                                        .requestMatchers("/api/**").permitAll() 
+                                        .anyRequest().authenticated()
+                                )
 
                 .exceptionHandling(exception -> exception
                         .authenticationEntryPoint(
