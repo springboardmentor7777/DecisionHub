@@ -6,6 +6,7 @@ import com.decisionhub.entity.CommunityRole;
 import com.decisionhub.entity.MembershipStatus;
 import com.decisionhub.entity.Role;
 import com.decisionhub.entity.User;
+import com.decisionhub.dto.CommunityMembershipStatusResponse;
 import com.decisionhub.repository.CommunityMemberRepository;
 import com.decisionhub.repository.CommunityRepository;
 import com.decisionhub.repository.UserRepository;
@@ -190,6 +191,26 @@ class CommunityServiceTest {
         CommunityMember privateRequest = communityService.joinCommunity(20L);
         assertEquals(MembershipStatus.PENDING, privateRequest.getStatus());
         assertEquals(CommunityRole.MEMBER, privateRequest.getRole());
+    }
+
+    @Test
+    @DisplayName("getMyMembershipStatus() reports pending membership and NOT_MEMBER accurately")
+    void getMyMembershipStatus_reportsCurrentUserState() {
+        authenticateAs("bob@decisionhub.com");
+        when(communityRepository.findById(20L)).thenReturn(Optional.of(privateCommunity));
+        when(userRepository.findByEmail("bob@decisionhub.com")).thenReturn(Optional.of(applicant));
+        CommunityMember pending = new CommunityMember(
+                privateCommunity, applicant, CommunityRole.MEMBER, MembershipStatus.PENDING);
+        when(communityMemberRepository.findByCommunity_CommunityIdAndUser_UserId(20L, 2L))
+                .thenReturn(Optional.of(pending), Optional.empty());
+
+        CommunityMembershipStatusResponse pendingStatus = communityService.getMyMembershipStatus(20L);
+        CommunityMembershipStatusResponse notMemberStatus = communityService.getMyMembershipStatus(20L);
+
+        assertEquals("PENDING", pendingStatus.status());
+        assertEquals("MEMBER", pendingStatus.role());
+        assertEquals("NOT_MEMBER", notMemberStatus.status());
+        assertNull(notMemberStatus.role());
     }
 
     @Test

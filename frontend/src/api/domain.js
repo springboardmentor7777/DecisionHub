@@ -62,6 +62,10 @@ export const communityApi = {
       params: status ? { status } : {},
     }),
 
+  // Get the signed-in user's membership / approval state
+  getMyMembershipStatus: (id) =>
+    api.get(`/api/communities/${id}/members/me/status`),
+
   // Get approved community moderators
   getModerators: (id) =>
     api.get(`/api/communities/${id}/moderators`),

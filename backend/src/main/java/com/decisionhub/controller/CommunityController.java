@@ -1,6 +1,7 @@
 package com.decisionhub.controller;
 
 import com.decisionhub.dto.CommunityMemberResponse;
+import com.decisionhub.dto.CommunityMembershipStatusResponse;
 import com.decisionhub.dto.CommunityRequest;
 import com.decisionhub.dto.CommunityResponse;
 import com.decisionhub.dto.UpdateMemberRoleRequest;
@@ -93,6 +94,11 @@ public class CommunityController {
     public ResponseEntity<CommunityMemberResponse> requestJoinCommunity(@PathVariable Long id) {
         CommunityMember member = communityService.joinCommunity(id);
         return ResponseEntity.status(HttpStatus.CREATED).body(toMemberResponse(member));
+    }
+
+    @GetMapping("/{id}/members/me/status")
+    public ResponseEntity<CommunityMembershipStatusResponse> getMyMembershipStatus(@PathVariable Long id) {
+        return ResponseEntity.ok(communityService.getMyMembershipStatus(id));
     }
 
     @DeleteMapping("/{id}/members/me")

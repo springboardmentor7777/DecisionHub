@@ -1,0 +1,606 @@
+
+
+
+<!DOCTYPE html>
+<html id="htmlId">
+<head>
+  <meta http-equiv="Content-Type" content="text/html;charset=UTF-8"> 
+  <title>Coverage Report > NotificationDeliveryService</title>
+  <style type="text/css">
+    @import "../../css/coverage.css";
+    @import "../../css/idea.min.css";
+  </style>
+  <script type="text/javascript" src="../../js/highlight.min.js"></script>
+  <script type="text/javascript" src="../../js/highlightjs-line-numbers.min.js"></script>
+</head>
+
+<body>
+<div class="content">
+<div class="breadCrumbs">
+Current scope:     <a href="../../index.html">all classes</a>
+    <span class="separator">|</span>
+    <a href="../index.html">com.decisionhub.service</a>
+</div>
+
+<h1>Coverage Summary for Class: NotificationDeliveryService (com.decisionhub.service)</h1>
+
+<table class="coverageStats">
+
+<tr>
+  <th class="name">Class</th>
+<th class="coverageStat 
+">
+  Method, %
+</th>
+<th class="coverageStat 
+">
+  Branch, %
+</th>
+<th class="coverageStat 
+">
+  Line, %
+</th>
+</tr>
+<tr>
+  <td class="name">NotificationDeliveryService</td>
+<td class="coverageStat">
+  <span class="percent">
+    0%
+  </span>
+  <span class="absValue">
+    (0/16)
+  </span>
+</td>
+<td class="coverageStat">
+  <span class="percent">
+    0%
+  </span>
+  <span class="absValue">
+    (0/108)
+  </span>
+</td>
+<td class="coverageStat">
+  <span class="percent">
+    0%
+  </span>
+  <span class="absValue">
+    (0/171)
+  </span>
+</td>
+</tr>
+  <tr>
+    <td class="name">NotificationDeliveryService$DeliveryAttemptResult</td>
+<td class="coverageStat">
+  <span class="percent">
+    0%
+  </span>
+  <span class="absValue">
+    (0/1)
+  </span>
+</td>
+<td class="coverageStat">
+  <span class="percent">
+    0%
+  </span>
+  <span class="absValue">
+    (0/1)
+  </span>
+</td>
+  </tr>
+  <tr>
+    <td class="name">NotificationDeliveryService$PushDispatchException</td>
+<td class="coverageStat">
+  <span class="percent">
+    0%
+  </span>
+  <span class="absValue">
+    (0/3)
+  </span>
+</td>
+<td class="coverageStat">
+  <span class="percent">
+    0%
+  </span>
+  <span class="absValue">
+    (0/5)
+  </span>
+</td>
+  </tr>
+<tr>
+  <td class="name"><strong>Total</strong></td>
+<td class="coverageStat">
+  <span class="percent">
+    0%
+  </span>
+  <span class="absValue">
+    (0/20)
+  </span>
+</td>
+<td class="coverageStat">
+  <span class="percent">
+    0%
+  </span>
+  <span class="absValue">
+    (0/108)
+  </span>
+</td>
+<td class="coverageStat">
+  <span class="percent">
+    0%
+  </span>
+  <span class="absValue">
+    (0/177)
+  </span>
+</td>
+</tr>
+</table>
+
+<br/>
+<br/>
+
+
+<pre>
+<code class="sourceCode" id="sourceCode">&nbsp;package com.decisionhub.service;
+&nbsp;
+&nbsp;import com.decisionhub.entity.Notification;
+&nbsp;import com.decisionhub.entity.NotificationDelivery;
+&nbsp;import com.decisionhub.entity.NotificationDeliveryStatus;
+&nbsp;import com.decisionhub.entity.UserDeviceToken;
+&nbsp;import com.decisionhub.repository.NotificationDeliveryRepository;
+&nbsp;import com.decisionhub.repository.NotificationRepository;
+&nbsp;import com.decisionhub.repository.UserDeviceTokenRepository;
+&nbsp;import com.google.firebase.messaging.FirebaseMessaging;
+&nbsp;import com.google.firebase.messaging.FirebaseMessagingException;
+&nbsp;import com.google.firebase.messaging.Message;
+&nbsp;import com.google.firebase.messaging.MessagingErrorCode;
+&nbsp;import org.slf4j.Logger;
+&nbsp;import org.slf4j.LoggerFactory;
+&nbsp;import org.springframework.beans.factory.ObjectProvider;
+&nbsp;import org.springframework.beans.factory.annotation.Autowired;
+&nbsp;import org.springframework.beans.factory.annotation.Value;
+&nbsp;import org.springframework.dao.DataAccessException;
+&nbsp;import org.springframework.lang.Nullable;
+&nbsp;import org.springframework.mail.SimpleMailMessage;
+&nbsp;import org.springframework.mail.javamail.JavaMailSender;
+&nbsp;import org.springframework.mail.javamail.JavaMailSenderImpl;
+&nbsp;import org.springframework.scheduling.annotation.Async;
+&nbsp;import org.springframework.stereotype.Service;
+&nbsp;import org.springframework.transaction.annotation.Transactional;
+&nbsp;
+&nbsp;import java.time.LocalDateTime;
+&nbsp;import java.util.Collections;
+&nbsp;import java.util.List;
+&nbsp;
+&nbsp;@Service
+&nbsp;public class NotificationDeliveryService {
+&nbsp;
+<b class="nc">&nbsp;    private static final Logger log = LoggerFactory.getLogger(NotificationDeliveryService.class);</b>
+&nbsp;
+&nbsp;    private final NotificationRepository notificationRepository;
+&nbsp;    private final NotificationDeliveryRepository notificationDeliveryRepository;
+&nbsp;    private final UserDeviceTokenRepository userDeviceTokenRepository;
+&nbsp;    @Nullable
+&nbsp;    private final JavaMailSender mailSender;
+&nbsp;    @Nullable
+&nbsp;    private final FirebaseMessaging firebaseMessaging;
+&nbsp;    private final boolean mailEnabled;
+&nbsp;    private final String mailFrom;
+&nbsp;    private final boolean fcmEnabled;
+&nbsp;    private final int maxAttempts;
+&nbsp;    private final long backoffMs;
+&nbsp;
+&nbsp;    @Autowired
+&nbsp;    public NotificationDeliveryService(
+&nbsp;            NotificationRepository notificationRepository,
+&nbsp;            NotificationDeliveryRepository notificationDeliveryRepository,
+&nbsp;            UserDeviceTokenRepository userDeviceTokenRepository,
+&nbsp;            ObjectProvider&lt;JavaMailSender&gt; mailSenderProvider,
+&nbsp;            ObjectProvider&lt;FirebaseMessaging&gt; firebaseMessagingProvider,
+&nbsp;            @Value(&quot;${app.notifications.mail.enabled:false}&quot;) boolean mailEnabled,
+&nbsp;            @Value(&quot;${app.notifications.mail.from:no-reply@decisionhub.local}&quot;) String mailFrom,
+&nbsp;            @Value(&quot;${app.notifications.fcm.enabled:false}&quot;) boolean fcmEnabled,
+&nbsp;            @Value(&quot;${app.notifications.retry.max-attempts:3}&quot;) int maxAttempts,
+&nbsp;            @Value(&quot;${app.notifications.retry.backoff-ms:250}&quot;) long backoffMs) {
+<b class="nc">&nbsp;        this(</b>
+&nbsp;                notificationRepository,
+&nbsp;                notificationDeliveryRepository,
+&nbsp;                userDeviceTokenRepository,
+<b class="nc">&nbsp;                mailSenderProvider != null ? mailSenderProvider.getIfAvailable() : null,</b>
+<b class="nc">&nbsp;                firebaseMessagingProvider != null ? firebaseMessagingProvider.getIfAvailable() : null,</b>
+&nbsp;                mailEnabled,
+&nbsp;                mailFrom,
+&nbsp;                fcmEnabled,
+&nbsp;                maxAttempts,
+&nbsp;                backoffMs);
+&nbsp;    }
+&nbsp;
+&nbsp;    public NotificationDeliveryService(
+&nbsp;            NotificationRepository notificationRepository,
+&nbsp;            NotificationDeliveryRepository notificationDeliveryRepository,
+&nbsp;            UserDeviceTokenRepository userDeviceTokenRepository,
+&nbsp;            @Nullable JavaMailSender mailSender,
+&nbsp;            @Nullable FirebaseMessaging firebaseMessaging,
+&nbsp;            boolean mailEnabled,
+&nbsp;            String mailFrom,
+&nbsp;            boolean fcmEnabled,
+&nbsp;            int maxAttempts,
+<b class="nc">&nbsp;            long backoffMs) {</b>
+<b class="nc">&nbsp;        this.notificationRepository = notificationRepository;</b>
+<b class="nc">&nbsp;        this.notificationDeliveryRepository = notificationDeliveryRepository;</b>
+<b class="nc">&nbsp;        this.userDeviceTokenRepository = userDeviceTokenRepository;</b>
+<b class="nc">&nbsp;        this.mailSender = mailSender;</b>
+<b class="nc">&nbsp;        this.firebaseMessaging = firebaseMessaging;</b>
+<b class="nc">&nbsp;        this.mailEnabled = mailEnabled;</b>
+<b class="nc">&nbsp;        this.mailFrom = mailFrom;</b>
+<b class="nc">&nbsp;        this.fcmEnabled = fcmEnabled;</b>
+<b class="nc">&nbsp;        this.maxAttempts = Math.max(1, maxAttempts);</b>
+<b class="nc">&nbsp;        this.backoffMs = Math.max(0L, backoffMs);</b>
+&nbsp;    }
+&nbsp;
+&nbsp;    public void recordPendingDelivery(
+&nbsp;            Notification notification,
+&nbsp;            String eventType,
+&nbsp;            String referenceType,
+&nbsp;            Long referenceId) {
+<b class="nc">&nbsp;        if (notification == null || notification.getNotificationId() == null) {</b>
+&nbsp;            return;
+&nbsp;        }
+&nbsp;        try {
+<b class="nc">&nbsp;            NotificationDelivery delivery = notificationDeliveryRepository</b>
+<b class="nc">&nbsp;                    .findByNotification_NotificationId(notification.getNotificationId())</b>
+<b class="nc">&nbsp;                    .orElseGet(NotificationDelivery::new);</b>
+<b class="nc">&nbsp;            delivery.setNotification(notification);</b>
+<b class="nc">&nbsp;            delivery.setEventType((eventType != null &amp;&amp; !eventType.isBlank()) ? eventType : &quot;GENERAL&quot;);</b>
+<b class="nc">&nbsp;            delivery.setReferenceType(referenceType);</b>
+<b class="nc">&nbsp;            delivery.setReferenceId(referenceId);</b>
+<b class="nc">&nbsp;            delivery.setEmailStatus(NotificationDeliveryStatus.PENDING);</b>
+<b class="nc">&nbsp;            delivery.setPushStatus(NotificationDeliveryStatus.PENDING);</b>
+<b class="nc">&nbsp;            if (delivery.getCreatedAt() == null) {</b>
+<b class="nc">&nbsp;                delivery.setCreatedAt(LocalDateTime.now());</b>
+&nbsp;            }
+<b class="nc">&nbsp;            delivery.setUpdatedAt(LocalDateTime.now());</b>
+<b class="nc">&nbsp;            notificationDeliveryRepository.save(delivery);</b>
+&nbsp;        } catch (DataAccessException ex) {
+<b class="nc">&nbsp;            log.debug(&quot;Notification delivery table unavailable; continuing with in-app notification only: {}&quot;,</b>
+<b class="nc">&nbsp;                    sanitizeError(ex.getMessage()));</b>
+&nbsp;        }
+&nbsp;    }
+&nbsp;
+&nbsp;    @Async(&quot;notificationTaskExecutor&quot;)
+&nbsp;    public void dispatchAsync(
+&nbsp;            Long notificationId,
+&nbsp;            String emailSubject,
+&nbsp;            String eventType,
+&nbsp;            String referenceType,
+&nbsp;            Long referenceId) {
+&nbsp;        try {
+<b class="nc">&nbsp;            deliverNotification(notificationId, emailSubject, eventType, referenceType, referenceId);</b>
+&nbsp;        } catch (Exception ex) {
+<b class="nc">&nbsp;            log.warn(&quot;Async notification delivery failed for notification {}: {}&quot;,</b>
+<b class="nc">&nbsp;                    notificationId, sanitizeError(ex.getMessage()));</b>
+&nbsp;        }
+&nbsp;    }
+&nbsp;
+&nbsp;    @Transactional
+&nbsp;    public void deliverNotification(Long notificationId, String emailSubject) {
+<b class="nc">&nbsp;        deliverNotification(notificationId, emailSubject, &quot;GENERAL&quot;, null, null);</b>
+&nbsp;    }
+&nbsp;
+&nbsp;    @Transactional
+&nbsp;    public void deliverNotification(
+&nbsp;            Long notificationId,
+&nbsp;            String emailSubject,
+&nbsp;            String eventType,
+&nbsp;            String referenceType,
+&nbsp;            Long referenceId) {
+<b class="nc">&nbsp;        if (notificationId == null) {</b>
+&nbsp;            return;
+&nbsp;        }
+<b class="nc">&nbsp;        Notification notification = notificationRepository.findWithUserByNotificationId(notificationId)</b>
+<b class="nc">&nbsp;                .or(() -&gt; notificationRepository.findById(notificationId))</b>
+<b class="nc">&nbsp;                .orElse(null);</b>
+<b class="nc">&nbsp;        if (notification == null || notification.getUser() == null) {</b>
+<b class="nc">&nbsp;            log.debug(&quot;Skipping delivery for missing notification {}&quot;, notificationId);</b>
+&nbsp;            return;
+&nbsp;        }
+&nbsp;
+<b class="nc">&nbsp;        String resolvedEventType = (eventType != null &amp;&amp; !eventType.isBlank()) ? eventType : &quot;GENERAL&quot;;</b>
+<b class="nc">&nbsp;        String subject = (emailSubject != null &amp;&amp; !emailSubject.isBlank())</b>
+<b class="nc">&nbsp;                ? emailSubject.trim()</b>
+<b class="nc">&nbsp;                : &quot;DecisionHub Notification&quot;;</b>
+&nbsp;
+<b class="nc">&nbsp;        int retryCount = 0;</b>
+<b class="nc">&nbsp;        StringBuilder errorBuilder = new StringBuilder();</b>
+&nbsp;
+&nbsp;        // 1. Email delivery
+&nbsp;        NotificationDeliveryStatus emailStatus;
+<b class="nc">&nbsp;        if (!isMailConfigured() || notification.getUser().getEmail() == null</b>
+<b class="nc">&nbsp;                || notification.getUser().getEmail().isBlank()) {</b>
+<b class="nc">&nbsp;            emailStatus = NotificationDeliveryStatus.SKIPPED;</b>
+&nbsp;        } else {
+<b class="nc">&nbsp;            DeliveryAttemptResult emailResult = sendEmailWithRetry(</b>
+<b class="nc">&nbsp;                    notification.getUser().getEmail(),</b>
+&nbsp;                    subject,
+<b class="nc">&nbsp;                    notification.getMessage());</b>
+<b class="nc">&nbsp;            emailStatus = emailResult.status;</b>
+<b class="nc">&nbsp;            retryCount += emailResult.retriesUsed;</b>
+<b class="nc">&nbsp;            if (emailResult.error != null) {</b>
+<b class="nc">&nbsp;                errorBuilder.append(&quot;email: &quot;).append(emailResult.error);</b>
+&nbsp;            }
+&nbsp;        }
+&nbsp;
+&nbsp;        // 2. FCM push delivery
+&nbsp;        NotificationDeliveryStatus pushStatus;
+<b class="nc">&nbsp;        if (!isFcmConfigured()) {</b>
+<b class="nc">&nbsp;            pushStatus = NotificationDeliveryStatus.SKIPPED;</b>
+&nbsp;        } else {
+<b class="nc">&nbsp;            List&lt;UserDeviceToken&gt; activeTokens = loadActiveTokensSafely(notification.getUser().getUserId());</b>
+<b class="nc">&nbsp;            if (activeTokens.isEmpty()) {</b>
+<b class="nc">&nbsp;                pushStatus = NotificationDeliveryStatus.SKIPPED;</b>
+&nbsp;            } else {
+<b class="nc">&nbsp;                DeliveryAttemptResult pushResult = sendPushToDevices(</b>
+&nbsp;                        notification, resolvedEventType, subject, activeTokens);
+<b class="nc">&nbsp;                pushStatus = pushResult.status;</b>
+<b class="nc">&nbsp;                retryCount += pushResult.retriesUsed;</b>
+<b class="nc">&nbsp;                if (pushResult.error != null) {</b>
+<b class="nc">&nbsp;                    if (errorBuilder.length() &gt; 0) {</b>
+<b class="nc">&nbsp;                        errorBuilder.append(&quot;; &quot;);</b>
+&nbsp;                    }
+<b class="nc">&nbsp;                    errorBuilder.append(&quot;fcm: &quot;).append(pushResult.error);</b>
+&nbsp;                }
+&nbsp;            }
+&nbsp;        }
+&nbsp;
+<b class="nc">&nbsp;        persistDeliveryOutcomeSafely(</b>
+&nbsp;                notification,
+&nbsp;                resolvedEventType,
+&nbsp;                referenceType,
+&nbsp;                referenceId,
+&nbsp;                emailStatus,
+&nbsp;                pushStatus,
+&nbsp;                retryCount,
+<b class="nc">&nbsp;                errorBuilder.length() &gt; 0 ? sanitizeError(errorBuilder.toString()) : null);</b>
+&nbsp;    }
+&nbsp;
+&nbsp;    private List&lt;UserDeviceToken&gt; loadActiveTokensSafely(Long userId) {
+&nbsp;        try {
+<b class="nc">&nbsp;            return userDeviceTokenRepository.findByUser_UserIdAndIsActiveTrueOrderByCreatedAtDesc(userId);</b>
+&nbsp;        } catch (DataAccessException ex) {
+<b class="nc">&nbsp;            log.debug(&quot;Device tokens table unavailable; skipping FCM push: {}&quot;, sanitizeError(ex.getMessage()));</b>
+<b class="nc">&nbsp;            return Collections.emptyList();</b>
+&nbsp;        }
+&nbsp;    }
+&nbsp;
+&nbsp;    private void persistDeliveryOutcomeSafely(
+&nbsp;            Notification notification,
+&nbsp;            String eventType,
+&nbsp;            String referenceType,
+&nbsp;            Long referenceId,
+&nbsp;            NotificationDeliveryStatus emailStatus,
+&nbsp;            NotificationDeliveryStatus pushStatus,
+&nbsp;            int retryCount,
+&nbsp;            String lastError) {
+&nbsp;        try {
+<b class="nc">&nbsp;            NotificationDelivery delivery = notificationDeliveryRepository</b>
+<b class="nc">&nbsp;                    .findByNotification_NotificationId(notification.getNotificationId())</b>
+<b class="nc">&nbsp;                    .orElseGet(NotificationDelivery::new);</b>
+<b class="nc">&nbsp;            delivery.setNotification(notification);</b>
+<b class="nc">&nbsp;            if (delivery.getEventType() == null || &quot;GENERAL&quot;.equals(delivery.getEventType())) {</b>
+<b class="nc">&nbsp;                delivery.setEventType(eventType);</b>
+&nbsp;            }
+<b class="nc">&nbsp;            if (delivery.getReferenceType() == null) {</b>
+<b class="nc">&nbsp;                delivery.setReferenceType(referenceType);</b>
+&nbsp;            }
+<b class="nc">&nbsp;            if (delivery.getReferenceId() == null) {</b>
+<b class="nc">&nbsp;                delivery.setReferenceId(referenceId);</b>
+&nbsp;            }
+<b class="nc">&nbsp;            delivery.setEmailStatus(emailStatus);</b>
+<b class="nc">&nbsp;            delivery.setPushStatus(pushStatus);</b>
+<b class="nc">&nbsp;            delivery.setRetryCount(delivery.getRetryCount() + retryCount);</b>
+<b class="nc">&nbsp;            delivery.setLastError(lastError);</b>
+<b class="nc">&nbsp;            if (emailStatus == NotificationDeliveryStatus.SENT || pushStatus == NotificationDeliveryStatus.SENT) {</b>
+<b class="nc">&nbsp;                delivery.setDeliveredAt(LocalDateTime.now());</b>
+&nbsp;            }
+<b class="nc">&nbsp;            if (delivery.getCreatedAt() == null) {</b>
+<b class="nc">&nbsp;                delivery.setCreatedAt(LocalDateTime.now());</b>
+&nbsp;            }
+<b class="nc">&nbsp;            delivery.setUpdatedAt(LocalDateTime.now());</b>
+<b class="nc">&nbsp;            notificationDeliveryRepository.save(delivery);</b>
+&nbsp;        } catch (DataAccessException ex) {
+<b class="nc">&nbsp;            log.debug(&quot;Notification delivery table unavailable when recording outcome: {}&quot;,</b>
+<b class="nc">&nbsp;                    sanitizeError(ex.getMessage()));</b>
+&nbsp;        }
+&nbsp;    }
+&nbsp;
+&nbsp;    private boolean isMailConfigured() {
+<b class="nc">&nbsp;        if (!mailEnabled || mailSender == null) {</b>
+<b class="nc">&nbsp;            return false;</b>
+&nbsp;        }
+<b class="nc">&nbsp;        if (mailSender instanceof JavaMailSenderImpl impl) {</b>
+<b class="nc">&nbsp;            return impl.getHost() != null &amp;&amp; !impl.getHost().isBlank();</b>
+&nbsp;        }
+<b class="nc">&nbsp;        return true;</b>
+&nbsp;    }
+&nbsp;
+&nbsp;    private boolean isFcmConfigured() {
+<b class="nc">&nbsp;        return fcmEnabled &amp;&amp; firebaseMessaging != null;</b>
+&nbsp;    }
+&nbsp;
+&nbsp;    private DeliveryAttemptResult sendEmailWithRetry(String toEmail, String subject, String body) {
+<b class="nc">&nbsp;        String lastError = null;</b>
+<b class="nc">&nbsp;        int retries = 0;</b>
+&nbsp;
+<b class="nc">&nbsp;        for (int attempt = 1; attempt &lt;= maxAttempts; attempt++) {</b>
+&nbsp;            try {
+<b class="nc">&nbsp;                SimpleMailMessage message = new SimpleMailMessage();</b>
+<b class="nc">&nbsp;                if (mailFrom != null &amp;&amp; !mailFrom.isBlank()) {</b>
+<b class="nc">&nbsp;                    message.setFrom(mailFrom);</b>
+&nbsp;                }
+<b class="nc">&nbsp;                message.setTo(toEmail);</b>
+<b class="nc">&nbsp;                message.setSubject(subject);</b>
+<b class="nc">&nbsp;                message.setText(body);</b>
+<b class="nc">&nbsp;                mailSender.send(message);</b>
+<b class="nc">&nbsp;                return new DeliveryAttemptResult(NotificationDeliveryStatus.SENT, retries, null);</b>
+&nbsp;            } catch (RuntimeException ex) {
+<b class="nc">&nbsp;                lastError = sanitizeError(ex.getMessage());</b>
+<b class="nc">&nbsp;                log.warn(&quot;Email delivery attempt {}/{} failed for {}: {}&quot;, attempt, maxAttempts, toEmail, lastError);</b>
+<b class="nc">&nbsp;                if (attempt &lt; maxAttempts) {</b>
+<b class="nc">&nbsp;                    retries++;</b>
+<b class="nc">&nbsp;                    sleepBackoff(attempt);</b>
+&nbsp;                }
+&nbsp;            }
+&nbsp;        }
+&nbsp;
+<b class="nc">&nbsp;        return new DeliveryAttemptResult(NotificationDeliveryStatus.FAILED, retries, lastError);</b>
+&nbsp;    }
+&nbsp;
+&nbsp;    private DeliveryAttemptResult sendPushToDevices(
+&nbsp;            Notification notification,
+&nbsp;            String eventType,
+&nbsp;            String title,
+&nbsp;            List&lt;UserDeviceToken&gt; tokens) {
+&nbsp;
+<b class="nc">&nbsp;        int successCount = 0;</b>
+<b class="nc">&nbsp;        int retries = 0;</b>
+<b class="nc">&nbsp;        String lastError = null;</b>
+&nbsp;
+<b class="nc">&nbsp;        for (UserDeviceToken deviceToken : tokens) {</b>
+<b class="nc">&nbsp;            String rawToken = deviceToken.getFcmToken();</b>
+<b class="nc">&nbsp;            String masked = DeviceTokenService.maskToken(rawToken);</b>
+<b class="nc">&nbsp;            boolean sentThisToken = false;</b>
+&nbsp;
+<b class="nc">&nbsp;            for (int attempt = 1; attempt &lt;= maxAttempts; attempt++) {</b>
+&nbsp;                try {
+<b class="nc">&nbsp;                    Message fcmMessage = Message.builder()</b>
+<b class="nc">&nbsp;                            .setToken(rawToken)</b>
+<b class="nc">&nbsp;                            .setNotification(com.google.firebase.messaging.Notification.builder()</b>
+<b class="nc">&nbsp;                                    .setTitle(title)</b>
+<b class="nc">&nbsp;                                    .setBody(notification.getMessage())</b>
+<b class="nc">&nbsp;                                    .build())</b>
+<b class="nc">&nbsp;                            .putData(&quot;notificationId&quot;, String.valueOf(notification.getNotificationId()))</b>
+<b class="nc">&nbsp;                            .putData(&quot;eventType&quot;, eventType)</b>
+<b class="nc">&nbsp;                            .build();</b>
+&nbsp;
+<b class="nc">&nbsp;                    sendFcm(fcmMessage);</b>
+<b class="nc">&nbsp;                    deviceToken.setLastUsedAt(LocalDateTime.now());</b>
+<b class="nc">&nbsp;                    userDeviceTokenRepository.save(deviceToken);</b>
+<b class="nc">&nbsp;                    successCount++;</b>
+<b class="nc">&nbsp;                    sentThisToken = true;</b>
+&nbsp;                    break;
+&nbsp;                } catch (PushDispatchException ex) {
+<b class="nc">&nbsp;                    MessagingErrorCode errorCode = ex.getErrorCode();</b>
+<b class="nc">&nbsp;                    lastError = sanitizeError(errorCode != null ? errorCode.name() : ex.getMessage());</b>
+<b class="nc">&nbsp;                    if (errorCode == MessagingErrorCode.UNREGISTERED</b>
+&nbsp;                            || errorCode == MessagingErrorCode.INVALID_ARGUMENT) {
+<b class="nc">&nbsp;                        log.info(&quot;Deactivating invalid FCM device token {}&quot;, masked);</b>
+<b class="nc">&nbsp;                        deviceToken.setActive(false);</b>
+<b class="nc">&nbsp;                        deviceToken.setUpdatedAt(LocalDateTime.now());</b>
+<b class="nc">&nbsp;                        userDeviceTokenRepository.save(deviceToken);</b>
+&nbsp;                        break;
+&nbsp;                    }
+<b class="nc">&nbsp;                    log.warn(&quot;FCM delivery attempt {}/{} failed for token {}: {}&quot;, attempt, maxAttempts, masked, lastError);</b>
+<b class="nc">&nbsp;                    if (attempt &lt; maxAttempts) {</b>
+<b class="nc">&nbsp;                        retries++;</b>
+<b class="nc">&nbsp;                        sleepBackoff(attempt);</b>
+&nbsp;                    }
+&nbsp;                } catch (RuntimeException ex) {
+<b class="nc">&nbsp;                    lastError = sanitizeError(ex.getMessage());</b>
+<b class="nc">&nbsp;                    log.warn(&quot;FCM unexpected failure on attempt {}/{} for token {}: {}&quot;, attempt, maxAttempts, masked, lastError);</b>
+<b class="nc">&nbsp;                    if (attempt &lt; maxAttempts) {</b>
+<b class="nc">&nbsp;                        retries++;</b>
+<b class="nc">&nbsp;                        sleepBackoff(attempt);</b>
+&nbsp;                    }
+&nbsp;                }
+&nbsp;            }
+&nbsp;
+<b class="nc">&nbsp;            if (!sentThisToken &amp;&amp; lastError == null) {</b>
+<b class="nc">&nbsp;                lastError = &quot;FCM delivery failed&quot;;</b>
+&nbsp;            }
+&nbsp;        }
+&nbsp;
+<b class="nc">&nbsp;        if (successCount &gt; 0) {</b>
+<b class="nc">&nbsp;            return new DeliveryAttemptResult(NotificationDeliveryStatus.SENT, retries, null);</b>
+&nbsp;        }
+<b class="nc">&nbsp;        return new DeliveryAttemptResult(NotificationDeliveryStatus.FAILED, retries, lastError);</b>
+&nbsp;    }
+&nbsp;
+&nbsp;    void sendFcm(Message fcmMessage) throws PushDispatchException {
+&nbsp;        try {
+<b class="nc">&nbsp;            firebaseMessaging.send(fcmMessage);</b>
+&nbsp;        } catch (FirebaseMessagingException ex) {
+<b class="nc">&nbsp;            throw new PushDispatchException(ex.getMessagingErrorCode(), ex.getMessage(), ex);</b>
+&nbsp;        }
+&nbsp;    }
+&nbsp;
+&nbsp;    private void sleepBackoff(int attempt) {
+<b class="nc">&nbsp;        if (backoffMs &lt;= 0) {</b>
+&nbsp;            return;
+&nbsp;        }
+&nbsp;        try {
+<b class="nc">&nbsp;            Thread.sleep(backoffMs * attempt);</b>
+&nbsp;        } catch (InterruptedException ie) {
+<b class="nc">&nbsp;            Thread.currentThread().interrupt();</b>
+&nbsp;        }
+&nbsp;    }
+&nbsp;
+&nbsp;    static String sanitizeError(String error) {
+<b class="nc">&nbsp;        if (error == null || error.isBlank()) {</b>
+<b class="nc">&nbsp;            return &quot;Delivery failed&quot;;</b>
+&nbsp;        }
+<b class="nc">&nbsp;        String singleLine = error.replace(&#39;\r&#39;, &#39; &#39;).replace(&#39;\n&#39;, &#39; &#39;).trim();</b>
+<b class="nc">&nbsp;        return singleLine.length() &gt; 500 ? singleLine.substring(0, 500) : singleLine;</b>
+&nbsp;    }
+&nbsp;
+&nbsp;    static class PushDispatchException extends Exception {
+&nbsp;        @Nullable
+&nbsp;        private final MessagingErrorCode errorCode;
+&nbsp;
+&nbsp;        PushDispatchException(@Nullable MessagingErrorCode errorCode, String message) {
+<b class="nc">&nbsp;            super(message);</b>
+<b class="nc">&nbsp;            this.errorCode = errorCode;</b>
+&nbsp;        }
+&nbsp;
+&nbsp;        PushDispatchException(@Nullable MessagingErrorCode errorCode, String message, Throwable cause) {
+<b class="nc">&nbsp;            super(message, cause);</b>
+<b class="nc">&nbsp;            this.errorCode = errorCode;</b>
+&nbsp;        }
+&nbsp;
+&nbsp;        @Nullable
+&nbsp;        MessagingErrorCode getErrorCode() {
+<b class="nc">&nbsp;            return errorCode;</b>
+&nbsp;        }
+&nbsp;    }
+&nbsp;
+<b class="nc">&nbsp;    private record DeliveryAttemptResult(</b>
+&nbsp;            NotificationDeliveryStatus status,
+&nbsp;            int retriesUsed,
+&nbsp;            String error) {
+&nbsp;    }
+&nbsp;}
+</code>
+</pre>
+</div>
+
+<script type="text/javascript">
+(function() {
+    var msie = false, msie9 = false;
+    /*@cc_on
+      msie = true;
+      @if (@_jscript_version >= 9)
+        msie9 = true;
+      @end
+    @*/
+
+    if (!msie || msie && msie9) {
+      hljs.highlightAll()
+      hljs.initLineNumbersOnLoad();
+    }
+})();
+</script>
+
+<div class="footer">
+    
+    <div style="float:right;">generated on 2026-12-11 18:29</div>
+</div>
+</body>
+</html>

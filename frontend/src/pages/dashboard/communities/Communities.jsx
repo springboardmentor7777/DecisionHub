@@ -21,6 +21,7 @@ export default function Communities() {
 
     const [communities, setCommunities] = useState([]);
     const [membersByCommunity, setMembersByCommunity] = useState({});
+    const [membershipByCommunity, setMembershipByCommunity] = useState({});
     const [selectedCategory, setSelectedCategory] = useState("All");
     const [search, setSearch] = useState("");
 
@@ -48,6 +49,7 @@ export default function Communities() {
                     name: community.communityName,
                     category: community.category || "General",
                     description: community.description || "",
+                    requiresApproval: Boolean(community.requiresApproval),
                 }));
 
                 if (cancelled) return;
@@ -56,19 +58,23 @@ export default function Communities() {
                 const memberResults = await Promise.all(
                     formattedCommunities.map(async (community) => {
                         try {
-                            const memberResponse =
-                                await communityApi.getMembers(community.id);
+                            const [memberResponse, statusResponse] = await Promise.all([
+                                communityApi.getMembers(community.id),
+                                communityApi.getMyMembershipStatus(community.id),
+                            ]);
 
                             return {
                                 id: community.id,
                                 members: Array.isArray(memberResponse.data)
                                     ? memberResponse.data
                                     : [],
+                                membership: statusResponse.data || { status: "NOT_MEMBER" },
                             };
                         } catch {
                             return {
                                 id: community.id,
                                 members: [],
+                                membership: { status: "NOT_MEMBER" },
                             };
                         }
                     })
@@ -77,12 +83,15 @@ export default function Communities() {
                 if (cancelled) return;
 
                 const memberMap = {};
+                const membershipMap = {};
 
-                memberResults.forEach(({ id, members }) => {
+                memberResults.forEach(({ id, members, membership }) => {
                     memberMap[id] = members;
+                    membershipMap[id] = membership;
                 });
 
                 setMembersByCommunity(memberMap);
+                setMembershipByCommunity(membershipMap);
             } catch (err) {
                 if (cancelled) return;
 
@@ -103,7 +112,8 @@ export default function Communities() {
             cancelled = true;
         };
     }, [selectedCategory]);
-    const isUserJoined = (members = []) => {
+    const isUserJoined = (members = [], membership = null) => {
+        if (["APPROVED", "PENDING"].includes(membership?.status)) return true;
         return members.some((member) => {
             const sameId =
                 user?.id != null &&
@@ -121,7 +131,7 @@ export default function Communities() {
         if (joiningIds.includes(id)) return;
 
         const members = membersByCommunity[id] || [];
-        const isJoined = isUserJoined(members);
+        const isJoined = isUserJoined(members, membershipByCommunity[id]);
 
         setJoiningIds((previous) => [...previous, id]);
         setError("");
@@ -129,8 +139,19 @@ export default function Communities() {
         try {
             if (isJoined) {
                 await communityApi.leave(id);
+                setMembershipByCommunity((previous) => ({
+                    ...previous,
+                    [id]: { status: "NOT_MEMBER", role: null },
+                }));
             } else {
-                await communityApi.join(id);
+                const joinedResponse = await communityApi.join(id);
+                setMembershipByCommunity((previous) => ({
+                    ...previous,
+                    [id]: {
+                        status: joinedResponse.data?.status || "APPROVED",
+                        role: joinedResponse.data?.role || "MEMBER",
+                    },
+                }));
             }
 
             const response = await communityApi.getMembers(id);
@@ -246,7 +267,9 @@ export default function Communities() {
                 <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
                     {filteredCommunities.map((community) => {
                         const members = membersByCommunity[community.id] || [];
-                        const isJoined = isUserJoined(members);
+                        const membership = membershipByCommunity[community.id];
+                        const isJoined = isUserJoined(members, membership);
+                        const isPending = membership?.status === "PENDING";
                         const isJoining = joiningIds.includes(community.id);
 
                         return (
@@ -262,6 +285,11 @@ export default function Communities() {
                                     <span className="rounded-full bg-plum/5 px-3 py-1 text-xs font-medium text-plum">
                                         {community.category}
                                     </span>
+                                    {community.requiresApproval && (
+                                        <span className="rounded-full bg-amber-100 px-3 py-1 text-xs font-medium text-amber-800">
+                                            Approval required
+                                        </span>
+                                    )}
                                 </div>
 
                                 <h3 className="text-lg font-bold text-plum">
@@ -294,6 +322,8 @@ export default function Communities() {
                                 >
                                     {isJoining ? (
                                         "Please wait..."
+                                    ) : isPending ? (
+                                        "Request pending · Cancel"
                                     ) : isJoined ? (
                                         <>
                                             <Check size={17} />

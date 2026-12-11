@@ -1,0 +1,349 @@
+
+
+
+<!DOCTYPE html>
+<html id="htmlId">
+<head>
+  <meta http-equiv="Content-Type" content="text/html;charset=UTF-8"> 
+  <title>Coverage Report > ModerationService</title>
+  <style type="text/css">
+    @import "../../css/coverage.css";
+    @import "../../css/idea.min.css";
+  </style>
+  <script type="text/javascript" src="../../js/highlight.min.js"></script>
+  <script type="text/javascript" src="../../js/highlightjs-line-numbers.min.js"></script>
+</head>
+
+<body>
+<div class="content">
+<div class="breadCrumbs">
+Current scope:     <a href="../../index.html">all classes</a>
+    <span class="separator">|</span>
+    <a href="../index.html">com.decisionhub.service</a>
+</div>
+
+<h1>Coverage Summary for Class: ModerationService (com.decisionhub.service)</h1>
+
+<table class="coverageStats">
+<tr>
+  <th class="name">Class</th>
+<th class="coverageStat 
+">
+  Class, %
+</th>
+<th class="coverageStat 
+">
+  Method, %
+</th>
+<th class="coverageStat 
+">
+  Branch, %
+</th>
+<th class="coverageStat 
+">
+  Line, %
+</th>
+</tr>
+<tr>
+  <td class="name">ModerationService</td>
+<td class="coverageStat">
+  <span class="percent">
+    100%
+  </span>
+  <span class="absValue">
+    (1/1)
+  </span>
+</td>
+<td class="coverageStat">
+  <span class="percent">
+    80%
+  </span>
+  <span class="absValue">
+    (8/10)
+  </span>
+</td>
+<td class="coverageStat">
+  <span class="percent">
+    34.5%
+  </span>
+  <span class="absValue">
+    (20/58)
+  </span>
+</td>
+<td class="coverageStat">
+  <span class="percent">
+    51.4%
+  </span>
+  <span class="absValue">
+    (55/107)
+  </span>
+</td>
+</tr>
+
+</table>
+
+<br/>
+<br/>
+
+
+<pre>
+<code class="sourceCode" id="sourceCode">&nbsp;package com.decisionhub.service;
+&nbsp;
+&nbsp;import com.decisionhub.dto.DiscussionResponse;
+&nbsp;import com.decisionhub.entity.*;
+&nbsp;import com.decisionhub.exception.ResourceNotFoundException;
+&nbsp;import com.decisionhub.repository.*;
+&nbsp;import com.decisionhub.security.CommunitySecurity;
+&nbsp;import org.springframework.beans.factory.annotation.Autowired;
+&nbsp;import org.springframework.lang.Nullable;
+&nbsp;import org.springframework.security.access.AccessDeniedException;
+&nbsp;import org.springframework.security.core.Authentication;
+&nbsp;import org.springframework.security.core.context.SecurityContextHolder;
+&nbsp;import org.springframework.stereotype.Service;
+&nbsp;import org.springframework.transaction.annotation.Transactional;
+&nbsp;
+&nbsp;import java.time.LocalDateTime;
+&nbsp;import java.util.List;
+&nbsp;import java.util.Set;
+&nbsp;
+&nbsp;/**
+&nbsp; * Handles community-scoped moderation and global ADMIN moderation actions.
+&nbsp; */
+&nbsp;@Service
+&nbsp;public class ModerationService {
+&nbsp;
+&nbsp;    private final ReportRepository reportRepository;
+&nbsp;    private final DecisionRepository decisionRepository;
+&nbsp;    private final CommentRepository commentRepository;
+&nbsp;    private final DiscussionRepository discussionRepository;
+&nbsp;    private final DiscussionCommentRepository discussionCommentRepository;
+&nbsp;    private final UserRepository userRepository;
+&nbsp;    private final CommunitySecurity communitySecurity;
+&nbsp;    private final DiscussionService discussionService;
+&nbsp;    @Nullable
+&nbsp;    private final NotificationService notificationService;
+&nbsp;
+&nbsp;    public ModerationService(
+&nbsp;            ReportRepository reportRepository,
+&nbsp;            DecisionRepository decisionRepository,
+&nbsp;            CommentRepository commentRepository,
+&nbsp;            DiscussionRepository discussionRepository,
+&nbsp;            DiscussionCommentRepository discussionCommentRepository,
+&nbsp;            UserRepository userRepository,
+&nbsp;            CommunitySecurity communitySecurity,
+&nbsp;            DiscussionService discussionService) {
+<b class="nc">&nbsp;        this(reportRepository, decisionRepository, commentRepository, discussionRepository,</b>
+&nbsp;                discussionCommentRepository, userRepository, communitySecurity, discussionService, null);
+&nbsp;    }
+&nbsp;
+&nbsp;    @Autowired
+&nbsp;    public ModerationService(
+&nbsp;            ReportRepository reportRepository,
+&nbsp;            DecisionRepository decisionRepository,
+&nbsp;            CommentRepository commentRepository,
+&nbsp;            DiscussionRepository discussionRepository,
+&nbsp;            DiscussionCommentRepository discussionCommentRepository,
+&nbsp;            UserRepository userRepository,
+&nbsp;            CommunitySecurity communitySecurity,
+&nbsp;            DiscussionService discussionService,
+<b class="fc">&nbsp;            @Nullable NotificationService notificationService) {</b>
+<b class="fc">&nbsp;        this.reportRepository = reportRepository;</b>
+<b class="fc">&nbsp;        this.decisionRepository = decisionRepository;</b>
+<b class="fc">&nbsp;        this.commentRepository = commentRepository;</b>
+<b class="fc">&nbsp;        this.discussionRepository = discussionRepository;</b>
+<b class="fc">&nbsp;        this.discussionCommentRepository = discussionCommentRepository;</b>
+<b class="fc">&nbsp;        this.userRepository = userRepository;</b>
+<b class="fc">&nbsp;        this.communitySecurity = communitySecurity;</b>
+<b class="fc">&nbsp;        this.discussionService = discussionService;</b>
+<b class="fc">&nbsp;        this.notificationService = notificationService;</b>
+&nbsp;    }
+&nbsp;
+&nbsp;    @Transactional(readOnly = true)
+&nbsp;    public List&lt;Report&gt; getModeratorReports(Long communityId) {
+<b class="fc">&nbsp;        Authentication auth = requireAuthentication();</b>
+<b class="pc">&nbsp;        if (communityId != null) {</b>
+<b class="nc">&nbsp;            communitySecurity.requireModeratorOrAdmin(communityId);</b>
+<b class="nc">&nbsp;            return reportRepository.findByCommunity_CommunityIdOrderByCreatedAtDesc(communityId);</b>
+&nbsp;        }
+<b class="pc">&nbsp;        if (communitySecurity.isAdmin(auth)) {</b>
+<b class="nc">&nbsp;            return reportRepository.findAllByOrderByCreatedAtDesc();</b>
+&nbsp;        }
+<b class="fc">&nbsp;        Set&lt;Long&gt; moderatedIds = communitySecurity.getModeratedCommunityIds(auth.getName());</b>
+<b class="pc">&nbsp;        if (moderatedIds.isEmpty()) {</b>
+<b class="nc">&nbsp;            throw new AccessDeniedException(&quot;Moderator or administrator privileges required&quot;);</b>
+&nbsp;        }
+<b class="fc">&nbsp;        return reportRepository.findByCommunity_CommunityIdInOrderByCreatedAtDesc(moderatedIds);</b>
+&nbsp;    }
+&nbsp;
+&nbsp;    @Transactional
+&nbsp;    public Report reviewReport(Long reportId, String status, String resolutionNote, boolean hideTarget) {
+<b class="fc">&nbsp;        Authentication auth = requireAuthentication();</b>
+<b class="fc">&nbsp;        Report report = reportRepository.findById(reportId)</b>
+<b class="fc">&nbsp;                .orElseThrow(() -&gt; new ResourceNotFoundException(&quot;Report not found&quot;));</b>
+&nbsp;
+<b class="fc">&nbsp;        authorizeReportScope(report, auth);</b>
+&nbsp;
+<b class="fc">&nbsp;        String normalizedStatus = normalizeModerationStatus(status);</b>
+<b class="fc">&nbsp;        report.setStatus(normalizedStatus);</b>
+<b class="pc">&nbsp;        if (resolutionNote != null) {</b>
+<b class="fc">&nbsp;            report.setResolutionNote(resolutionNote.trim());</b>
+&nbsp;        }
+<b class="fc">&nbsp;        userRepository.findByEmail(auth.getName()).ifPresent(report::setReviewedBy);</b>
+<b class="fc">&nbsp;        report.setReviewedAt(LocalDateTime.now());</b>
+&nbsp;
+<b class="pc">&nbsp;        if (hideTarget &amp;&amp; &quot;RESOLVED&quot;.equals(normalizedStatus)) {</b>
+<b class="fc">&nbsp;            setContentHidden(report.getTargetType(), report.getTargetId(), true);</b>
+&nbsp;        }
+&nbsp;
+<b class="fc">&nbsp;        Report saved = reportRepository.save(report);</b>
+<b class="pc">&nbsp;        if (notificationService != null &amp;&amp; saved.getReportedBy() != null) {</b>
+<b class="nc">&nbsp;            String msg = &quot;Your report #&quot; + saved.getReportId() + &quot; was marked &quot; + normalizedStatus</b>
+<b class="nc">&nbsp;                    + (hideTarget &amp;&amp; &quot;RESOLVED&quot;.equals(normalizedStatus) ? &quot; (reported content hidden)&quot; : &quot;&quot;);</b>
+<b class="nc">&nbsp;            notificationService.notifyUserSafe(</b>
+<b class="nc">&nbsp;                    saved.getReportedBy().getUserId(),</b>
+&nbsp;                    msg,
+&nbsp;                    &quot;REPORT_MODERATION&quot;,
+&nbsp;                    &quot;REPORT&quot;,
+<b class="nc">&nbsp;                    saved.getReportId(),</b>
+&nbsp;                    &quot;Report Moderation Outcome&quot;);
+&nbsp;        }
+<b class="fc">&nbsp;        return saved;</b>
+&nbsp;    }
+&nbsp;
+&nbsp;    @Transactional
+&nbsp;    public void setContentHidden(String targetType, Long targetId, boolean hidden) {
+<b class="fc">&nbsp;        Authentication auth = requireAuthentication();</b>
+<b class="pc">&nbsp;        if (targetType == null || targetType.isBlank()) {</b>
+<b class="nc">&nbsp;            throw new IllegalArgumentException(&quot;Target type is required&quot;);</b>
+&nbsp;        }
+<b class="fc">&nbsp;        String normalized = targetType.trim().toUpperCase();</b>
+&nbsp;
+<b class="pc">&nbsp;        switch (normalized) {</b>
+&nbsp;            case &quot;DECISION&quot; -&gt; {
+<b class="fc">&nbsp;                Decision d = decisionRepository.findById(targetId)</b>
+<b class="fc">&nbsp;                        .orElseThrow(() -&gt; new ResourceNotFoundException(&quot;Decision not found&quot;));</b>
+<b class="fc">&nbsp;                authorizeCommunityOrAdmin(d.getCommunity(), auth);</b>
+<b class="fc">&nbsp;                d.setHidden(hidden);</b>
+<b class="fc">&nbsp;                decisionRepository.save(d);</b>
+&nbsp;            }
+&nbsp;            case &quot;COMMENT&quot; -&gt; {
+<b class="nc">&nbsp;                Comment c = commentRepository.findById(targetId)</b>
+<b class="nc">&nbsp;                        .orElseThrow(() -&gt; new ResourceNotFoundException(&quot;Comment not found&quot;));</b>
+<b class="nc">&nbsp;                Community community = c.getDecision() != null ? c.getDecision().getCommunity() : null;</b>
+<b class="nc">&nbsp;                authorizeCommunityOrAdmin(community, auth);</b>
+<b class="nc">&nbsp;                c.setHidden(hidden);</b>
+<b class="nc">&nbsp;                commentRepository.save(c);</b>
+&nbsp;            }
+&nbsp;            case &quot;DISCUSSION&quot; -&gt; {
+<b class="nc">&nbsp;                Discussion disc = discussionRepository.findById(targetId)</b>
+<b class="nc">&nbsp;                        .orElseThrow(() -&gt; new ResourceNotFoundException(&quot;Discussion not found&quot;));</b>
+<b class="nc">&nbsp;                authorizeCommunityOrAdmin(disc.getCommunity(), auth);</b>
+<b class="nc">&nbsp;                disc.setHidden(hidden);</b>
+<b class="nc">&nbsp;                discussionRepository.save(disc);</b>
+&nbsp;            }
+&nbsp;            case &quot;DISCUSSION_COMMENT&quot; -&gt; {
+<b class="nc">&nbsp;                DiscussionComment dc = discussionCommentRepository.findById(targetId)</b>
+<b class="nc">&nbsp;                        .orElseThrow(() -&gt; new ResourceNotFoundException(&quot;Discussion comment not found&quot;));</b>
+<b class="nc">&nbsp;                Discussion parentDiscussion = dc.getDiscussion();</b>
+<b class="nc">&nbsp;                Community community = parentDiscussion != null ? parentDiscussion.getCommunity() : null;</b>
+<b class="nc">&nbsp;                authorizeCommunityOrAdmin(community, auth);</b>
+<b class="nc">&nbsp;                dc.setHidden(hidden);</b>
+<b class="nc">&nbsp;                discussionCommentRepository.save(dc);</b>
+<b class="nc">&nbsp;                if (parentDiscussion != null) {</b>
+<b class="nc">&nbsp;                    long count = discussionCommentRepository</b>
+<b class="nc">&nbsp;                            .countByDiscussion_IdAndIsHiddenFalse(parentDiscussion.getId());</b>
+<b class="nc">&nbsp;                    parentDiscussion.setReplies((int) count);</b>
+<b class="nc">&nbsp;                    discussionRepository.save(parentDiscussion);</b>
+&nbsp;                }
+&nbsp;            }
+<b class="nc">&nbsp;            default -&gt; throw new IllegalArgumentException(&quot;Content hiding is not supported for target type: &quot; + targetType);</b>
+&nbsp;        }
+&nbsp;    }
+&nbsp;
+&nbsp;    @Transactional(readOnly = true)
+&nbsp;    public List&lt;DiscussionResponse&gt; getModeratorDiscussions(Long communityId) {
+<b class="nc">&nbsp;        Authentication auth = requireAuthentication();</b>
+<b class="nc">&nbsp;        if (communityId != null) {</b>
+<b class="nc">&nbsp;            communitySecurity.requireModeratorOrAdmin(communityId);</b>
+<b class="nc">&nbsp;            return discussionRepository.findByCommunity_CommunityIdOrderByCreatedAtDesc(communityId)</b>
+<b class="nc">&nbsp;                    .stream().map(discussionService::toResponse).toList();</b>
+&nbsp;        }
+<b class="nc">&nbsp;        if (communitySecurity.isAdmin(auth)) {</b>
+<b class="nc">&nbsp;            return discussionRepository.findAllByOrderByCreatedAtDesc()</b>
+<b class="nc">&nbsp;                    .stream().map(discussionService::toResponse).toList();</b>
+&nbsp;        }
+<b class="nc">&nbsp;        Set&lt;Long&gt; moderatedIds = communitySecurity.getModeratedCommunityIds(auth.getName());</b>
+<b class="nc">&nbsp;        if (moderatedIds.isEmpty()) {</b>
+<b class="nc">&nbsp;            throw new AccessDeniedException(&quot;Moderator or administrator privileges required&quot;);</b>
+&nbsp;        }
+<b class="nc">&nbsp;        return discussionRepository.findByCommunity_CommunityIdInOrderByCreatedAtDesc(moderatedIds)</b>
+<b class="nc">&nbsp;                .stream().map(discussionService::toResponse).toList();</b>
+&nbsp;    }
+&nbsp;
+&nbsp;    private void authorizeReportScope(Report report, Authentication auth) {
+<b class="pc">&nbsp;        if (communitySecurity.isAdmin(auth)) {</b>
+&nbsp;            return;
+&nbsp;        }
+<b class="fc">&nbsp;        Community community = report.getCommunity();</b>
+<b class="fc">&nbsp;        if (community == null) {</b>
+<b class="fc">&nbsp;            throw new AccessDeniedException(&quot;Only administrators can moderate global or non-community reports&quot;);</b>
+&nbsp;        }
+<b class="fc">&nbsp;        communitySecurity.requireModeratorOrAdmin(community.getCommunityId());</b>
+&nbsp;    }
+&nbsp;
+&nbsp;    private void authorizeCommunityOrAdmin(Community community, Authentication auth) {
+<b class="pc">&nbsp;        if (communitySecurity.isAdmin(auth)) {</b>
+&nbsp;            return;
+&nbsp;        }
+<b class="pc">&nbsp;        if (community == null) {</b>
+<b class="nc">&nbsp;            throw new AccessDeniedException(&quot;Only administrators can moderate non-community content&quot;);</b>
+&nbsp;        }
+<b class="fc">&nbsp;        communitySecurity.requireModeratorOrAdmin(community.getCommunityId());</b>
+&nbsp;    }
+&nbsp;
+&nbsp;    private String normalizeModerationStatus(String status) {
+<b class="pc">&nbsp;        if (status == null || status.isBlank()) {</b>
+<b class="nc">&nbsp;            throw new IllegalArgumentException(&quot;Status is required&quot;);</b>
+&nbsp;        }
+<b class="fc">&nbsp;        String normalized = status.trim().toUpperCase();</b>
+<b class="pc">&nbsp;        if (!Set.of(&quot;PENDING&quot;, &quot;REVIEWED&quot;, &quot;RESOLVED&quot;, &quot;REJECTED&quot;).contains(normalized)) {</b>
+<b class="nc">&nbsp;            throw new IllegalArgumentException(&quot;Invalid report status: &quot; + status);</b>
+&nbsp;        }
+<b class="fc">&nbsp;        return normalized;</b>
+&nbsp;    }
+&nbsp;
+&nbsp;    private Authentication requireAuthentication() {
+<b class="fc">&nbsp;        Authentication auth = SecurityContextHolder.getContext().getAuthentication();</b>
+<b class="pc">&nbsp;        if (auth == null || !auth.isAuthenticated()) {</b>
+<b class="nc">&nbsp;            throw new AccessDeniedException(&quot;Authentication required&quot;);</b>
+&nbsp;        }
+<b class="fc">&nbsp;        return auth;</b>
+&nbsp;    }
+&nbsp;}
+</code>
+</pre>
+</div>
+
+<script type="text/javascript">
+(function() {
+    var msie = false, msie9 = false;
+    /*@cc_on
+      msie = true;
+      @if (@_jscript_version >= 9)
+        msie9 = true;
+      @end
+    @*/
+
+    if (!msie || msie && msie9) {
+      hljs.highlightAll()
+      hljs.initLineNumbersOnLoad();
+    }
+})();
+</script>
+
+<div class="footer">
+    
+    <div style="float:right;">generated on 2026-12-11 18:29</div>
+</div>
+</body>
+</html>

@@ -1,0 +1,420 @@
+
+
+
+<!DOCTYPE html>
+<html id="htmlId">
+<head>
+  <meta http-equiv="Content-Type" content="text/html;charset=UTF-8"> 
+  <title>Coverage Report > ComparisonService</title>
+  <style type="text/css">
+    @import "../../css/coverage.css";
+    @import "../../css/idea.min.css";
+  </style>
+  <script type="text/javascript" src="../../js/highlight.min.js"></script>
+  <script type="text/javascript" src="../../js/highlightjs-line-numbers.min.js"></script>
+</head>
+
+<body>
+<div class="content">
+<div class="breadCrumbs">
+Current scope:     <a href="../../index.html">all classes</a>
+    <span class="separator">|</span>
+    <a href="../index.html">com.decisionhub.service</a>
+</div>
+
+<h1>Coverage Summary for Class: ComparisonService (com.decisionhub.service)</h1>
+
+<table class="coverageStats">
+<tr>
+  <th class="name">Class</th>
+<th class="coverageStat 
+">
+  Class, %
+</th>
+<th class="coverageStat 
+">
+  Method, %
+</th>
+<th class="coverageStat 
+">
+  Branch, %
+</th>
+<th class="coverageStat 
+">
+  Line, %
+</th>
+</tr>
+<tr>
+  <td class="name">ComparisonService</td>
+<td class="coverageStat">
+  <span class="percent">
+    0%
+  </span>
+  <span class="absValue">
+    (0/1)
+  </span>
+</td>
+<td class="coverageStat">
+  <span class="percent">
+    0%
+  </span>
+  <span class="absValue">
+    (0/13)
+  </span>
+</td>
+<td class="coverageStat">
+  <span class="percent">
+    0%
+  </span>
+  <span class="absValue">
+    (0/48)
+  </span>
+</td>
+<td class="coverageStat">
+  <span class="percent">
+    0%
+  </span>
+  <span class="absValue">
+    (0/179)
+  </span>
+</td>
+</tr>
+
+</table>
+
+<br/>
+<br/>
+
+
+<pre>
+<code class="sourceCode" id="sourceCode">&nbsp;package com.decisionhub.service;
+&nbsp;
+&nbsp;import com.decisionhub.dto.ComparisonSessionRequest;
+&nbsp;import com.decisionhub.dto.ComparisonSessionResponse;
+&nbsp;import com.decisionhub.dto.ScoreUpdateRequest;
+&nbsp;import com.decisionhub.entity.*;
+&nbsp;import com.decisionhub.repository.*;
+&nbsp;
+&nbsp;import org.springframework.security.core.context.SecurityContextHolder;
+&nbsp;import org.springframework.stereotype.Service;
+&nbsp;import org.springframework.transaction.annotation.Transactional;
+&nbsp;
+&nbsp;import java.time.LocalDateTime;
+&nbsp;import java.util.*;
+&nbsp;import java.util.stream.Collectors;
+&nbsp;
+&nbsp;@Service
+&nbsp;public class ComparisonService {
+&nbsp;
+<b class="nc">&nbsp;    private static final List&lt;String&gt; PREDEFINED_FACTORS =</b>
+<b class="nc">&nbsp;            List.of(&quot;Cost&quot;, &quot;Benefits&quot;, &quot;Risk&quot;, &quot;Time&quot;, &quot;Convenience&quot;);</b>
+&nbsp;
+&nbsp;    private final ComparisonSessionRepository sessionRepo;
+&nbsp;    private final ComparisonItemRepository itemRepo;
+&nbsp;    private final ComparisonCriterionRepository criterionRepo;
+&nbsp;    private final ComparisonScoreRepository scoreRepo;
+&nbsp;    private final UserRepository userRepo;
+&nbsp;
+&nbsp;    public ComparisonService(
+&nbsp;            ComparisonSessionRepository sessionRepo,
+&nbsp;            ComparisonItemRepository itemRepo,
+&nbsp;            ComparisonCriterionRepository criterionRepo,
+&nbsp;            ComparisonScoreRepository scoreRepo,
+<b class="nc">&nbsp;            UserRepository userRepo) {</b>
+<b class="nc">&nbsp;        this.sessionRepo = sessionRepo;</b>
+<b class="nc">&nbsp;        this.itemRepo = itemRepo;</b>
+<b class="nc">&nbsp;        this.criterionRepo = criterionRepo;</b>
+<b class="nc">&nbsp;        this.scoreRepo = scoreRepo;</b>
+<b class="nc">&nbsp;        this.userRepo = userRepo;</b>
+&nbsp;    }
+&nbsp;
+&nbsp;    /** Create a new comparison session with items and criteria. */
+&nbsp;    @Transactional
+&nbsp;    public ComparisonSessionResponse createSession(ComparisonSessionRequest request) {
+<b class="nc">&nbsp;        String email = SecurityContextHolder.getContext().getAuthentication().getName();</b>
+<b class="nc">&nbsp;        User user = userRepo.findByEmail(email)</b>
+<b class="nc">&nbsp;                .orElseThrow(() -&gt; new IllegalStateException(&quot;User not found&quot;));</b>
+&nbsp;
+&nbsp;        // Validate: at least 2 items
+<b class="nc">&nbsp;        List&lt;ComparisonSessionRequest.ItemRequest&gt; itemReqs = request.getItems();</b>
+<b class="nc">&nbsp;        if (itemReqs == null || itemReqs.size() &lt; 2) {</b>
+<b class="nc">&nbsp;            throw new IllegalArgumentException(&quot;At least 2 items are required for comparison&quot;);</b>
+&nbsp;        }
+&nbsp;
+&nbsp;        // Validate: at least 1 criterion
+<b class="nc">&nbsp;        List&lt;ComparisonSessionRequest.CriterionRequest&gt; criteriaReqs = request.getCriteria();</b>
+<b class="nc">&nbsp;        if (criteriaReqs == null || criteriaReqs.isEmpty()) {</b>
+<b class="nc">&nbsp;            throw new IllegalArgumentException(&quot;At least 1 criterion is required&quot;);</b>
+&nbsp;        }
+&nbsp;
+&nbsp;        // Check no duplicate criterion names
+<b class="nc">&nbsp;        long uniqueNames = criteriaReqs.stream()</b>
+<b class="nc">&nbsp;                .map(c -&gt; c.getCriterionName().trim().toLowerCase())</b>
+<b class="nc">&nbsp;                .distinct().count();</b>
+<b class="nc">&nbsp;        if (uniqueNames != criteriaReqs.size()) {</b>
+<b class="nc">&nbsp;            throw new IllegalArgumentException(&quot;Duplicate criterion names are not allowed&quot;);</b>
+&nbsp;        }
+&nbsp;
+<b class="nc">&nbsp;        ComparisonSession session = new ComparisonSession();</b>
+<b class="nc">&nbsp;        session.setCreatedBy(user);</b>
+<b class="nc">&nbsp;        session.setTitle(request.getTitle().trim());</b>
+<b class="nc">&nbsp;        session.setDescription(request.getDescription() != null ? request.getDescription().trim() : null);</b>
+<b class="nc">&nbsp;        session.setCreatedAt(LocalDateTime.now());</b>
+<b class="nc">&nbsp;        session = sessionRepo.save(session);</b>
+&nbsp;
+&nbsp;        // Save items
+<b class="nc">&nbsp;        List&lt;ComparisonItem&gt; savedItems = new ArrayList&lt;&gt;();</b>
+<b class="nc">&nbsp;        for (int i = 0; i &lt; itemReqs.size(); i++) {</b>
+<b class="nc">&nbsp;            ComparisonSessionRequest.ItemRequest ir = itemReqs.get(i);</b>
+<b class="nc">&nbsp;            ComparisonItem item = new ComparisonItem();</b>
+<b class="nc">&nbsp;            item.setSession(session);</b>
+<b class="nc">&nbsp;            item.setItemName(ir.getItemName().trim());</b>
+<b class="nc">&nbsp;            item.setPros(ir.getPros() != null ? ir.getPros().trim() : null);</b>
+<b class="nc">&nbsp;            item.setCons(ir.getCons() != null ? ir.getCons().trim() : null);</b>
+<b class="nc">&nbsp;            item.setSortOrder(ir.getSortOrder() != null ? ir.getSortOrder() : i);</b>
+<b class="nc">&nbsp;            item.setCreatedAt(LocalDateTime.now());</b>
+<b class="nc">&nbsp;            savedItems.add(itemRepo.save(item));</b>
+&nbsp;        }
+&nbsp;
+&nbsp;        // Save criteria
+<b class="nc">&nbsp;        List&lt;ComparisonCriterion&gt; savedCriteria = new ArrayList&lt;&gt;();</b>
+<b class="nc">&nbsp;        for (int i = 0; i &lt; criteriaReqs.size(); i++) {</b>
+<b class="nc">&nbsp;            ComparisonSessionRequest.CriterionRequest cr = criteriaReqs.get(i);</b>
+<b class="nc">&nbsp;            ComparisonCriterion criterion = new ComparisonCriterion();</b>
+<b class="nc">&nbsp;            criterion.setSession(session);</b>
+<b class="nc">&nbsp;            criterion.setCriterionName(cr.getCriterionName().trim());</b>
+<b class="nc">&nbsp;            criterion.setWeight(cr.getWeight() != null ? cr.getWeight() : 1);</b>
+<b class="nc">&nbsp;            boolean isPredefined = PREDEFINED_FACTORS.stream()</b>
+<b class="nc">&nbsp;                    .anyMatch(f -&gt; f.equalsIgnoreCase(cr.getCriterionName().trim()));</b>
+<b class="nc">&nbsp;            criterion.setIsPredefined(isPredefined || Boolean.TRUE.equals(cr.getIsPredefined()));</b>
+<b class="nc">&nbsp;            criterion.setSortOrder(cr.getSortOrder() != null ? cr.getSortOrder() : i);</b>
+<b class="nc">&nbsp;            savedCriteria.add(criterionRepo.save(criterion));</b>
+&nbsp;        }
+&nbsp;
+<b class="nc">&nbsp;        return toResponse(session, savedItems, savedCriteria, Collections.emptyList());</b>
+&nbsp;    }
+&nbsp;
+&nbsp;    /** Get all comparison sessions for the current user. */
+&nbsp;    public List&lt;ComparisonSessionResponse&gt; getMySessions() {
+<b class="nc">&nbsp;        String email = SecurityContextHolder.getContext().getAuthentication().getName();</b>
+<b class="nc">&nbsp;        User user = userRepo.findByEmail(email)</b>
+<b class="nc">&nbsp;                .orElseThrow(() -&gt; new IllegalStateException(&quot;User not found&quot;));</b>
+&nbsp;
+<b class="nc">&nbsp;        return sessionRepo.findByCreatedBy_UserIdOrderByCreatedAtDesc(user.getUserId())</b>
+<b class="nc">&nbsp;                .stream()</b>
+<b class="nc">&nbsp;                .map(session -&gt; {</b>
+<b class="nc">&nbsp;                    List&lt;ComparisonItem&gt; items = itemRepo</b>
+<b class="nc">&nbsp;                            .findBySession_SessionIdOrderBySortOrderAscCreatedAtAsc(session.getSessionId());</b>
+<b class="nc">&nbsp;                    List&lt;ComparisonCriterion&gt; criteria = criterionRepo</b>
+<b class="nc">&nbsp;                            .findBySession_SessionIdOrderBySortOrderAscCriterionNameAsc(session.getSessionId());</b>
+<b class="nc">&nbsp;                    List&lt;ComparisonScore&gt; scores = scoreRepo</b>
+<b class="nc">&nbsp;                            .findBySession_SessionId(session.getSessionId());</b>
+<b class="nc">&nbsp;                    return toResponse(session, items, criteria, scores);</b>
+&nbsp;                })
+<b class="nc">&nbsp;                .collect(Collectors.toList());</b>
+&nbsp;    }
+&nbsp;
+&nbsp;    /** Get a single comparison session (must be owner). */
+&nbsp;    public ComparisonSessionResponse getSession(Long sessionId) {
+<b class="nc">&nbsp;        ComparisonSession session = sessionRepo.findById(sessionId)</b>
+<b class="nc">&nbsp;                .orElseThrow(() -&gt; new IllegalArgumentException(&quot;Comparison not found&quot;));</b>
+<b class="nc">&nbsp;        requireOwner(session);</b>
+&nbsp;
+<b class="nc">&nbsp;        List&lt;ComparisonItem&gt; items = itemRepo</b>
+<b class="nc">&nbsp;                .findBySession_SessionIdOrderBySortOrderAscCreatedAtAsc(sessionId);</b>
+<b class="nc">&nbsp;        List&lt;ComparisonCriterion&gt; criteria = criterionRepo</b>
+<b class="nc">&nbsp;                .findBySession_SessionIdOrderBySortOrderAscCriterionNameAsc(sessionId);</b>
+<b class="nc">&nbsp;        List&lt;ComparisonScore&gt; scores = scoreRepo.findBySession_SessionId(sessionId);</b>
+&nbsp;
+<b class="nc">&nbsp;        return toResponse(session, items, criteria, scores);</b>
+&nbsp;    }
+&nbsp;
+&nbsp;    /** Upsert a score for item × criterion. */
+&nbsp;    @Transactional
+&nbsp;    public ComparisonSessionResponse updateScore(Long sessionId, ScoreUpdateRequest request) {
+<b class="nc">&nbsp;        ComparisonSession session = sessionRepo.findById(sessionId)</b>
+<b class="nc">&nbsp;                .orElseThrow(() -&gt; new IllegalArgumentException(&quot;Comparison not found&quot;));</b>
+<b class="nc">&nbsp;        requireOwner(session);</b>
+&nbsp;
+<b class="nc">&nbsp;        ComparisonItem item = itemRepo.findById(request.getItemId())</b>
+<b class="nc">&nbsp;                .orElseThrow(() -&gt; new IllegalArgumentException(&quot;Item not found&quot;));</b>
+<b class="nc">&nbsp;        if (!item.getSession().getSessionId().equals(sessionId)) {</b>
+<b class="nc">&nbsp;            throw new IllegalArgumentException(&quot;Item does not belong to this comparison&quot;);</b>
+&nbsp;        }
+&nbsp;
+<b class="nc">&nbsp;        ComparisonCriterion criterion = criterionRepo.findById(request.getCriterionId())</b>
+<b class="nc">&nbsp;                .orElseThrow(() -&gt; new IllegalArgumentException(&quot;Criterion not found&quot;));</b>
+<b class="nc">&nbsp;        if (!criterion.getSession().getSessionId().equals(sessionId)) {</b>
+<b class="nc">&nbsp;            throw new IllegalArgumentException(&quot;Criterion does not belong to this comparison&quot;);</b>
+&nbsp;        }
+&nbsp;
+&nbsp;        // Validate score range
+<b class="nc">&nbsp;        int score = request.getScore();</b>
+<b class="nc">&nbsp;        if (score &lt; 0 || score &gt; 5) {</b>
+<b class="nc">&nbsp;            throw new IllegalArgumentException(&quot;Score must be between 0 and 5&quot;);</b>
+&nbsp;        }
+&nbsp;
+<b class="nc">&nbsp;        ComparisonScore cs = scoreRepo</b>
+<b class="nc">&nbsp;                .findByItem_ItemIdAndCriterion_CriterionId(item.getItemId(), criterion.getCriterionId())</b>
+<b class="nc">&nbsp;                .orElse(new ComparisonScore());</b>
+&nbsp;
+<b class="nc">&nbsp;        cs.setSession(session);</b>
+<b class="nc">&nbsp;        cs.setItem(item);</b>
+<b class="nc">&nbsp;        cs.setCriterion(criterion);</b>
+<b class="nc">&nbsp;        cs.setScore(score);</b>
+<b class="nc">&nbsp;        cs.setUpdatedAt(LocalDateTime.now());</b>
+<b class="nc">&nbsp;        scoreRepo.save(cs);</b>
+&nbsp;
+<b class="nc">&nbsp;        return getSession(sessionId);</b>
+&nbsp;    }
+&nbsp;
+&nbsp;    /** Delete a comparison session (owner only). */
+&nbsp;    @Transactional
+&nbsp;    public void deleteSession(Long sessionId) {
+<b class="nc">&nbsp;        ComparisonSession session = sessionRepo.findById(sessionId)</b>
+<b class="nc">&nbsp;                .orElseThrow(() -&gt; new IllegalArgumentException(&quot;Comparison not found&quot;));</b>
+<b class="nc">&nbsp;        requireOwner(session);</b>
+<b class="nc">&nbsp;        scoreRepo.deleteBySession_SessionId(sessionId);</b>
+<b class="nc">&nbsp;        criterionRepo.deleteBySession_SessionId(sessionId);</b>
+<b class="nc">&nbsp;        itemRepo.deleteBySession_SessionId(sessionId);</b>
+<b class="nc">&nbsp;        sessionRepo.delete(session);</b>
+&nbsp;    }
+&nbsp;
+&nbsp;    // ── Helpers ───────────────────────────────────────────────────────────────
+&nbsp;
+&nbsp;    private void requireOwner(ComparisonSession session) {
+<b class="nc">&nbsp;        String email = SecurityContextHolder.getContext().getAuthentication().getName();</b>
+<b class="nc">&nbsp;        if (!session.getCreatedBy().getEmail().equals(email)) {</b>
+<b class="nc">&nbsp;            throw new org.springframework.web.server.ResponseStatusException(</b>
+&nbsp;                    org.springframework.http.HttpStatus.FORBIDDEN,
+&nbsp;                    &quot;You are not the owner of this comparison&quot;);
+&nbsp;        }
+&nbsp;    }
+&nbsp;
+&nbsp;    private ComparisonSessionResponse toResponse(
+&nbsp;            ComparisonSession session,
+&nbsp;            List&lt;ComparisonItem&gt; items,
+&nbsp;            List&lt;ComparisonCriterion&gt; criteria,
+&nbsp;            List&lt;ComparisonScore&gt; scores) {
+&nbsp;
+&nbsp;        // Build score lookup: itemId → criterionId → score
+<b class="nc">&nbsp;        Map&lt;Long, Map&lt;Long, Integer&gt;&gt; scoreLookup = new HashMap&lt;&gt;();</b>
+<b class="nc">&nbsp;        for (ComparisonScore s : scores) {</b>
+<b class="nc">&nbsp;            scoreLookup</b>
+<b class="nc">&nbsp;                    .computeIfAbsent(s.getItem().getItemId(), k -&gt; new HashMap&lt;&gt;())</b>
+<b class="nc">&nbsp;                    .put(s.getCriterion().getCriterionId(), s.getScore());</b>
+&nbsp;        }
+&nbsp;
+&nbsp;        // Calculate weighted totals per item
+<b class="nc">&nbsp;        Map&lt;Long, Integer&gt; totals = new HashMap&lt;&gt;();</b>
+<b class="nc">&nbsp;        for (ComparisonItem item : items) {</b>
+<b class="nc">&nbsp;            int total = 0;</b>
+<b class="nc">&nbsp;            for (ComparisonCriterion criterion : criteria) {</b>
+<b class="nc">&nbsp;                int score = scoreLookup</b>
+<b class="nc">&nbsp;                        .getOrDefault(item.getItemId(), Collections.emptyMap())</b>
+<b class="nc">&nbsp;                        .getOrDefault(criterion.getCriterionId(), 0);</b>
+<b class="nc">&nbsp;                total += score * criterion.getWeight();</b>
+&nbsp;            }
+<b class="nc">&nbsp;            totals.put(item.getItemId(), total);</b>
+&nbsp;        }
+&nbsp;
+&nbsp;        // Rank items by weighted total (highest = rank 1). Ties: same rank.
+<b class="nc">&nbsp;        List&lt;ComparisonItem&gt; sorted = items.stream()</b>
+<b class="nc">&nbsp;                .sorted(Comparator.comparingInt((ComparisonItem i) -&gt; totals.getOrDefault(i.getItemId(), 0)).reversed())</b>
+<b class="nc">&nbsp;                .collect(Collectors.toList());</b>
+&nbsp;
+<b class="nc">&nbsp;        Map&lt;Long, Integer&gt; ranks = new HashMap&lt;&gt;();</b>
+<b class="nc">&nbsp;        int rank = 1;</b>
+<b class="nc">&nbsp;        int prev = Integer.MAX_VALUE;</b>
+<b class="nc">&nbsp;        int sameCount = 0;</b>
+<b class="nc">&nbsp;        for (int i = 0; i &lt; sorted.size(); i++) {</b>
+<b class="nc">&nbsp;            int t = totals.getOrDefault(sorted.get(i).getItemId(), 0);</b>
+<b class="nc">&nbsp;            if (t &lt; prev) {</b>
+<b class="nc">&nbsp;                rank += sameCount;</b>
+<b class="nc">&nbsp;                sameCount = 1;</b>
+<b class="nc">&nbsp;                prev = t;</b>
+&nbsp;            } else {
+<b class="nc">&nbsp;                sameCount++;</b>
+&nbsp;            }
+<b class="nc">&nbsp;            ranks.put(sorted.get(i).getItemId(), rank);</b>
+&nbsp;        }
+&nbsp;
+&nbsp;        // Map items
+<b class="nc">&nbsp;        List&lt;ComparisonSessionResponse.ItemResponse&gt; itemResponses = items.stream()</b>
+<b class="nc">&nbsp;                .map(item -&gt; {</b>
+<b class="nc">&nbsp;                    ComparisonSessionResponse.ItemResponse ir = new ComparisonSessionResponse.ItemResponse();</b>
+<b class="nc">&nbsp;                    ir.setItemId(item.getItemId());</b>
+<b class="nc">&nbsp;                    ir.setItemName(item.getItemName());</b>
+<b class="nc">&nbsp;                    ir.setPros(item.getPros());</b>
+<b class="nc">&nbsp;                    ir.setCons(item.getCons());</b>
+<b class="nc">&nbsp;                    ir.setSortOrder(item.getSortOrder());</b>
+<b class="nc">&nbsp;                    ir.setWeightedTotal(totals.getOrDefault(item.getItemId(), 0));</b>
+<b class="nc">&nbsp;                    ir.setRank(ranks.getOrDefault(item.getItemId(), 0));</b>
+<b class="nc">&nbsp;                    return ir;</b>
+&nbsp;                })
+<b class="nc">&nbsp;                .collect(Collectors.toList());</b>
+&nbsp;
+&nbsp;        // Map criteria
+<b class="nc">&nbsp;        List&lt;ComparisonSessionResponse.CriterionResponse&gt; criterionResponses = criteria.stream()</b>
+<b class="nc">&nbsp;                .map(c -&gt; {</b>
+<b class="nc">&nbsp;                    ComparisonSessionResponse.CriterionResponse cr = new ComparisonSessionResponse.CriterionResponse();</b>
+<b class="nc">&nbsp;                    cr.setCriterionId(c.getCriterionId());</b>
+<b class="nc">&nbsp;                    cr.setCriterionName(c.getCriterionName());</b>
+<b class="nc">&nbsp;                    cr.setWeight(c.getWeight());</b>
+<b class="nc">&nbsp;                    cr.setIsPredefined(c.getIsPredefined());</b>
+<b class="nc">&nbsp;                    cr.setSortOrder(c.getSortOrder());</b>
+<b class="nc">&nbsp;                    return cr;</b>
+&nbsp;                })
+<b class="nc">&nbsp;                .collect(Collectors.toList());</b>
+&nbsp;
+&nbsp;        // Map scores
+<b class="nc">&nbsp;        List&lt;ComparisonSessionResponse.ScoreResponse&gt; scoreResponses = scores.stream()</b>
+<b class="nc">&nbsp;                .map(s -&gt; {</b>
+<b class="nc">&nbsp;                    ComparisonSessionResponse.ScoreResponse sr = new ComparisonSessionResponse.ScoreResponse();</b>
+<b class="nc">&nbsp;                    sr.setScoreId(s.getScoreId());</b>
+<b class="nc">&nbsp;                    sr.setItemId(s.getItem().getItemId());</b>
+<b class="nc">&nbsp;                    sr.setCriterionId(s.getCriterion().getCriterionId());</b>
+<b class="nc">&nbsp;                    sr.setScore(s.getScore());</b>
+<b class="nc">&nbsp;                    return sr;</b>
+&nbsp;                })
+<b class="nc">&nbsp;                .collect(Collectors.toList());</b>
+&nbsp;
+<b class="nc">&nbsp;        ComparisonSessionResponse response = new ComparisonSessionResponse();</b>
+<b class="nc">&nbsp;        response.setSessionId(session.getSessionId());</b>
+<b class="nc">&nbsp;        response.setTitle(session.getTitle());</b>
+<b class="nc">&nbsp;        response.setDescription(session.getDescription());</b>
+<b class="nc">&nbsp;        response.setCreatedByEmail(session.getCreatedBy().getEmail());</b>
+<b class="nc">&nbsp;        response.setCreatedAt(session.getCreatedAt());</b>
+<b class="nc">&nbsp;        response.setItems(itemResponses);</b>
+<b class="nc">&nbsp;        response.setCriteria(criterionResponses);</b>
+<b class="nc">&nbsp;        response.setScores(scoreResponses);</b>
+<b class="nc">&nbsp;        return response;</b>
+&nbsp;    }
+&nbsp;}
+</code>
+</pre>
+</div>
+
+<script type="text/javascript">
+(function() {
+    var msie = false, msie9 = false;
+    /*@cc_on
+      msie = true;
+      @if (@_jscript_version >= 9)
+        msie9 = true;
+      @end
+    @*/
+
+    if (!msie || msie && msie9) {
+      hljs.highlightAll()
+      hljs.initLineNumbersOnLoad();
+    }
+})();
+</script>
+
+<div class="footer">
+    
+    <div style="float:right;">generated on 2026-12-11 18:29</div>
+</div>
+</body>
+</html>

@@ -27,6 +27,7 @@ export default function CommunityDetails() {
 
     const [community, setCommunity] = useState(null);
     const [members, setMembers] = useState([]);
+    const [membershipStatus, setMembershipStatus] = useState({ status: "NOT_MEMBER", role: null });
     const [loading, setLoading] = useState(true);
     const [joining, setJoining] = useState(false);
     const [busyUserId, setBusyUserId] = useState(null);
@@ -35,8 +36,15 @@ export default function CommunityDetails() {
     const [reportMemberTarget, setReportMemberTarget] = useState(null);
 
     const refreshMembers = useCallback(async () => {
-        const membersResponse = await communityApi.getMembers(id);
+        let membersResponse;
+        try {
+            membersResponse = await communityApi.getMembers(id, "ALL");
+        } catch {
+            membersResponse = await communityApi.getMembers(id);
+        }
         setMembers(Array.isArray(membersResponse.data) ? membersResponse.data : []);
+        const statusResponse = await communityApi.getMyMembershipStatus(id);
+        setMembershipStatus(statusResponse.data || { status: "NOT_MEMBER", role: null });
     }, [id]);
 
     useEffect(() => {
@@ -47,9 +55,9 @@ export default function CommunityDetails() {
             setError("");
 
             try {
-                const [communityResponse, membersResponse] = await Promise.all([
+                const [communityResponse, statusResponse] = await Promise.all([
                     communityApi.getById(id),
-                    communityApi.getMembers(id),
+                    communityApi.getMyMembershipStatus(id),
                 ]);
 
                 if (cancelled) return;
@@ -65,11 +73,14 @@ export default function CommunityDetails() {
                     requiresApproval: Boolean(data.requiresApproval),
                 });
 
-                setMembers(
-                    Array.isArray(membersResponse.data)
-                        ? membersResponse.data
-                        : []
-                );
+                setMembershipStatus(statusResponse.data || { status: "NOT_MEMBER", role: null });
+                try {
+                    const allMembersResponse = await communityApi.getMembers(id, "ALL");
+                    if (!cancelled) setMembers(Array.isArray(allMembersResponse.data) ? allMembersResponse.data : []);
+                } catch {
+                    const approvedMembersResponse = await communityApi.getMembers(id);
+                    if (!cancelled) setMembers(Array.isArray(approvedMembersResponse.data) ? approvedMembersResponse.data : []);
+                }
             } catch (err) {
                 if (cancelled) return;
 
@@ -90,18 +101,8 @@ export default function CommunityDetails() {
     }, [id]);
 
     const userEmail = String(user?.email || "").toLowerCase();
-    const currentMembership = members.find((member) => {
-        const sameId =
-            user?.id != null && String(member.userId) === String(user.id);
-        const sameEmail =
-            userEmail && member.email?.toLowerCase() === userEmail;
-        return sameId || sameEmail;
-    });
-
-    const isJoined = Boolean(
-        currentMembership && currentMembership.status !== "REJECTED"
-    );
-    const isPending = currentMembership?.status === "PENDING";
+    const isJoined = ["APPROVED", "PENDING"].includes(membershipStatus.status);
+    const isPending = membershipStatus.status === "PENDING";
 
     const isAdmin = String(user?.role || "").toLowerCase() === "admin";
     const isCreator = Boolean(
@@ -109,13 +110,8 @@ export default function CommunityDetails() {
             community?.createdByEmail &&
             community.createdByEmail.toLowerCase() === userEmail
     );
-    const isApprovedModerator = members.some(
-        (member) =>
-            userEmail &&
-            member.email?.toLowerCase() === userEmail &&
-            member.role === "MODERATOR" &&
-            member.status === "APPROVED"
-    );
+    const isApprovedModerator = membershipStatus.role === "MODERATOR"
+        && membershipStatus.status === "APPROVED";
 
     const canManageRoles = isAdmin || isCreator;
     const canModerateMembers = isAdmin || isCreator || isApprovedModerator;
@@ -136,8 +132,13 @@ export default function CommunityDetails() {
         try {
             if (isJoined) {
                 await communityApi.leave(id);
+                setMembershipStatus({ status: "NOT_MEMBER", role: null });
             } else {
-                await communityApi.join(id);
+                const response = await communityApi.join(id);
+                setMembershipStatus({
+                    status: response.data?.status || "APPROVED",
+                    role: response.data?.role || "MEMBER",
+                });
             }
             await refreshMembers();
         } catch (err) {

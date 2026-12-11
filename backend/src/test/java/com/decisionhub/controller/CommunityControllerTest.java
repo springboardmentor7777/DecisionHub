@@ -3,6 +3,7 @@ package com.decisionhub.controller;
 import com.decisionhub.config.PasswordConfig;
 import com.decisionhub.config.SecurityConfig;
 import com.decisionhub.dto.CommunityRequest;
+import com.decisionhub.dto.CommunityMembershipStatusResponse;
 import com.decisionhub.dto.UpdateMemberRoleRequest;
 import com.decisionhub.entity.Community;
 import com.decisionhub.entity.CommunityMember;
@@ -149,6 +150,19 @@ class CommunityControllerTest {
                         .with(user("alice@decisionhub.com").roles("USER")))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.message").value("Community not found"));
+    }
+
+    @Test
+    @DisplayName("GET /api/communities/{id}/members/me/status -> current user's membership state")
+    void getMyMembershipStatus_returnsStatusAndRole() throws Exception {
+        when(communityService.getMyMembershipStatus(1L))
+                .thenReturn(new CommunityMembershipStatusResponse("PENDING", "MEMBER"));
+
+        mockMvc.perform(get("/api/communities/1/members/me/status")
+                        .with(user("bob@decisionhub.com").roles("USER")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("PENDING"))
+                .andExpect(jsonPath("$.role").value("MEMBER"));
     }
 
     @Test

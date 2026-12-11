@@ -1,0 +1,264 @@
+
+
+
+<!DOCTYPE html>
+<html id="htmlId">
+<head>
+  <meta http-equiv="Content-Type" content="text/html;charset=UTF-8"> 
+  <title>Coverage Report > VoteService</title>
+  <style type="text/css">
+    @import "../../css/coverage.css";
+    @import "../../css/idea.min.css";
+  </style>
+  <script type="text/javascript" src="../../js/highlight.min.js"></script>
+  <script type="text/javascript" src="../../js/highlightjs-line-numbers.min.js"></script>
+</head>
+
+<body>
+<div class="content">
+<div class="breadCrumbs">
+Current scope:     <a href="../../index.html">all classes</a>
+    <span class="separator">|</span>
+    <a href="../index.html">com.decisionhub.service</a>
+</div>
+
+<h1>Coverage Summary for Class: VoteService (com.decisionhub.service)</h1>
+
+<table class="coverageStats">
+<tr>
+  <th class="name">Class</th>
+<th class="coverageStat 
+">
+  Class, %
+</th>
+<th class="coverageStat 
+">
+  Method, %
+</th>
+<th class="coverageStat 
+">
+  Branch, %
+</th>
+<th class="coverageStat 
+">
+  Line, %
+</th>
+</tr>
+<tr>
+  <td class="name">VoteService</td>
+<td class="coverageStat">
+  <span class="percent">
+    0%
+  </span>
+  <span class="absValue">
+    (0/1)
+  </span>
+</td>
+<td class="coverageStat">
+  <span class="percent">
+    0%
+  </span>
+  <span class="absValue">
+    (0/3)
+  </span>
+</td>
+<td class="coverageStat">
+  <span class="percent">
+    0%
+  </span>
+  <span class="absValue">
+    (0/42)
+  </span>
+</td>
+<td class="coverageStat">
+  <span class="percent">
+    0%
+  </span>
+  <span class="absValue">
+    (0/71)
+  </span>
+</td>
+</tr>
+
+</table>
+
+<br/>
+<br/>
+
+
+<pre>
+<code class="sourceCode" id="sourceCode">&nbsp;
+&nbsp;package com.decisionhub.service;
+&nbsp;
+&nbsp;import com.decisionhub.dto.DecisionResultsResponse;
+&nbsp;import com.decisionhub.entity.*;
+&nbsp;import com.decisionhub.repository.*;
+&nbsp;import com.decisionhub.security.DecisionAccess;
+&nbsp;import org.springframework.transaction.annotation.Transactional;
+&nbsp;import org.springframework.http.HttpStatus;
+&nbsp;import org.springframework.security.core.context.SecurityContextHolder;
+&nbsp;import org.springframework.stereotype.Service;
+&nbsp;import org.springframework.web.server.ResponseStatusException;
+&nbsp;
+&nbsp;import java.time.LocalDateTime;
+&nbsp;import java.util.ArrayList;
+&nbsp;import java.util.Comparator;
+&nbsp;import java.util.List;
+&nbsp;import java.util.Map;
+&nbsp;import java.util.stream.Collectors;
+&nbsp;
+&nbsp;@Service
+&nbsp;public class VoteService {
+&nbsp;
+&nbsp;    private final VoteRepository voteRepository;
+&nbsp;    private final UserRepository userRepository;
+&nbsp;    private final DecisionRepository decisionRepository;
+&nbsp;    private final OptionRepository optionRepository;
+&nbsp;
+&nbsp;    public VoteService(
+&nbsp;            VoteRepository voteRepository,
+&nbsp;            UserRepository userRepository,
+&nbsp;            DecisionRepository decisionRepository,
+<b class="nc">&nbsp;            OptionRepository optionRepository) {</b>
+<b class="nc">&nbsp;        this.voteRepository = voteRepository;</b>
+<b class="nc">&nbsp;        this.userRepository = userRepository;</b>
+<b class="nc">&nbsp;        this.decisionRepository = decisionRepository;</b>
+<b class="nc">&nbsp;        this.optionRepository = optionRepository;</b>
+&nbsp;    }
+&nbsp;
+&nbsp;    public Vote castVote(Long decisionId, Long optionId, Integer rating) {
+&nbsp;
+<b class="nc">&nbsp;        if (rating != null &amp;&amp; (rating &lt; 1 || rating &gt; 5)) {</b>
+<b class="nc">&nbsp;            throw new ResponseStatusException(</b>
+&nbsp;                    HttpStatus.BAD_REQUEST,
+&nbsp;                    &quot;Rating must be between 1 and 5&quot;);
+&nbsp;        }
+&nbsp;
+<b class="nc">&nbsp;        String email = SecurityContextHolder.getContext()</b>
+<b class="nc">&nbsp;                .getAuthentication().getName();</b>
+&nbsp;
+<b class="nc">&nbsp;        User user = userRepository.findByEmail(email)</b>
+<b class="nc">&nbsp;                .orElseThrow(() -&gt; new IllegalStateException(&quot;User not found&quot;));</b>
+&nbsp;
+<b class="nc">&nbsp;        Decision decision = decisionRepository.findById(decisionId)</b>
+<b class="nc">&nbsp;                .orElseThrow(() -&gt; new IllegalArgumentException(&quot;Decision not found&quot;));</b>
+<b class="nc">&nbsp;        DecisionAccess.requireView(decision);</b>
+&nbsp;
+<b class="nc">&nbsp;        if (decision.getStatus() != null &amp;&amp; !&quot;OPEN&quot;.equals(decision.getStatus())) {</b>
+<b class="nc">&nbsp;            throw new IllegalStateException(&quot;Voting is closed for this decision&quot;);</b>
+&nbsp;        }
+<b class="nc">&nbsp;        if (decision.getEndsAt() != null &amp;&amp; !decision.getEndsAt().isAfter(LocalDateTime.now())) {</b>
+<b class="nc">&nbsp;            throw new IllegalStateException(&quot;Voting period has ended&quot;);</b>
+&nbsp;        }
+&nbsp;
+&nbsp;        // D3 — Poll-type-aware duplicate-vote guard.
+&nbsp;        //
+&nbsp;        // SINGLE_CHOICE / RATING: one vote per user per decision (original B6 rule).
+&nbsp;        // MULTIPLE_CHOICE: multiple different options allowed per user per decision;
+&nbsp;        //   only the same option twice is blocked (also enforced by DB unique index).
+&nbsp;        //
+&nbsp;        // The database (V1) enforces UNIQUE(decision_id, user_id, option_id), so
+&nbsp;        // the same option cannot be inserted twice regardless of this service check.
+&nbsp;        // This service guard provides a clear 409 message before hitting the DB.
+<b class="nc">&nbsp;        String pollType = decision.getPollType();</b>
+<b class="nc">&nbsp;        if (&quot;MULTIPLE_CHOICE&quot;.equals(pollType)) {</b>
+&nbsp;            // Block re-selecting the same option; allow any other option.
+<b class="nc">&nbsp;            if (optionId != null &amp;&amp; voteRepository.existsByUser_UserIdAndDecision_DecisionIdAndOption_OptionId(</b>
+<b class="nc">&nbsp;                    user.getUserId(), decision.getDecisionId(), optionId)) {</b>
+<b class="nc">&nbsp;                throw new IllegalStateException(&quot;You have already selected this option&quot;);</b>
+&nbsp;            }
+&nbsp;        } else {
+&nbsp;            // SINGLE_CHOICE, RATING, or any unrecognised type: one vote per user.
+<b class="nc">&nbsp;            if (voteRepository.existsByUser_UserIdAndDecision_DecisionId(</b>
+<b class="nc">&nbsp;                    user.getUserId(), decision.getDecisionId())) {</b>
+<b class="nc">&nbsp;                throw new IllegalStateException(&quot;User has already voted on this decision&quot;);</b>
+&nbsp;            }
+&nbsp;        }
+&nbsp;
+<b class="nc">&nbsp;        Vote vote = new Vote();</b>
+<b class="nc">&nbsp;        vote.setUser(user);</b>
+<b class="nc">&nbsp;        vote.setDecision(decision);</b>
+<b class="nc">&nbsp;        vote.setVotedAt(LocalDateTime.now());</b>
+&nbsp;
+<b class="nc">&nbsp;        if (optionId != null) {</b>
+<b class="nc">&nbsp;            Option option = optionRepository.findById(optionId)</b>
+<b class="nc">&nbsp;                    .orElseThrow(() -&gt; new IllegalArgumentException(&quot;Option not found&quot;));</b>
+<b class="nc">&nbsp;            if (option.getDecision() != null</b>
+<b class="nc">&nbsp;                    &amp;&amp; option.getDecision().getDecisionId() != null</b>
+<b class="nc">&nbsp;                    &amp;&amp; !decisionId.equals(option.getDecision().getDecisionId())) {</b>
+<b class="nc">&nbsp;                throw new ResponseStatusException(HttpStatus.BAD_REQUEST,</b>
+&nbsp;                        &quot;Option does not belong to this decision&quot;);
+&nbsp;            }
+<b class="nc">&nbsp;            vote.setOption(option);</b>
+&nbsp;        }
+&nbsp;
+<b class="nc">&nbsp;        vote.setRating(rating);</b>
+&nbsp;
+<b class="nc">&nbsp;        return voteRepository.save(vote);</b>
+&nbsp;    }
+&nbsp;
+&nbsp;    @Transactional(readOnly = true)
+&nbsp;    public DecisionResultsResponse getResults(Long decisionId) {
+<b class="nc">&nbsp;        Decision decision = decisionRepository.findById(decisionId)</b>
+<b class="nc">&nbsp;                .orElseThrow(() -&gt; new IllegalArgumentException(&quot;Decision not found&quot;));</b>
+<b class="nc">&nbsp;        DecisionAccess.requireView(decision);</b>
+<b class="nc">&nbsp;        long totalVotes = voteRepository.countByDecision_DecisionId(decisionId);</b>
+<b class="nc">&nbsp;        Object[] ratingSummary = voteRepository.summarizeRatingsByDecisionId(decisionId);</b>
+<b class="nc">&nbsp;        double average = ((Number) ratingSummary[0]).doubleValue();</b>
+<b class="nc">&nbsp;        long ratingCount = ((Number) ratingSummary[1]).longValue();</b>
+&nbsp;
+<b class="nc">&nbsp;        List&lt;Option&gt; options = optionRepository.findByDecision_DecisionIdOrderByCreatedAtAsc(decisionId);</b>
+<b class="nc">&nbsp;        List&lt;Long&gt; optionIds = options.stream().map(Option::getOptionId).toList();</b>
+<b class="nc">&nbsp;        Map&lt;Long, Long&gt; voteCounts = optionIds.isEmpty() ? Map.of() : voteRepository</b>
+<b class="nc">&nbsp;                .countVotesGroupedByOptionIds(optionIds).stream()</b>
+<b class="nc">&nbsp;                .collect(Collectors.toMap(row -&gt; (Long) row[0], row -&gt; (Long) row[1]));</b>
+<b class="nc">&nbsp;        List&lt;DecisionResultsResponse.OptionResult&gt; results = new ArrayList&lt;&gt;();</b>
+<b class="nc">&nbsp;        for (Option option : options) {</b>
+<b class="nc">&nbsp;            long count = voteCounts.getOrDefault(option.getOptionId(), 0L);</b>
+<b class="nc">&nbsp;            double percentage = totalVotes == 0 ? 0 : count * 100.0 / totalVotes;</b>
+<b class="nc">&nbsp;            results.add(new DecisionResultsResponse.OptionResult(</b>
+<b class="nc">&nbsp;                    option.getOptionId(), option.getOptionText(), count, percentage, 0));</b>
+&nbsp;        }
+<b class="nc">&nbsp;        results.sort(Comparator.comparingLong(DecisionResultsResponse.OptionResult::getVoteCount).reversed()</b>
+<b class="nc">&nbsp;                .thenComparing(DecisionResultsResponse.OptionResult::getOptionId));</b>
+<b class="nc">&nbsp;        List&lt;DecisionResultsResponse.OptionResult&gt; ranked = new ArrayList&lt;&gt;();</b>
+<b class="nc">&nbsp;        int rank = 0;</b>
+<b class="nc">&nbsp;        long previousCount = Long.MIN_VALUE;</b>
+<b class="nc">&nbsp;        for (int i = 0; i &lt; results.size(); i++) {</b>
+<b class="nc">&nbsp;            DecisionResultsResponse.OptionResult result = results.get(i);</b>
+<b class="nc">&nbsp;            if (result.getVoteCount() != previousCount) rank = i + 1;</b>
+<b class="nc">&nbsp;            previousCount = result.getVoteCount();</b>
+<b class="nc">&nbsp;            ranked.add(new DecisionResultsResponse.OptionResult(result.getOptionId(), result.getOptionText(),</b>
+<b class="nc">&nbsp;                    result.getVoteCount(), result.getPercentage(), rank));</b>
+&nbsp;        }
+<b class="nc">&nbsp;        return new DecisionResultsResponse(decisionId, decision.getPollType(), totalVotes,</b>
+<b class="nc">&nbsp;                ratingCount == 0 ? null : average, ratingCount, ranked);</b>
+&nbsp;    }
+&nbsp;}
+</code>
+</pre>
+</div>
+
+<script type="text/javascript">
+(function() {
+    var msie = false, msie9 = false;
+    /*@cc_on
+      msie = true;
+      @if (@_jscript_version >= 9)
+        msie9 = true;
+      @end
+    @*/
+
+    if (!msie || msie && msie9) {
+      hljs.highlightAll()
+      hljs.initLineNumbersOnLoad();
+    }
+})();
+</script>
+
+<div class="footer">
+    
+    <div style="float:right;">generated on 2026-12-11 18:29</div>
+</div>
+</body>
+</html>

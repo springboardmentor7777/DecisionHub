@@ -36,11 +36,14 @@ class NeonSqlAuditTest {
 
     // ── AUDIT 1: Tables ────────────────────────────────────────────────────
     @Test @Order(1)
-    @DisplayName("A1: All 9 expected tables exist")
+    @DisplayName("A1: All 18 expected tables exist")
     void allTablesExist() {
         List<String> expectedTables = List.of(
             "roles", "users", "communities", "decisions",
-            "options", "votes", "comments", "notifications", "reports"
+            "options", "votes", "comments", "notifications", "reports",
+            "comparison_sessions", "comparison_items", "comparison_criteria", "comparison_scores",
+            "community_members", "discussions", "discussion_comments",
+            "user_device_tokens", "notification_deliveries"
         );
         List<Map<String,Object>> rows = jdbc.queryForList(
             "SELECT table_name FROM information_schema.tables " +
@@ -59,7 +62,7 @@ class NeonSqlAuditTest {
             assertTrue(actualTables.contains(expected),
                 "Missing table: " + expected);
         }
-        System.out.println("RESULT: All 9 tables present");
+        System.out.println("RESULT: All 18 tables present");
     }
 
     // ── AUDIT 2: Primary Keys ──────────────────────────────────────────────
@@ -79,7 +82,7 @@ class NeonSqlAuditTest {
         );
         pks.forEach(r -> System.out.println(
             "  PK: " + r.get("table_name") + "." + r.get("column_name")));
-        assertTrue(pks.size() >= 9, "Expected PK on each of the 9 tables, found: " + pks.size());
+        assertTrue(pks.size() >= 18, "Expected PKs for all 18 application tables, found: " + pks.size());
     }
 
     // ── AUDIT 3: Foreign Keys ──────────────────────────────────────────────
@@ -275,7 +278,10 @@ class NeonSqlAuditTest {
     void rowCounts() {
         System.out.println("\n=== ROW COUNTS ===");
         for (String table : List.of("roles","users","communities","decisions",
-                                     "options","votes","comments","notifications","reports")) {
+                                     "options","votes","comments","notifications","reports",
+                                     "comparison_sessions","comparison_items","comparison_criteria","comparison_scores",
+                                     "community_members","discussions","discussion_comments",
+                                     "user_device_tokens","notification_deliveries")) {
             Integer count = jdbc.queryForObject("SELECT COUNT(*) FROM " + table, Integer.class);
             System.out.println("  " + table + ": " + count + " rows");
         }

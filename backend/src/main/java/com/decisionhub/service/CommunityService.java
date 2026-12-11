@@ -10,6 +10,7 @@ import com.decisionhub.repository.CommunityMemberRepository;
 import com.decisionhub.repository.CommunityRepository;
 import com.decisionhub.repository.UserRepository;
 import com.decisionhub.security.CommunitySecurity;
+import com.decisionhub.dto.CommunityMembershipStatusResponse;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
@@ -189,6 +190,16 @@ public class CommunityService {
             membership.setReviewedAt(membership.getJoinedAt());
         }
         return communityMemberRepository.save(membership);
+    }
+
+    @Transactional(readOnly = true)
+    public CommunityMembershipStatusResponse getMyMembershipStatus(Long id) {
+        getCommunityById(id);
+        User user = currentUser();
+        return communityMemberRepository.findByCommunity_CommunityIdAndUser_UserId(id, user.getUserId())
+                .map(member -> new CommunityMembershipStatusResponse(
+                        member.getStatus().name(), member.getRole().name()))
+                .orElseGet(() -> new CommunityMembershipStatusResponse("NOT_MEMBER", null));
     }
 
     @Transactional

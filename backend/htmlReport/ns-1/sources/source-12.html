@@ -1,0 +1,250 @@
+
+
+
+<!DOCTYPE html>
+<html id="htmlId">
+<head>
+  <meta http-equiv="Content-Type" content="text/html;charset=UTF-8"> 
+  <title>Coverage Report > VoteResultsService</title>
+  <style type="text/css">
+    @import "../../css/coverage.css";
+    @import "../../css/idea.min.css";
+  </style>
+  <script type="text/javascript" src="../../js/highlight.min.js"></script>
+  <script type="text/javascript" src="../../js/highlightjs-line-numbers.min.js"></script>
+</head>
+
+<body>
+<div class="content">
+<div class="breadCrumbs">
+Current scope:     <a href="../../index.html">all classes</a>
+    <span class="separator">|</span>
+    <a href="../index.html">com.decisionhub.service</a>
+</div>
+
+<h1>Coverage Summary for Class: VoteResultsService (com.decisionhub.service)</h1>
+
+<table class="coverageStats">
+<tr>
+  <th class="name">Class</th>
+<th class="coverageStat 
+">
+  Class, %
+</th>
+<th class="coverageStat 
+">
+  Method, %
+</th>
+<th class="coverageStat 
+">
+  Branch, %
+</th>
+<th class="coverageStat 
+">
+  Line, %
+</th>
+</tr>
+<tr>
+  <td class="name">VoteResultsService</td>
+<td class="coverageStat">
+  <span class="percent">
+    0%
+  </span>
+  <span class="absValue">
+    (0/1)
+  </span>
+</td>
+<td class="coverageStat">
+  <span class="percent">
+    0%
+  </span>
+  <span class="absValue">
+    (0/5)
+  </span>
+</td>
+<td class="coverageStat">
+  <span class="percent">
+    0%
+  </span>
+  <span class="absValue">
+    (0/18)
+  </span>
+</td>
+<td class="coverageStat">
+  <span class="percent">
+    0%
+  </span>
+  <span class="absValue">
+    (0/63)
+  </span>
+</td>
+</tr>
+
+</table>
+
+<br/>
+<br/>
+
+
+<pre>
+<code class="sourceCode" id="sourceCode">&nbsp;package com.decisionhub.service;
+&nbsp;
+&nbsp;import com.decisionhub.dto.VoteResultsResponse;
+&nbsp;import com.decisionhub.entity.Decision;
+&nbsp;import com.decisionhub.entity.Option;
+&nbsp;import com.decisionhub.entity.Vote;
+&nbsp;import com.decisionhub.repository.DecisionRepository;
+&nbsp;import com.decisionhub.repository.OptionRepository;
+&nbsp;import com.decisionhub.repository.VoteRepository;
+&nbsp;import com.decisionhub.security.DecisionAccess;
+&nbsp;import org.springframework.transaction.annotation.Transactional;
+&nbsp;
+&nbsp;import org.springframework.security.core.context.SecurityContextHolder;
+&nbsp;import org.springframework.stereotype.Service;
+&nbsp;
+&nbsp;import java.util.*;
+&nbsp;import java.util.stream.Collectors;
+&nbsp;
+&nbsp;@Service
+&nbsp;public class VoteResultsService {
+&nbsp;
+&nbsp;    private final DecisionRepository decisionRepo;
+&nbsp;    private final OptionRepository optionRepo;
+&nbsp;    private final VoteRepository voteRepo;
+&nbsp;
+&nbsp;    public VoteResultsService(
+&nbsp;            DecisionRepository decisionRepo,
+&nbsp;            OptionRepository optionRepo,
+<b class="nc">&nbsp;            VoteRepository voteRepo) {</b>
+<b class="nc">&nbsp;        this.decisionRepo = decisionRepo;</b>
+<b class="nc">&nbsp;        this.optionRepo = optionRepo;</b>
+<b class="nc">&nbsp;        this.voteRepo = voteRepo;</b>
+&nbsp;    }
+&nbsp;
+&nbsp;    /**
+&nbsp;     * Returns full vote results for a decision.
+&nbsp;     * For PRIVATE decisions, the creator and community members may access results.
+&nbsp;     * For ANONYMOUS decisions, voter identities are not exposed (already
+&nbsp;     *   the case — this API never returns voter names, only counts).
+&nbsp;     */
+&nbsp;    @Transactional(readOnly = true)
+&nbsp;    public VoteResultsResponse getResults(Long decisionId) {
+<b class="nc">&nbsp;        Decision decision = decisionRepo.findById(decisionId)</b>
+<b class="nc">&nbsp;                .orElseThrow(() -&gt; new IllegalArgumentException(&quot;Decision not found&quot;));</b>
+<b class="nc">&nbsp;        DecisionAccess.requireView(decision);</b>
+&nbsp;
+<b class="nc">&nbsp;        VoteResultsResponse response = new VoteResultsResponse();</b>
+<b class="nc">&nbsp;        response.setDecisionId(decision.getDecisionId());</b>
+<b class="nc">&nbsp;        response.setTitle(decision.getTitle());</b>
+<b class="nc">&nbsp;        response.setPollType(decision.getPollType());</b>
+<b class="nc">&nbsp;        response.setVisibility(decision.getVisibility());</b>
+&nbsp;
+<b class="nc">&nbsp;        if (&quot;RATING&quot;.equals(decision.getPollType())) {</b>
+<b class="nc">&nbsp;            buildRatingResults(decision, response);</b>
+&nbsp;        } else {
+<b class="nc">&nbsp;            buildOptionResults(decision, response);</b>
+&nbsp;        }
+&nbsp;
+<b class="nc">&nbsp;        return response;</b>
+&nbsp;    }
+&nbsp;
+&nbsp;    private void buildRatingResults(Decision decision, VoteResultsResponse response) {
+&nbsp;        // All votes for this decision (RATING polls have no option_id)
+<b class="nc">&nbsp;        List&lt;Vote&gt; votes = voteRepo.findByDecisionId(decision.getDecisionId())</b>
+<b class="nc">&nbsp;                .stream()</b>
+<b class="nc">&nbsp;                .filter(v -&gt; v.getRating() != null)</b>
+<b class="nc">&nbsp;                .collect(Collectors.toList());</b>
+&nbsp;
+<b class="nc">&nbsp;        response.setTotalVotes(votes.size());</b>
+&nbsp;
+<b class="nc">&nbsp;        if (votes.isEmpty()) {</b>
+<b class="nc">&nbsp;            response.setAverageRating(0.0);</b>
+&nbsp;            // Distribution: 1-5 → all 0
+<b class="nc">&nbsp;            Map&lt;Integer, Long&gt; dist = new LinkedHashMap&lt;&gt;();</b>
+<b class="nc">&nbsp;            for (int i = 1; i &lt;= 5; i++) dist.put(i, 0L);</b>
+<b class="nc">&nbsp;            response.setRatingDistribution(dist);</b>
+&nbsp;        } else {
+<b class="nc">&nbsp;            double avg = votes.stream()</b>
+<b class="nc">&nbsp;                    .mapToInt(Vote::getRating)</b>
+<b class="nc">&nbsp;                    .average()</b>
+<b class="nc">&nbsp;                    .orElse(0.0);</b>
+&nbsp;            // Round to 1 decimal
+<b class="nc">&nbsp;            response.setAverageRating(Math.round(avg * 10.0) / 10.0);</b>
+&nbsp;
+<b class="nc">&nbsp;            Map&lt;Integer, Long&gt; dist = new LinkedHashMap&lt;&gt;();</b>
+<b class="nc">&nbsp;            for (int i = 1; i &lt;= 5; i++) {</b>
+<b class="nc">&nbsp;                final int star = i;</b>
+<b class="nc">&nbsp;                dist.put(star, votes.stream().filter(v -&gt; v.getRating() == star).count());</b>
+&nbsp;            }
+<b class="nc">&nbsp;            response.setRatingDistribution(dist);</b>
+&nbsp;        }
+&nbsp;    }
+&nbsp;
+&nbsp;    private void buildOptionResults(Decision decision, VoteResultsResponse response) {
+<b class="nc">&nbsp;        List&lt;Option&gt; options = optionRepo.findByDecision_DecisionIdOrderByCreatedAt(</b>
+<b class="nc">&nbsp;                decision.getDecisionId());</b>
+&nbsp;
+<b class="nc">&nbsp;        if (options.isEmpty()) {</b>
+<b class="nc">&nbsp;            response.setTotalVotes(0);</b>
+<b class="nc">&nbsp;            response.setOptionResults(Collections.emptyList());</b>
+&nbsp;            return;
+&nbsp;        }
+&nbsp;
+<b class="nc">&nbsp;        List&lt;Long&gt; optionIds = options.stream()</b>
+<b class="nc">&nbsp;                .map(Option::getOptionId)</b>
+<b class="nc">&nbsp;                .collect(Collectors.toList());</b>
+&nbsp;
+&nbsp;        // Bulk count query
+<b class="nc">&nbsp;        List&lt;Object[]&gt; countRows = voteRepo.countVotesGroupedByOptionIds(optionIds);</b>
+<b class="nc">&nbsp;        Map&lt;Long, Long&gt; countMap = new HashMap&lt;&gt;();</b>
+<b class="nc">&nbsp;        for (Object[] row : countRows) {</b>
+<b class="nc">&nbsp;            countMap.put(((Number) row[0]).longValue(), ((Number) row[1]).longValue());</b>
+&nbsp;        }
+&nbsp;
+<b class="nc">&nbsp;        long totalVotes = countMap.values().stream().mapToLong(Long::longValue).sum();</b>
+<b class="nc">&nbsp;        response.setTotalVotes(totalVotes);</b>
+&nbsp;
+<b class="nc">&nbsp;        List&lt;VoteResultsResponse.OptionResult&gt; results = options.stream()</b>
+<b class="nc">&nbsp;                .map(opt -&gt; {</b>
+<b class="nc">&nbsp;                    VoteResultsResponse.OptionResult or = new VoteResultsResponse.OptionResult();</b>
+<b class="nc">&nbsp;                    or.setOptionId(opt.getOptionId());</b>
+<b class="nc">&nbsp;                    or.setOptionText(opt.getOptionText());</b>
+<b class="nc">&nbsp;                    long count = countMap.getOrDefault(opt.getOptionId(), 0L);</b>
+<b class="nc">&nbsp;                    or.setVoteCount(count);</b>
+<b class="nc">&nbsp;                    or.setPercentage(totalVotes &gt; 0</b>
+<b class="nc">&nbsp;                            ? Math.round((count * 100.0 / totalVotes) * 10.0) / 10.0</b>
+<b class="nc">&nbsp;                            : 0.0);</b>
+<b class="nc">&nbsp;                    return or;</b>
+&nbsp;                })
+<b class="nc">&nbsp;                .collect(Collectors.toList());</b>
+&nbsp;
+<b class="nc">&nbsp;        response.setOptionResults(results);</b>
+&nbsp;    }
+&nbsp;}
+</code>
+</pre>
+</div>
+
+<script type="text/javascript">
+(function() {
+    var msie = false, msie9 = false;
+    /*@cc_on
+      msie = true;
+      @if (@_jscript_version >= 9)
+        msie9 = true;
+      @end
+    @*/
+
+    if (!msie || msie && msie9) {
+      hljs.highlightAll()
+      hljs.initLineNumbersOnLoad();
+    }
+})();
+</script>
+
+<div class="footer">
+    
+    <div style="float:right;">generated on 2026-12-11 18:29</div>
+</div>
+</body>
+</html>

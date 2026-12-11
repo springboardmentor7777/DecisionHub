@@ -1,23 +1,32 @@
+import { lazy, Suspense } from "react";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { AuthProvider, useAuth } from "./context/AuthContext";
-import Login from "./pages/Login.jsx";
-import Register from "./pages/Register.jsx";
 import DashboardLayout from "./components/dashboard/DashboardLayout.jsx";
-import UserDashboard from "./pages/dashboard/UserDashboard.jsx";
-import AdminDashboard, { AdminUsers, AdminAnalytics, AdminReports } from "./pages/dashboard/AdminDashboard.jsx";
-import ModeratorDashboard, { ModeratorFlagged, ModeratorDiscussions, ModeratorDecisions, ModeratorAnalytics } from "./pages/dashboard/ModeratorDashboard.jsx";
-import CreateBoard from "./pages/dashboard/CreateBoard.jsx";
-import CreatePoll from "./pages/dashboard/CreatePoll.jsx";
-import CompareOptions from "./pages/dashboard/CompareOptions.jsx";
-import OpenDiscussion from "./pages/dashboard/OpenDiscussion.jsx";
-import MyVotes from "./pages/dashboard/MyVotes.jsx";
-import Compare from "./pages/dashboard/Compare.jsx";
-import Discuss from "./pages/dashboard/Discuss.jsx";
-import AllBoards from "./pages/dashboard/AllBoards.jsx";
-import Communities from "./pages/dashboard/communities/Communities.jsx";
-import CreateCommunity from "./pages/dashboard/communities/CreateCommunity.jsx";
-import CommunityDetails from "./pages/dashboard/communities/CommunityDetails.jsx";
-import EditBoard from "./pages/dashboard/EditBoard.jsx";
+
+const Login = lazy(() => import("./pages/Login.jsx"));
+const Register = lazy(() => import("./pages/Register.jsx"));
+const UserDashboard = lazy(() => import("./pages/dashboard/UserDashboard.jsx"));
+const AdminDashboard = lazy(() => import("./pages/dashboard/AdminDashboard.jsx"));
+const AdminUsers = lazy(() => import("./pages/dashboard/AdminDashboard.jsx").then((module) => ({ default: module.AdminUsers })));
+const AdminAnalytics = lazy(() => import("./pages/dashboard/AdminDashboard.jsx").then((module) => ({ default: module.AdminAnalytics })));
+const AdminReports = lazy(() => import("./pages/dashboard/AdminDashboard.jsx").then((module) => ({ default: module.AdminReports })));
+const ModeratorDashboard = lazy(() => import("./pages/dashboard/ModeratorDashboard.jsx"));
+const ModeratorFlagged = lazy(() => import("./pages/dashboard/ModeratorDashboard.jsx").then((module) => ({ default: module.ModeratorFlagged })));
+const ModeratorDiscussions = lazy(() => import("./pages/dashboard/ModeratorDashboard.jsx").then((module) => ({ default: module.ModeratorDiscussions })));
+const ModeratorDecisions = lazy(() => import("./pages/dashboard/ModeratorDashboard.jsx").then((module) => ({ default: module.ModeratorDecisions })));
+const ModeratorAnalytics = lazy(() => import("./pages/dashboard/ModeratorDashboard.jsx").then((module) => ({ default: module.ModeratorAnalytics })));
+const CreateBoard = lazy(() => import("./pages/dashboard/CreateBoard.jsx"));
+const CreatePoll = lazy(() => import("./pages/dashboard/CreatePoll.jsx"));
+const CompareOptions = lazy(() => import("./pages/dashboard/CompareOptions.jsx"));
+const OpenDiscussion = lazy(() => import("./pages/dashboard/OpenDiscussion.jsx"));
+const MyVotes = lazy(() => import("./pages/dashboard/MyVotes.jsx"));
+const Compare = lazy(() => import("./pages/dashboard/Compare.jsx"));
+const Discuss = lazy(() => import("./pages/dashboard/Discuss.jsx"));
+const AllBoards = lazy(() => import("./pages/dashboard/AllBoards.jsx"));
+const Communities = lazy(() => import("./pages/dashboard/communities/Communities.jsx"));
+const CreateCommunity = lazy(() => import("./pages/dashboard/communities/CreateCommunity.jsx"));
+const CommunityDetails = lazy(() => import("./pages/dashboard/communities/CommunityDetails.jsx"));
+const EditBoard = lazy(() => import("./pages/dashboard/EditBoard.jsx"));
 
 function RequireAuth({ children }) {
     const { user, loading } = useAuth();
@@ -65,6 +74,11 @@ export default function App() {
     return (
         <AuthProvider>
             <BrowserRouter>
+                <Suspense fallback={(
+                    <div className="flex min-h-screen items-center justify-center">
+                        <p className="font-medium text-plum">Loading page...</p>
+                    </div>
+                )}>
                 <Routes>
                     <Route path="/" element={<Navigate to="/login" replace />} />
                     <Route path="/login" element={<Login />} />
@@ -103,6 +117,7 @@ export default function App() {
 
                     <Route path="*" element={<Navigate to="/login" replace />} />
                 </Routes>
+                </Suspense>
             </BrowserRouter>
         </AuthProvider>
     );

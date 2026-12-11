@@ -21,6 +21,7 @@ export default function CreateCommunity() {
         name: "",
         category: "",
         description: "",
+        requiresApproval: false,
     });
 
     const [error, setError] = useState("");
@@ -44,7 +45,8 @@ export default function CreateCommunity() {
             await communityApi.create(
                 name,
                 description,
-                form.category
+                form.category,
+                form.requiresApproval
             );
 
             navigate("/dashboard/communities");
@@ -124,6 +126,19 @@ export default function CreateCommunity() {
                         ))}
                     </select>
                 </div>
+
+                <label className="flex items-start gap-3 rounded-xl border border-plum/10 p-4 text-sm text-plum">
+                    <input
+                        type="checkbox"
+                        checked={form.requiresApproval}
+                        onChange={(e) => setForm({ ...form, requiresApproval: e.target.checked })}
+                        className="mt-0.5 accent-plum"
+                    />
+                    <span>
+                        <span className="block font-semibold">Require approval to join</span>
+                        <span className="mt-1 block text-plum/60">New requests stay pending until a community moderator approves them.</span>
+                    </span>
+                </label>
 
                 <div>
                     <label className="mb-2 block text-sm font-semibold text-plum">
