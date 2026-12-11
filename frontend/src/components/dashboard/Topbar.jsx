@@ -1,23 +1,12 @@
 import { useState, useEffect, useCallback } from "react";
 import { Menu, Bell, Check, RefreshCw } from "lucide-react";
-import { useAuth } from "../../context/AuthContext";
 import { notificationApi } from "../../api/domain";
 
 export default function Topbar({ onMenuClick }) {
-    const { user } = useAuth();
     const [open, setOpen] = useState(false);
     const [notifications, setNotifications] = useState([]);
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState("");
-
-    const displayName = user?.name || user?.email || "User";
-    const initials = displayName
-        .split(" ")
-        .filter(Boolean)
-        .map((n) => n[0])
-        .join("")
-        .slice(0, 2)
-        .toUpperCase();
 
     const loadNotifications = useCallback(async () => {
         if (!sessionStorage.getItem("token")) return;
@@ -104,7 +93,7 @@ export default function Topbar({ onMenuClick }) {
 
                     {open && (
                         <div className="absolute right-0 mt-2 w-80 rounded-2xl border border-plum/10 bg-white p-4 shadow-xl z-50">
-                           <div className="mb-3 flex items-center justify-between gap-2">
+                            <div className="mb-3 flex items-center justify-between gap-2">
                                 <h3 className="text-sm font-bold text-plum">Notifications</h3>
                                 <div className="flex items-center gap-1.5">
                                     {unreadCount > 0 && (
@@ -171,13 +160,6 @@ export default function Topbar({ onMenuClick }) {
                             )}
                         </div>
                     )}
-                </div>
-
-                <div className="flex items-center gap-2.5 rounded-xl border border-plum/10 bg-white px-3 py-1.5 shadow-sm">
-                    <span className="flex h-7 w-7 items-center justify-center rounded-full bg-gradient-to-br from-sunset to-orange text-xs font-bold text-white">
-                        {initials}
-                    </span>
-                    <span className="hidden text-sm font-medium text-plum sm:block">{displayName.split(" ")[0]}</span>
                 </div>
             </div>
         </header>
