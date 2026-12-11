@@ -1,20 +1,21 @@
-import React from 'react';
-import { Routes, Route, Navigate } from 'react-router-dom';
-import useAuth from '../hooks/useAuth';
-import AuthLayout from '../layout/AuthLayout';
+import React from "react";
+import { Routes, Route, Navigate } from "react-router-dom";
+import useAuth from "../hooks/useAuth";
+import AuthLayout from "../layout/AuthLayout";
 
-import LoginPage from '../pages/LoginPage';
-import RegisterPage from '../pages/RegisterPage';
-import ForgotPasswordPage from '../pages/ForgotPasswordPage';
-import ResetPasswordPage from '../pages/ResetPasswordPage';
-import DashboardPage from '../pages/DashboardPage';
-import OAuth2RedirectPage from '../pages/OAuth2RedirectPage';
-import RequireAuth from './RequireAuth';
-import AppShell from '../layout/AppShell';
-import BoardsPage from '../pages/BoardsPage';
-import BoardDetailPage from '../pages/BoardDetailPage';
-import BoardEditPage from '../pages/BoardEditPage';
-import CommunitiesPage from '../pages/CommunitiesPage';
+import LoginPage from "../pages/LoginPage";
+import RegisterPage from "../pages/RegisterPage";
+import ForgotPasswordPage from "../pages/ForgotPasswordPage";
+import ResetPasswordPage from "../pages/ResetPasswordPage";
+import DashboardPage from "../pages/DashboardPage";
+import OAuth2RedirectPage from "../pages/OAuth2RedirectPage";
+import RequireAuth from "./RequireAuth";
+import AppShell from "../layout/AppShell";
+import BoardsPage from "../pages/BoardsPage";
+import BoardDetailPage from "../pages/BoardDetailPage";
+import BoardEditPage from "../pages/BoardEditPage";
+import CommunitiesPage from "../pages/CommunitiesPage";
+import CommunityDetailPage from "../pages/CommunityDetailPage";
 
 // Public route wrapper
 const PublicOnlyRoute = ({ children }) => {
@@ -36,15 +37,14 @@ const PublicOnlyRoute = ({ children }) => {
 const DashboardIndex = () => {
   const { role } = useAuth();
 
-  if (role === 'administrator') return <DashboardPage role="admin" />;
-  if (role === 'communityModerator') return <DashboardPage role="moderator" />;
+  if (role === "administrator") return <DashboardPage role="admin" />;
+  if (role === "communityModerator") return <DashboardPage role="moderator" />;
   return <DashboardPage role="user" />;
 };
 
 export const AppRoutes = () => {
   return (
     <Routes>
-
       {/* Login */}
       <Route
         path="/"
@@ -55,10 +55,7 @@ export const AppRoutes = () => {
         }
       />
 
-      <Route
-        path="/login"
-        element={<Navigate to="/" replace />}
-      />
+      <Route path="/login" element={<Navigate to="/" replace />} />
 
       {/* Registration */}
       <Route
@@ -91,10 +88,7 @@ export const AppRoutes = () => {
       />
 
       {/* Google OAuth */}
-      <Route
-        path="/oauth2/redirect"
-        element={<OAuth2RedirectPage />}
-      />
+      <Route path="/oauth2/redirect" element={<OAuth2RedirectPage />} />
 
       {/* Dashboards: login required, and the role decides what you can open */}
       <Route
@@ -118,7 +112,7 @@ export const AppRoutes = () => {
       <Route
         path="/dashboard/admin"
         element={
-          <RequireAuth allowedRoles={['administrator']}>
+          <RequireAuth allowedRoles={["administrator"]}>
             <DashboardPage role="admin" />
           </RequireAuth>
         }
@@ -127,7 +121,7 @@ export const AppRoutes = () => {
       <Route
         path="/dashboard/moderator"
         element={
-          <RequireAuth allowedRoles={['communityModerator', 'administrator']}>
+          <RequireAuth allowedRoles={["communityModerator", "administrator"]}>
             <DashboardPage role="moderator" />
           </RequireAuth>
         }
@@ -137,7 +131,9 @@ export const AppRoutes = () => {
         path="/boards"
         element={
           <RequireAuth>
-            <AppShell><BoardsPage /></AppShell>
+            <AppShell>
+              <BoardsPage />
+            </AppShell>
           </RequireAuth>
         }
       />
@@ -146,7 +142,9 @@ export const AppRoutes = () => {
         path="/boards/:id"
         element={
           <RequireAuth>
-            <AppShell><BoardDetailPage /></AppShell>
+            <AppShell>
+              <BoardDetailPage />
+            </AppShell>
           </RequireAuth>
         }
       />
@@ -155,7 +153,9 @@ export const AppRoutes = () => {
         path="/boards/:id/edit"
         element={
           <RequireAuth>
-            <AppShell><BoardEditPage /></AppShell>
+            <AppShell>
+              <BoardEditPage />
+            </AppShell>
           </RequireAuth>
         }
       />
@@ -164,17 +164,26 @@ export const AppRoutes = () => {
         path="/communities"
         element={
           <RequireAuth>
-            <AppShell><CommunitiesPage /></AppShell>
+            <AppShell>
+              <CommunitiesPage />
+            </AppShell>
+          </RequireAuth>
+        }
+      />
+
+      <Route
+        path="/communities/:id"
+        element={
+          <RequireAuth>
+            <AppShell>
+              <CommunityDetailPage />
+            </AppShell>
           </RequireAuth>
         }
       />
 
       {/* Fallback */}
-      <Route
-        path="*"
-        element={<Navigate to="/dashboard" replace />}
-      />
-
+      <Route path="*" element={<Navigate to="/dashboard" replace />} />
     </Routes>
   );
 };

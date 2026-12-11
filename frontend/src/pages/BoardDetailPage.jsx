@@ -14,6 +14,7 @@ import Spinner from "../components/common/Spinner";
 import CommentsSection from "../components/boards/CommentsSection";
 import BoardAnalytics from "../components/analytics/BoardAnalytics";
 import ReportButton from "../components/reports/ReportButton";
+import OptionManager from "../components/boards/OptionManager";
 
 const BoardDetailPage = () => {
   const { id } = useParams();
@@ -215,6 +216,9 @@ const BoardDetailPage = () => {
       <div className="space-y-6">
         <VotePanel board={board} results={results} onVoted={loadResults} />
         <ComparisonTable
+          key={board.options
+            .map((option) => `${option.id}:${option.name}`)
+            .join()}
           boardId={id}
           isOwner={Boolean(isOwner)}
           options={board.options}
@@ -228,6 +232,18 @@ const BoardDetailPage = () => {
           isOwner={Boolean(isOwner)}
         />
       </div>
+
+      {isOwner && (
+        <OptionManager
+          boardId={id}
+          options={board.options}
+          votesByOption={results?.votesByOption}
+          onChanged={(updated) => {
+            setBoard(updated);
+            loadResults();
+          }}
+        />
+      )}
 
       {isOwner && (
         <Card>
