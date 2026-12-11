@@ -270,6 +270,19 @@ export const reportApi = {
   // Admin: Update report status
   updateStatus: (reportId, status) =>
     api.patch(`/api/admin/reports/${reportId}`, { status }),
+
+  // Community moderator: retrieve reports in moderated communities.
+  getModeratorReports: (communityId) =>
+    api.get("/api/moderator/reports", {
+      params: communityId ? { communityId } : {},
+    }),
+
+  // Community moderator: review a report within their moderation scope.
+  reviewAsModerator: (reportId, status) =>
+    api.patch(`/api/moderator/reports/${reportId}`, {
+      status,
+      hideTarget: false,
+    }),
 };
 
 // ── Analytics ─────────────────────────────────────────────────────────────────

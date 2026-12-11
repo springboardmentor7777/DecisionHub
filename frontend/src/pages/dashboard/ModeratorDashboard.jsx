@@ -155,7 +155,7 @@ export function ModeratorFlagged() {
 
     useEffect(() => {
         let cancelled = false;
-        reportApi.getAll()
+        reportApi.getModeratorReports()
             .then(({ data }) => { if (!cancelled) setFlags(Array.isArray(data) ? data : []); })
             .catch((err) => { if (!cancelled) setError(err.response?.data?.message || "Could not load reports."); })
             .finally(() => { if (!cancelled) setLoading(false); });
@@ -170,7 +170,7 @@ export function ModeratorFlagged() {
     const handleAction = async (reportId, status) => {
         setUpdatingId(reportId);
         try {
-            const { data } = await reportApi.updateStatus(reportId, status);
+            const { data } = await reportApi.reviewAsModerator(reportId, status);
             setFlags((prev) => prev.map((f) => (f.reportId === reportId ? data : f)));
         } catch (err) {
             setError(err.response?.data?.message || "Could not update report.");

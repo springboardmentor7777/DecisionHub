@@ -32,16 +32,6 @@ const NAV_BY_ROLE = {
     ],
 };
 
-function Avatar({ user }) {
-    const displayName = user?.name || user?.email || "User";
-    const initials = displayName.split(" ").filter(Boolean).map((n) => n[0]).join("").slice(0, 2).toUpperCase();
-    return (
-        <span className="h-10 w-10 flex shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-sunset to-orange font-bold text-white shadow text-base">
-            {initials}
-        </span>
-    );
-}
-
 export default function Sidebar({ open, onClose }) {
     const { user, logout } = useAuth();
     const navigate = useNavigate();
@@ -50,13 +40,6 @@ export default function Sidebar({ open, onClose }) {
 
     const role = user?.role ?? "user";
     const navItems = NAV_BY_ROLE[role] ?? NAV_BY_ROLE.user;
-
-    const roleLabel = { user: "Member", admin: "Administrator", moderator: "Moderator" }[role] ?? "Member";
-    const roleBadgeColor = {
-        user: "bg-sunset/10 text-sunset",
-        admin: "bg-burgundy/10 text-burgundy",
-        moderator: "bg-orange/10 text-orange",
-    }[role] ?? "bg-sunset/10 text-sunset";
 
     return (
         <>
@@ -89,18 +72,6 @@ export default function Sidebar({ open, onClose }) {
                         <X className="h-5 w-5" />
                     </button>
                 </div>
-                <div className="mx-4 mt-5 rounded-2xl bg-white/8 p-4 border border-white/10">
-                    <div className="flex items-center gap-3">
-                        <Avatar user={user} />
-                        <div className="min-w-0">
-                            <p className="truncate text-sm font-semibold text-white">{user?.name}</p>
-                            <span className={`mt-0.5 inline-block rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide ${roleBadgeColor}`}>
-                                {roleLabel}
-                            </span>
-                        </div>
-                    </div>
-                </div>
-
                 <nav className="mt-5 flex-1 space-y-0.5 px-3 overflow-y-auto">
                     <p className="mb-2 px-3 text-[10px] font-bold uppercase tracking-widest text-ivory/30">Menu</p>
                     {navItems.map(({ icon: Icon, label, to }) => (

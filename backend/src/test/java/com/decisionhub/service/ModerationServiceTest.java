@@ -21,6 +21,7 @@ import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anySet;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -75,6 +76,30 @@ class ModerationServiceTest {
     }
 
     @Test
+    @DisplayName("ADMIN can list reports across the platform")
+    void getModeratorReports_adminGetsAllReports() {
+        auth("admin@decisionhub.com", "ADMIN");
+        List<Report> expected = List.of(new Report(), new Report());
+        when(communitySecurity.isAdmin(any())).thenReturn(true);
+        when(reportRepository.findAllByOrderByCreatedAtDesc()).thenReturn(expected);
+
+        assertEquals(expected, moderationService.getModeratorReports(null));
+        verify(reportRepository).findAllByOrderByCreatedAtDesc();
+        verify(reportRepository, never()).findByCommunity_CommunityIdInOrderByCreatedAtDesc(anySet());
+    }
+
+    @Test
+    @DisplayName("A user with no moderated communities cannot list moderator reports")
+    void getModeratorReports_userWithoutCommunities_forbidden() {
+        auth("bob@decisionhub.com", "USER");
+        when(communitySecurity.isAdmin(any())).thenReturn(false);
+        when(communitySecurity.getModeratedCommunityIds("bob@decisionhub.com")).thenReturn(Set.of());
+
+        assertThrows(AccessDeniedException.class, () -> moderationService.getModeratorReports(null));
+        verifyNoInteractions(reportRepository);
+    }
+
+    @Test
     @DisplayName("reviewReport() with RESOLVED and hideTarget=true hides target Decision")
     void reviewReport_resolvedAndHide_hidesTargetDecision() {
         auth("moda@decisionhub.com", "USER");
@@ -120,5 +145,80 @@ class ModerationServiceTest {
 
         assertThrows(AccessDeniedException.class,
                 () -> moderationService.reviewReport(2L, "REJECTED", "Dismissed", false));
+    }
+
+    @Test
+    @DisplayName("reviewReport rejects unsupported status before saving")
+    void reviewReport_invalidStatus_rejected() {
+        auth("moda@decisionhub.com", "USER");
+        Report report = new Report();
+        report.setCommunity(communityA);
+        when(reportRepository.findById(4L)).thenReturn(Optional.of(report));
+        when(communitySecurity.isAdmin(any())).thenReturn(false);
+
+        assertThrows(IllegalArgumentException.class,
+                () -> moderationService.reviewReport(4L, "ARCHIVED", null, false));
+        verify(reportRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("setContentHidden supports decision, comment, and discussion targets")
+    void setContentHidden_supportedTargets() {
+        auth("moda@decisionhub.com", "USER");
+        Decision decision = new Decision();
+        decision.setCommunity(communityA);
+        Comment comment = new Comment();
+        comment.setDecision(decision);
+        Discussion discussion = new Discussion();
+        discussion.setCommunity(communityA);
+        when(communitySecurity.isAdmin(any())).thenReturn(false);
+        when(decisionRepository.findById(1L)).thenReturn(Optional.of(decision));
+        when(commentRepository.findById(2L)).thenReturn(Optional.of(comment));
+        when(discussionRepository.findById(3L)).thenReturn(Optional.of(discussion));
+
+        moderationService.setContentHidden(" decision ", 1L, true);
+        moderationService.setContentHidden("COMMENT", 2L, true);
+        moderationService.setContentHidden("discussion", 3L, true);
+
+        assertTrue(decision.isHidden());
+        assertTrue(comment.isHidden());
+        assertTrue(discussion.isHidden());
+        verify(communitySecurity, times(3)).requireModeratorOrAdmin(10L);
+        verify(decisionRepository).save(decision);
+        verify(commentRepository).save(comment);
+        verify(discussionRepository).save(discussion);
+    }
+
+    @Test
+    @DisplayName("Hiding a discussion comment refreshes its visible reply count")
+    void setContentHidden_discussionComment_updatesReplyCount() {
+        auth("moda@decisionhub.com", "USER");
+        Discussion parent = new Discussion();
+        parent.setCommunity(communityA);
+        DiscussionComment reply = new DiscussionComment();
+        reply.setDiscussion(parent);
+        when(communitySecurity.isAdmin(any())).thenReturn(false);
+        when(discussionCommentRepository.findById(8L)).thenReturn(Optional.of(reply));
+        when(discussionCommentRepository.countByDiscussion_IdAndIsHiddenFalse(any())).thenReturn(2L);
+
+        moderationService.setContentHidden("DISCUSSION_COMMENT", 8L, true);
+
+        assertTrue(reply.isHidden());
+        assertEquals(2, parent.getReplies());
+        verify(discussionCommentRepository).save(reply);
+        verify(discussionRepository).save(parent);
+    }
+
+    @Test
+    @DisplayName("setContentHidden rejects missing and unsupported target types")
+    void setContentHidden_invalidTargetType_rejected() {
+        auth("moda@decisionhub.com", "USER");
+
+        assertThrows(IllegalArgumentException.class,
+                () -> moderationService.setContentHidden("  ", 1L, true));
+        assertThrows(IllegalArgumentException.class,
+                () -> moderationService.setContentHidden("USER", 1L, true));
+        verifyNoInteractions(decisionRepository, commentRepository, discussionRepository,
+                discussionCommentRepository);
     }
 }
