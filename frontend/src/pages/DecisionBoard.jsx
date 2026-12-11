@@ -10,11 +10,18 @@ import {
     deleteDecision as deleteDecisionApi,
 } from '../services/decisionService'
 
+import {
+    getOptions,
+    createOption,
+    updateOption,
+    deleteOption,
+} from '../services/optionService'
+
 // Preserve compatibility with Voting and Comparison
 const normalizeDecision = (decision) => ({
     ...decision,
-    optionDetails: decision.options,
-    options: decision.options.map((option) =>
+    optionDetails: decision.options || [],
+    options: (decision.options || []).map((option) =>
         typeof option === 'string'
             ? option
             : option.optionText
@@ -75,11 +82,42 @@ function DecisionBoard() {
         }
     }, [setDecisions])
 
+    // Refresh options after backend changes
+    const refreshOptions = async (decisionId) => {
+        const details = await getOptions(decisionId)
+
+        const texts = details.map(
+            (option) => option.optionText
+        )
+
+        setOptions(texts)
+
+        setDecisions((previous) =>
+            previous.map((decision) =>
+                decision.id === decisionId
+                    ? {
+                        ...decision,
+                        options: texts,
+                        optionDetails: details,
+                    }
+                    : decision
+            )
+        )
+    }
+
     // Add option
-    const addOption = () => {
+    const addOption = async () => {
         const value = optionInput.trim()
 
-        if (!value || editingId !== null) return
+        if (!value || saving) return
+
+        setError('')
+        setSuccess('')
+
+        if (value.length > 255) {
+            setError('Option must not exceed 255 characters.')
+            return
+        }
 
         if (
             options.some(
@@ -91,16 +129,151 @@ function DecisionBoard() {
             return
         }
 
+        // Adding options for a new decision
+        if (editingId === null) {
+            setOptions([...options, value])
+            setOptionInput('')
+            return
+        }
+
+        // Adding options to an existing decision
+        setSaving(true)
+
+        try {
+            await createOption(editingId, value)
+
+            await refreshOptions(editingId)
+
+            setOptionInput('')
+            setSuccess('Option added successfully.')
+        } catch (err) {
+            setError(
+                err.response?.data?.message ||
+                'Unable to add option.'
+            )
+        } finally {
+            setSaving(false)
+        }
+    }
+
+    // Edit existing option
+    const editOption = async (index) => {
+        if (editingId === null || saving) return
+
+        const input = window.prompt(
+            'Edit option',
+            options[index]
+        )
+
+        if (input === null) return
+
+        const value = input.trim()
+
         setError('')
-        setOptions([...options, value])
-        setOptionInput('')
+        setSuccess('')
+
+        if (!value || value.length > 255) {
+            setError('Enter a valid option.')
+            return
+        }
+
+        if (value === options[index]) return
+
+        if (
+            options.some(
+                (option, i) =>
+                    i !== index &&
+                    option.toLowerCase() === value.toLowerCase()
+            )
+        ) {
+            setError('Duplicate options are not allowed.')
+            return
+        }
+
+        setSaving(true)
+
+        try {
+            const details = await getOptions(editingId)
+
+            const option = details.find(
+                (item) =>
+                    item.optionText === options[index]
+            )
+
+            if (!option) {
+                throw new Error('Option not found.')
+            }
+
+            await updateOption(option.id, value)
+
+            await refreshOptions(editingId)
+
+            setSuccess('Option updated successfully.')
+        } catch (err) {
+            setError(
+                err.response?.data?.message ||
+                'Unable to update option.'
+            )
+        } finally {
+            setSaving(false)
+        }
     }
 
     // Remove option
-    const removeOption = (index) => {
-        if (editingId !== null) return
+    const removeOption = async (index) => {
+        if (saving) return
 
-        setOptions(options.filter((_, i) => i !== index))
+        // Remove option from new decision
+        if (editingId === null) {
+            setOptions(
+                options.filter((_, i) => i !== index)
+            )
+            return
+        }
+
+        setError('')
+        setSuccess('')
+
+        if (options.length <= 2) {
+            setError(
+                'At least two options are required.'
+            )
+            return
+        }
+
+        const confirmed = window.confirm(
+            'Are you sure you want to delete this option?'
+        )
+
+        if (!confirmed) return
+
+        setSaving(true)
+
+        try {
+            const details = await getOptions(editingId)
+
+            const option = details.find(
+                (item) =>
+                    item.optionText === options[index]
+            )
+
+            if (!option) {
+                throw new Error('Option not found.')
+            }
+
+            await deleteOption(option.id)
+
+            await refreshOptions(editingId)
+
+            setSuccess('Option removed successfully.')
+        } catch (err) {
+            setError(
+                err.response?.data?.message ||
+                'Unable to remove option.'
+            )
+        } finally {
+            setSaving(false)
+        }
     }
 
     // Reset form
@@ -158,9 +331,13 @@ function DecisionBoard() {
                     )
                 )
 
-                setSuccess('Decision updated successfully.')
+                setSuccess(
+                    'Decision updated successfully.'
+                )
             } else {
-                const response = await createDecision(decisionData)
+                const response = await createDecision(
+                    decisionData
+                )
 
                 const created = normalizeDecision(response)
 
@@ -169,7 +346,9 @@ function DecisionBoard() {
                     created,
                 ])
 
-                setSuccess('Decision created successfully.')
+                setSuccess(
+                    'Decision created successfully.'
+                )
             }
 
             resetForm()
@@ -192,7 +371,11 @@ function DecisionBoard() {
         setEditingId(decision.id)
         setTitle(decision.title)
         setVisibility(decision.visibility)
-        setPollType(decision.pollType || 'SINGLE_CHOICE')
+
+        setPollType(
+            decision.pollType || 'SINGLE_CHOICE'
+        )
+
         setAnonymous(Boolean(decision.anonymous))
         setOptions([...decision.options])
         setOptionInput('')
@@ -230,7 +413,9 @@ function DecisionBoard() {
                 resetForm()
             }
 
-            setSuccess('Decision deleted successfully.')
+            setSuccess(
+                'Decision deleted successfully.'
+            )
         } catch (err) {
             setError(
                 err.response?.data?.message ||
@@ -255,6 +440,7 @@ function DecisionBoard() {
 
                 {/* Navigation */}
                 <div className="mb-6 flex flex-wrap gap-3">
+
                     <Link
                         to="/"
                         className="rounded-lg bg-slate-200 px-5 py-3 font-semibold text-slate-700"
@@ -275,6 +461,7 @@ function DecisionBoard() {
                     >
                         Compare Options
                     </Link>
+
                 </div>
 
                 {/* Error message */}
@@ -302,6 +489,7 @@ function DecisionBoard() {
                     onSubmit={addDecision}
                     className="rounded-xl bg-white p-6 shadow-sm"
                 >
+
                     <h2 className="mb-4 text-xl font-semibold">
                         {editingId !== null
                             ? 'Edit Decision'
@@ -331,8 +519,13 @@ function DecisionBoard() {
                             }
                             className="mb-4 w-full rounded-lg border border-slate-300 p-3"
                         >
-                            <option value="PUBLIC">Public</option>
-                            <option value="PRIVATE">Private</option>
+                            <option value="PUBLIC">
+                                Public
+                            </option>
+
+                            <option value="PRIVATE">
+                                Private
+                            </option>
                         </select>
 
                         {/* Voting Type */}
@@ -354,7 +547,10 @@ function DecisionBoard() {
                         >
                             {Object.entries(pollLabels).map(
                                 ([value, label]) => (
-                                    <option key={value} value={value}>
+                                    <option
+                                        key={value}
+                                        value={value}
+                                    >
                                         {label}
                                     </option>
                                 )
@@ -363,15 +559,20 @@ function DecisionBoard() {
 
                         {/* Anonymous Voting */}
                         <label className="mb-4 flex items-center gap-2">
+
                             <input
                                 type="checkbox"
                                 checked={anonymous}
                                 disabled={editingId !== null}
                                 onChange={(event) =>
-                                    setAnonymous(event.target.checked)
+                                    setAnonymous(
+                                        event.target.checked
+                                    )
                                 }
                             />
+
                             Enable Anonymous Voting
+
                         </label>
 
                         {editingId !== null && (
@@ -386,62 +587,86 @@ function DecisionBoard() {
                             Decision Options
                         </h3>
 
-                        {editingId === null ? (
-                            <div className="mb-4 flex gap-2">
-                                <input
-                                    type="text"
-                                    placeholder="Enter a decision option"
-                                    value={optionInput}
-                                    maxLength={255}
-                                    onChange={(event) =>
-                                        setOptionInput(
-                                            event.target.value
-                                        )
-                                    }
-                                    className="w-full rounded-lg border border-slate-300 p-3"
-                                />
-
-                                <button
-                                    type="button"
-                                    onClick={addOption}
-                                    className="rounded-lg bg-indigo-600 px-5 py-3 font-semibold text-white hover:bg-indigo-700"
-                                >
-                                    Add
-                                </button>
-                            </div>
-                        ) : (
+                        {editingId !== null && (
                             <p className="mb-4 text-sm text-slate-500">
-                                Existing options are preserved to
-                                protect voting and comparison data.
+                                Option changes are saved immediately.
+                                Voting and comparison restrictions
+                                apply. Cancel does not undo saved
+                                option changes.
                             </p>
                         )}
 
+                        {/* Add Option */}
+                        <div className="mb-4 flex gap-2">
+
+                            <input
+                                type="text"
+                                placeholder="Enter a decision option"
+                                value={optionInput}
+                                maxLength={255}
+                                onChange={(event) =>
+                                    setOptionInput(
+                                        event.target.value
+                                    )
+                                }
+                                className="w-full rounded-lg border border-slate-300 p-3"
+                            />
+
+                            <button
+                                type="button"
+                                onClick={addOption}
+                                className="rounded-lg bg-indigo-600 px-5 py-3 font-semibold text-white hover:bg-indigo-700"
+                            >
+                                Add
+                            </button>
+
+                        </div>
+
                         {/* Added Options */}
                         <div className="mb-5 space-y-2">
+
                             {options.map((option, index) => (
                                 <div
                                     key={index}
                                     className="flex items-center justify-between rounded-lg bg-slate-100 px-4 py-3"
                                 >
+
                                     <span>{option}</span>
 
-                                    {editingId === null && (
+                                    <div className="flex gap-4">
+
+                                        {editingId !== null && (
+                                            <button
+                                                type="button"
+                                                onClick={() =>
+                                                    editOption(index)
+                                                }
+                                                className="font-medium text-indigo-600 hover:text-indigo-800"
+                                            >
+                                                Edit
+                                            </button>
+                                        )}
+
                                         <button
                                             type="button"
                                             onClick={() =>
                                                 removeOption(index)
                                             }
-                                            className="font-medium text-red-600"
+                                            className="font-medium text-red-600 hover:text-red-800"
                                         >
                                             Remove
                                         </button>
-                                    )}
+
+                                    </div>
+
                                 </div>
                             ))}
+
                         </div>
 
                         {/* Submit Buttons */}
                         <div className="flex flex-wrap gap-3">
+
                             <button
                                 type="submit"
                                 className="rounded-lg bg-indigo-600 px-5 py-3 font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"
@@ -462,9 +687,11 @@ function DecisionBoard() {
                                     Cancel
                                 </button>
                             )}
+
                         </div>
 
                     </fieldset>
+
                 </form>
 
                 {/* Decisions */}
@@ -479,32 +706,43 @@ function DecisionBoard() {
                 )}
 
                 <div className="space-y-4">
+
                     {decisions.map((decision) => (
                         <div
                             key={decision.id}
                             className="rounded-xl bg-white p-5 shadow-sm"
                         >
+
                             <div className="flex flex-wrap items-start justify-between gap-4">
+
                                 <div>
+
                                     <h3 className="text-lg font-semibold">
                                         {decision.title}
                                     </h3>
 
                                     <p className="mt-1 text-sm text-slate-500">
+
                                         {decision.visibility}
+
                                         {' · '}
+
                                         {pollLabels[
                                         decision.pollType ||
                                         'SINGLE_CHOICE'
                                             ]}
+
                                         {decision.anonymous
                                             ? ' · Anonymous'
                                             : ''}
+
                                     </p>
+
                                 </div>
 
                                 {decision.canEdit && (
                                     <div className="flex flex-wrap gap-2">
+
                                         <button
                                             type="button"
                                             disabled={saving}
@@ -528,17 +766,21 @@ function DecisionBoard() {
                                         >
                                             Delete
                                         </button>
+
                                     </div>
                                 )}
+
                             </div>
 
                             {/* Decision Options */}
                             <div className="mt-4">
+
                                 <p className="mb-2 font-medium">
                                     Options:
                                 </p>
 
                                 <ul className="list-inside list-disc space-y-1 text-slate-600">
+
                                     {decision.options.map(
                                         (option, index) => (
                                             <li key={index}>
@@ -546,11 +788,14 @@ function DecisionBoard() {
                                             </li>
                                         )
                                     )}
+
                                 </ul>
+
                             </div>
 
                             {/* Decision Actions */}
                             <div className="mt-5 flex flex-wrap gap-3">
+
                                 <Link
                                     to="/voting"
                                     className="rounded-lg bg-green-600 px-4 py-2 font-semibold text-white"
@@ -564,21 +809,27 @@ function DecisionBoard() {
                                 >
                                     Compare Options
                                 </Link>
+
                             </div>
+
                         </div>
                     ))}
 
-                    {!loading && !error && decisions.length === 0 && (
-                        <p className="text-slate-500">
-                            No decisions created yet.
-                        </p>
-                    )}
+                    {!loading &&
+                        !error &&
+                        decisions.length === 0 && (
+                            <p className="text-slate-500">
+                                No decisions created yet.
+                            </p>
+                        )}
+
                 </div>
 
                 <p className="mt-6 text-xs text-slate-400">
                     Decisions are saved through the backend API
                     in PostgreSQL.
                 </p>
+
             </div>
         </div>
     )

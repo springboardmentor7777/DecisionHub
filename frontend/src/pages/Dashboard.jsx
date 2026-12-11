@@ -1,7 +1,11 @@
 import { useState, useEffect } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import Brand from '../components/Brand'
-import { getDashboardData } from '../services/dashboardService'
+import {
+  getDashboardData,
+  getTotalUsers,
+  getCurrentUserProfile
+} from '../services/dashboardService'
 import { useDecisionContext } from '../context/DecisionContext'
 import { useAuth } from '../context/AuthContext'
 
@@ -19,7 +23,7 @@ const dashboardConfig = {
     ],
   },
 
-  ADMIN: {
+  ADMINISTRATOR: {
     title: 'Admin Dashboard',
     subtitle: 'Monitor and manage the DecisionHub platform.',
     navigation: [
@@ -44,6 +48,12 @@ const dashboardConfig = {
       { label: 'Notifications', path: 'notifications' },
     ],
   },
+}
+
+const roleLabels = {
+  USER: 'User',
+  ADMINISTRATOR: 'Administrator',
+  COMMUNITY_MODERATOR: 'Community Moderator',
 }
 
 const moduleRoutes = {
@@ -115,18 +125,102 @@ const quickActions = [
   },
 ]
 
+const adminQuickActions = [
+  {
+    title: 'User Management',
+    description: 'Manage platform users and account roles.',
+    icon: '◎',
+    path: '/dashboard/users',
+    color: 'bg-indigo-100 text-indigo-700',
+  },
+  {
+    title: 'Communities',
+    description: 'View available platform communities.',
+    icon: '◎',
+    path: '/communities',
+    color: 'bg-emerald-100 text-emerald-700',
+  },
+  {
+    title: 'Reports',
+    description: 'Review platform reports and activities.',
+    icon: '▤',
+    path: '/dashboard/reports',
+    color: 'bg-purple-100 text-purple-700',
+  },
+  {
+    title: 'Settings',
+    description: 'Access platform configuration.',
+    icon: '⚙',
+    path: '/dashboard/settings',
+    color: 'bg-blue-100 text-blue-700',
+  },
+  {
+    title: 'Notifications',
+    description: 'View workspace updates.',
+    icon: '🔔',
+    path: '/notifications',
+    color: 'bg-amber-100 text-amber-700',
+  },
+]
+
+const moderatorQuickActions = [
+  {
+    title: 'My Communities',
+    description: 'View and participate in communities.',
+    icon: '◎',
+    path: '/communities',
+    color: 'bg-emerald-100 text-emerald-700',
+  },
+  {
+    title: 'Decision Board',
+    description: 'View and manage available decisions.',
+    icon: '▤',
+    path: '/decisions',
+    color: 'bg-indigo-100 text-indigo-700',
+  },
+  {
+    title: 'Discussions',
+    description: 'Access community discussions.',
+    icon: '…',
+    path: '/dashboard/discussions',
+    color: 'bg-purple-100 text-purple-700',
+  },
+  {
+    title: 'Moderation',
+    description: 'Review community moderation activities.',
+    icon: '✓',
+    path: '/dashboard/moderation',
+    color: 'bg-blue-100 text-blue-700',
+  },
+  {
+    title: 'Notifications',
+    description: 'View community and workspace updates.',
+    icon: '🔔',
+    path: '/notifications',
+    color: 'bg-amber-100 text-amber-700',
+  },
+]
+
 function Dashboard() {
   const { user, logout, isAuthenticated } = useAuth()
 
-  const [previewRole, setPreviewRole] = useState(
-      dashboardConfig[user?.role] ? user.role : 'USER'
+  // Identify the actual logged-in user's role
+  const actualRole = user?.role
+
+  const validRole = Object.prototype.hasOwnProperty.call(
+      dashboardConfig,
+      actualRole
   )
+
+  const currentConfig = validRole
+      ? dashboardConfig[actualRole]
+      : dashboardConfig.USER
 
   const navigate = useNavigate()
   const { section } = useParams()
 
   const {
-        decisions,
+    decisions,
     setDecisions,
     communities,
     setCommunities,
@@ -138,7 +232,11 @@ function Dashboard() {
 
   const [dashboardLoading, setDashboardLoading] = useState(true)
   const [dashboardError, setDashboardError] = useState('')
-
+  const [totalUsers, setTotalUsers] = useState(null)
+  const [usersLoading, setUsersLoading] = useState(true)
+  const [profileOpen, setProfileOpen] = useState(false)
+  const [profile, setProfile] = useState(null)
+  // Load dashboard information from backend
   useEffect(() => {
     let active = true
 
@@ -158,16 +256,18 @@ function Dashboard() {
       } catch (err) {
         if (active) {
           setDashboardError(
-            err.response?.data?.message ||
-            'Unable to load dashboard data.'
+              err.response?.data?.message ||
+              'Unable to load dashboard data.'
           )
         }
       } finally {
-        if (active) setDashboardLoading(false)
+        if (active) {
+          setDashboardLoading(false)
+        }
       }
     }
 
-    if (isAuthenticated) {
+    if (isAuthenticated && validRole) {
       loadDashboard()
     } else {
       setDashboardLoading(false)
@@ -178,27 +278,76 @@ function Dashboard() {
     }
   }, [
     isAuthenticated,
+    validRole,
+    user?.email,
+    actualRole,
     setDecisions,
     setCommunities,
     setPolls,
-    setBallots
+    setBallots,
   ])
+  useEffect(() => {
+    let active = true
 
+    setTotalUsers(null)
+    setProfile(null)
+    setProfileOpen(false)
+    setUsersLoading(true)
+
+    if (isAuthenticated && validRole) {
+      getCurrentUserProfile()
+          .then((data) => {
+            if (active) setProfile(data)
+          })
+          .catch(() => {
+            if (active) setProfile(null)
+          })
+
+      if (actualRole === 'ADMINISTRATOR') {
+        getTotalUsers()
+            .then((count) => {
+              if (active) setTotalUsers(count)
+            })
+            .catch(() => {
+              if (active) setTotalUsers(null)
+            })
+            .finally(() => {
+              if (active) setUsersLoading(false)
+            })
+      } else {
+        setUsersLoading(false)
+      }
+    } else {
+      setUsersLoading(false)
+    }
+
+    return () => {
+      active = false
+    }
+  }, [isAuthenticated, validRole, actualRole, user?.email])
   // Logout functionality
   const handleLogout = () => {
     logout()
     navigate('/login', { replace: true })
   }
 
-  const currentConfig = dashboardConfig[previewRole]
   const activeSection = section || 'overview'
 
   const selectedNavigation = currentConfig.navigation.find(
       (item) => item.path === activeSection
   )
 
-  const currentSection = sectionContent[activeSection]
-  const currentModule = moduleRoutes[activeSection]
+  const isSectionAllowed = currentConfig.navigation.some(
+      (item) => item.path === activeSection
+  )
+
+  const currentSection = isSectionAllowed
+      ? sectionContent[activeSection]
+      : undefined
+
+  const currentModule = isSectionAllowed
+      ? moduleRoutes[activeSection]
+      : undefined
 
   const joinedCommunities = communities.filter(
       (community) => community.joined
@@ -212,19 +361,31 @@ function Dashboard() {
   const userStats = [
     {
       label: 'Available Decisions',
-      value: dashboardLoading ? '...' : dashboardError ? '-' : decisions.length,
+      value: dashboardLoading
+          ? '...'
+          : dashboardError
+              ? '-'
+              : decisions.length,
       icon: '▤',
       color: 'bg-indigo-50 text-indigo-700',
     },
     {
       label: 'My Votes',
-      value: dashboardLoading ? '...' : dashboardError ? '-' : votedPolls.length,
+      value: dashboardLoading
+          ? '...'
+          : dashboardError
+              ? '-'
+              : votedPolls.length,
       icon: '✓',
       color: 'bg-purple-50 text-purple-700',
     },
     {
       label: 'Communities Joined',
-      value: dashboardLoading ? '...' : dashboardError ? '-' : joinedCommunities.length,
+      value: dashboardLoading
+          ? '...'
+          : dashboardError
+              ? '-'
+              : joinedCommunities.length,
       icon: '◎',
       color: 'bg-blue-50 text-blue-700',
     },
@@ -234,19 +395,27 @@ function Dashboard() {
   const adminStats = [
     {
       label: 'Total Users',
-      value: '—',
+      value: usersLoading ? '...' : (totalUsers ?? '—'),
       icon: '◎',
       color: 'bg-indigo-50 text-indigo-700',
     },
     {
       label: 'Workspace Communities',
-      value: dashboardLoading ? '...' : dashboardError ? '-' : communities.length,
+      value: dashboardLoading
+          ? '...'
+          : dashboardError
+              ? '-'
+              : communities.length,
       icon: '◎',
       color: 'bg-purple-50 text-purple-700',
     },
     {
       label: 'Workspace Decisions',
-      value: dashboardLoading ? '...' : dashboardError ? '-' : decisions.length,
+      value: dashboardLoading
+          ? '...'
+          : dashboardError
+              ? '-'
+              : decisions.length,
       icon: '▤',
       color: 'bg-blue-50 text-blue-700',
     },
@@ -256,13 +425,21 @@ function Dashboard() {
   const moderatorStats = [
     {
       label: 'Communities Joined',
-      value: dashboardLoading ? '...' : dashboardError ? '-' : joinedCommunities.length,
+      value: dashboardLoading
+          ? '...'
+          : dashboardError
+              ? '-'
+              : joinedCommunities.length,
       icon: '◎',
       color: 'bg-indigo-50 text-indigo-700',
     },
     {
       label: 'Workspace Decisions',
-      value: dashboardLoading ? '...' : dashboardError ? '-' : decisions.length,
+      value: dashboardLoading
+          ? '...'
+          : dashboardError
+              ? '-'
+              : decisions.length,
       icon: '▤',
       color: 'bg-purple-50 text-purple-700',
     },
@@ -274,12 +451,21 @@ function Dashboard() {
     },
   ]
 
+  // Automatically select statistics using actual role
   const stats =
-      previewRole === 'ADMIN'
+      actualRole === 'ADMINISTRATOR'
           ? adminStats
-          : previewRole === 'COMMUNITY_MODERATOR'
+          : actualRole === 'COMMUNITY_MODERATOR'
               ? moderatorStats
               : userStats
+
+  // Automatically select role-based quick actions
+  const currentQuickActions =
+      actualRole === 'ADMINISTRATOR'
+          ? adminQuickActions
+          : actualRole === 'COMMUNITY_MODERATOR'
+              ? moderatorQuickActions
+              : quickActions
 
   // Generate workspace activities
   const activities = [
@@ -321,8 +507,17 @@ function Dashboard() {
 
   const notificationCount = activities.length
 
-  // Handle dashboard navigation
+  // Handle role-based dashboard navigation
   const handleNavigation = (path) => {
+    const allowed = currentConfig.navigation.some(
+        (item) => item.path === path
+    )
+
+    if (!allowed) {
+      navigate('/dashboard')
+      return
+    }
+
     if (path === 'overview') {
       navigate('/dashboard')
     } else if (moduleRoutes[path]) {
@@ -330,6 +525,31 @@ function Dashboard() {
     } else {
       navigate(`/dashboard/${path}`)
     }
+  }
+
+  // Prevent dashboard access with an invalid session role
+  if (!isAuthenticated || !validRole) {
+    return (
+        <div className="flex min-h-screen items-center justify-center bg-slate-50 p-6">
+          <div className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-8 text-center shadow-sm">
+            <h2 className="text-xl font-bold text-slate-900">
+              Authentication Required
+            </h2>
+
+            <p className="mt-3 text-sm text-slate-500">
+              Please sign in again using a valid account.
+            </p>
+
+            <button
+                type="button"
+                onClick={handleLogout}
+                className="mt-6 rounded-lg bg-indigo-600 px-5 py-3 text-sm font-semibold text-white hover:bg-indigo-700"
+            >
+              Go to Login
+            </button>
+          </div>
+        </div>
+    )
   }
 
   return (
@@ -377,42 +597,15 @@ function Dashboard() {
                     {item.path === 'notifications' &&
                         notificationCount > 0 && (
                             <span className="rounded-full bg-indigo-600 px-2 py-0.5 text-xs text-white">
-                                            {notificationCount}
-                                        </span>
+                      {notificationCount}
+                    </span>
                         )}
                   </button>
               ))}
             </nav>
           </div>
 
-          {/* Account Information */}
-          <div className="mt-auto border-t border-slate-100 pt-5">
-
-            <p className="break-all text-sm font-semibold text-slate-800">
-              {user?.email || 'Preview Account'}
-            </p>
-
-            <p className="mt-1 text-xs text-slate-500">
-              {isAuthenticated
-                  ? `Account role: ${user?.role || 'USER'}`
-                  : 'Frontend development mode'}
-            </p>
-
-            {isAuthenticated && (
-                <p className="mt-2 text-xs font-medium text-emerald-600">
-                  ● Signed in
-                </p>
-            )}
-
-            <Link
-                to="/"
-                className="mt-4 block text-sm font-medium text-indigo-600 hover:text-indigo-700"
-            >
-              Back to home
-            </Link>
-
-          </div>
-        </aside>
+          </aside>
 
         {/* Main Content */}
         <main className="min-w-0 flex-1">
@@ -443,58 +636,164 @@ function Dashboard() {
 
                 {notificationCount > 0 && (
                     <span className="ml-2 rounded-full bg-indigo-600 px-2 py-0.5 text-xs text-white">
-                                    {notificationCount}
-                                </span>
+                  {notificationCount}
+                </span>
                 )}
               </Link>
 
-              {/* Role Preview */}
-              <label
-                  htmlFor="role-preview"
-                  className="text-sm font-medium text-slate-600"
+              {/* Actual Authenticated User Role */}
+              <span
+                  className={`rounded-lg border px-4 py-2 text-sm font-semibold ${
+                      actualRole === 'ADMINISTRATOR'
+                          ? 'border-purple-200 bg-purple-50 text-purple-700'
+                          : actualRole === 'COMMUNITY_MODERATOR'
+                              ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                              : 'border-indigo-200 bg-indigo-50 text-indigo-700'
+                  }`}
               >
-                Preview role
-              </label>
+              Role: {roleLabels[actualRole]}
+            </span>
 
-              <select
-                  id="role-preview"
-                  value={previewRole}
-                  onChange={(event) => {
-                    setPreviewRole(event.target.value)
-                    navigate('/dashboard')
-                  }}
-                  className="max-w-52 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
+              {/* Profile Section */}
+<div className="relative">
+  <button
+    type="button"
+    onClick={() => setProfileOpen((previous) => !previous)}
+    aria-label="My Profile"
+    aria-expanded={profileOpen}
+    className="flex h-11 w-11 items-center justify-center rounded-full border border-indigo-200 bg-indigo-50 text-indigo-600 transition hover:bg-indigo-100"
+  >
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      className="h-6 w-6"
+      fill="none"
+      viewBox="0 0 24 24"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      aria-hidden="true"
+    >
+      <circle cx="12" cy="8" r="4" />
+      <path d="M4 21v-2a8 8 0 0 1 16 0v2" />
+    </svg>
+  </button>
+
+  {profileOpen && (
+    <div className="fixed inset-0 z-50">
+
+      <button
+        type="button"
+        aria-label="Close profile overlay"
+        onClick={() => setProfileOpen(false)}
+        className="absolute inset-0 bg-slate-900/30"
+      />
+
+      <section
+        aria-label="Account profile"
+        className="absolute right-0 top-0 flex h-full w-full max-w-sm flex-col overflow-y-auto bg-white p-6 shadow-2xl"
+      >
+        <div className="flex items-center justify-between border-b border-slate-200 pb-5">
+          <h2 className="text-xl font-bold text-slate-900">
+            My Profile
+          </h2>
+
+          <button
+            type="button"
+            aria-label="Close profile"
+            onClick={() => setProfileOpen(false)}
+            className="flex h-9 w-9 items-center justify-center rounded-full bg-slate-100 text-xl text-slate-600 hover:bg-slate-200"
+          >
+            &times;
+          </button>
+        </div>
+
+        <div className="flex flex-col items-center py-8 text-center">
+          <div className="flex h-24 w-24 items-center justify-center rounded-full bg-indigo-100 text-4xl font-bold text-indigo-600">
+            {(profile?.fullName || user?.email || 'U')
+              .charAt(0)
+              .toUpperCase()}
+          </div>
+
+          <h3 className="mt-4 text-xl font-bold text-slate-900">
+            {profile?.fullName || 'My Account'}
+          </h3>
+
+          <p className="mt-2 break-all text-sm text-slate-500">
+            {profile?.email || user?.email}
+          </p>
+
+          <span className="mt-3 rounded-full bg-indigo-50 px-4 py-2 text-xs font-semibold text-indigo-700">
+            {roleLabels[actualRole]}
+          </span>
+        </div>
+
+        <div className="space-y-5 rounded-xl border border-slate-200 bg-slate-50 p-5">
+
+          <div>
+            <p className="text-xs font-semibold uppercase text-slate-400">
+              Full Name
+            </p>
+            <p className="mt-1 text-sm font-medium text-slate-800">
+              {profile?.fullName || 'Unavailable'}
+            </p>
+          </div>
+
+          <div>
+            <p className="text-xs font-semibold uppercase text-slate-400">
+              Email Address
+            </p>
+            <p className="mt-1 break-all text-sm font-medium text-slate-800">
+              {profile?.email || user?.email}
+            </p>
+          </div>
+
+          <div>
+            <p className="text-xs font-semibold uppercase text-slate-400">
+              Account Role
+            </p>
+            <p className="mt-1 text-sm font-medium text-slate-800">
+              {roleLabels[actualRole]}
+            </p>
+          </div>
+
+          <div>
+            <p className="text-xs font-semibold uppercase text-slate-400">
+              Account Status
+            </p>
+            <p className="mt-1 text-sm font-medium text-emerald-600">
+              Signed in
+            </p>
+          </div>
+
+        </div>
+
+        <Link
+          to="/"
+          className="mt-6 rounded-lg border border-indigo-200 px-4 py-3 text-center text-sm font-semibold text-indigo-600 hover:bg-indigo-50"
+        >
+          Back to home
+        </Link>
+
+        <button
+          type="button"
+          onClick={handleLogout}
+          className="mt-3 rounded-lg bg-red-600 px-4 py-3 text-sm font-semibold text-white hover:bg-red-700"
+        >
+          Logout
+        </button>
+
+      </section>
+    </div>
+  )}
+</div>
+
+{/* Logout Button */}
+              <button
+                  type="button"
+                  onClick={handleLogout}
+                  className="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-red-700"
               >
-                <option value="USER">
-                  User
-                </option>
-
-                <option value="ADMIN">
-                  Admin
-                </option>
-
-                <option value="COMMUNITY_MODERATOR">
-                  Community Moderator
-                </option>
-              </select>
-
-              {/* Logout Button */}
-              {isAuthenticated ? (
-                  <button
-                      type="button"
-                      onClick={handleLogout}
-                      className="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-red-700"
-                  >
-                    Logout
-                  </button>
-              ) : (
-                  <Link
-                      to="/login"
-                      className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-indigo-700"
-                  >
-                    Sign In
-                  </Link>
-              )}
+                Logout
+              </button>
 
             </div>
           </header>
@@ -532,7 +831,31 @@ function Dashboard() {
           {/* Dashboard Body */}
           <div className="mx-auto max-w-7xl p-5 sm:p-8">
 
-            {activeSection === 'overview' ? (
+            {!isSectionAllowed ? (
+
+                /* Unauthorized Dashboard Section */
+                <section className="rounded-xl border border-red-200 bg-white p-8 shadow-sm">
+
+                  <h2 className="text-2xl font-bold text-red-700">
+                    Access Denied
+                  </h2>
+
+                  <p className="mt-2 text-sm text-slate-500">
+                    Your account role does not have permission to access this dashboard section.
+                  </p>
+
+                  <button
+                      type="button"
+                      onClick={() => navigate('/dashboard')}
+                      className="mt-6 rounded-lg bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700"
+                  >
+                    Back to Overview
+                  </button>
+
+                </section>
+
+            ) : activeSection === 'overview' ? (
+
                 <>
 
                   <div className="mb-8">
@@ -548,15 +871,21 @@ function Dashboard() {
                   </div>
 
                   {dashboardLoading && (
-                    <p role="status" className="mb-5 rounded-lg bg-blue-50 p-4 text-blue-700">
-                      Loading dashboard data...
-                    </p>
+                      <p
+                          role="status"
+                          className="mb-5 rounded-lg bg-blue-50 p-4 text-blue-700"
+                      >
+                        Loading dashboard data...
+                      </p>
                   )}
 
                   {dashboardError && (
-                    <p role="alert" className="mb-5 rounded-lg bg-red-50 p-4 text-red-700">
-                      {dashboardError}
-                    </p>
+                      <p
+                          role="alert"
+                          className="mb-5 rounded-lg bg-red-50 p-4 text-red-700"
+                      >
+                        {dashboardError}
+                      </p>
                   )}
 
                   {/* Dynamic Statistics */}
@@ -590,7 +919,7 @@ function Dashboard() {
 
                   </div>
 
-                  {/* Quick Actions */}
+                  {/* Role-Based Quick Actions */}
                   <section className="mt-8">
 
                     <h3 className="text-lg font-bold text-slate-900">
@@ -598,12 +927,12 @@ function Dashboard() {
                     </h3>
 
                     <p className="mt-1 text-sm text-slate-500">
-                      Access the DecisionHub workspace modules.
+                      Access the modules available for your account role.
                     </p>
 
                     <div className="mt-5 grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
 
-                      {quickActions.map((action) => (
+                      {currentQuickActions.map((action) => (
                           <Link
                               key={action.path}
                               to={action.path}
@@ -660,7 +989,19 @@ function Dashboard() {
 
                     </div>
 
-                    {activities.length === 0 ? (
+                    {dashboardLoading ? (
+
+                        <p className="mt-6 text-sm text-slate-500">
+                          Loading activities...
+                        </p>
+
+                    ) : dashboardError ? (
+
+                        <p className="mt-6 text-sm text-red-600">
+                          Unable to load activities.
+                        </p>
+
+                    ) : activities.length === 0 ? (
 
                         <div className="mt-6 rounded-lg border border-dashed border-slate-300 bg-slate-50 p-8 text-center">
 
@@ -669,7 +1010,7 @@ function Dashboard() {
                           </p>
 
                           <p className="mt-2 text-sm text-slate-500">
-                            Create a decision, vote in a poll or join a community to get started.
+                            Workspace activities will appear here.
                           </p>
 
                         </div>
@@ -708,22 +1049,20 @@ function Dashboard() {
                   </section>
 
                   <p className="mt-6 text-xs leading-6 text-slate-500">
-                    Workspace statistics are loaded from the backend database. Activity summaries are generated from available workspace data. Role selection is for preview only. Admin management and permanent notifications require further integration.
+                    Workspace statistics are loaded from the backend database.
+                    Dashboard navigation is based on your authenticated account role.
+                    Admin management and permanent notifications require further integration.
                   </p>
 
                 </>
 
             ) : currentModule ? (
 
-                /* Preserve existing dashboard section URLs */
+                /* Existing Dashboard Module */
                 <section className="rounded-xl border border-slate-200 bg-white p-8 shadow-sm">
 
                   <h2 className="text-2xl font-bold text-slate-900">
-                    {selectedNavigation?.label ||
-                        quickActions.find(
-                            (action) => action.path === currentModule
-                        )?.title ||
-                        'Workspace Module'}
+                    {selectedNavigation?.label || 'Workspace Module'}
                   </h2>
 
                   <p className="mt-2 text-sm text-slate-500">
@@ -752,7 +1091,7 @@ function Dashboard() {
 
             ) : currentSection ? (
 
-                /* Preserve teammate's upcoming sections */
+                /* Role-Specific Upcoming Sections */
                 <section className="rounded-xl border border-slate-200 bg-white p-8 shadow-sm">
 
                   <p className="text-sm font-medium text-indigo-600">
@@ -774,7 +1113,7 @@ function Dashboard() {
                     </p>
 
                     <p className="mt-2 text-sm text-slate-500">
-                      This feature will be implemented in upcoming milestones.
+                      Backend integration for this feature is pending.
                     </p>
 
                   </div>
@@ -791,7 +1130,7 @@ function Dashboard() {
 
             ) : (
 
-                /* Invalid dashboard section */
+                /* Invalid Dashboard Section */
                 <section className="rounded-xl border border-slate-200 bg-white p-8 shadow-sm">
 
                   <h2 className="text-2xl font-bold text-slate-900">

@@ -51,6 +51,7 @@ public class SecurityConfig {
                         .sessionCreationPolicy(
                                 SessionCreationPolicy.STATELESS))
 
+
                                 .authorizeHttpRequests(auth -> auth
                                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                                         .requestMatchers("/api/auth/**").permitAll()
@@ -59,13 +60,61 @@ public class SecurityConfig {
                                         .requestMatchers("/api/**").permitAll() 
                                         .anyRequest().authenticated()
                                 )
+                .authorizeHttpRequests(auth -> auth
+
+                        // Allow CORS preflight requests
+                        .requestMatchers(
+                                HttpMethod.OPTIONS, "/**").permitAll()
+
+                        // Allow login and registration
+                        .requestMatchers("/api/auth/**").permitAll()
+
+                        // Allow authenticated users to access own profile
+                        .requestMatchers(
+                                HttpMethod.GET, "/api/users/me")
+                        .authenticated()
+
+                        // Restrict user management APIs to administrators
+                        .requestMatchers(
+                                "/api/users", "/api/users/**")
+                        .hasRole("ADMINISTRATOR")
+
+                        // Require authentication for remaining APIs
+                        .anyRequest().authenticated()
+                )
+
 
                 .exceptionHandling(exception -> exception
+
+                        // Return 401 for unauthenticated requests
                         .authenticationEntryPoint(
-                                (request, response, authException) ->
-                                        response.sendError(
-                                                HttpServletResponse.SC_UNAUTHORIZED,
-                                                "Authentication required"))
+                                (request, response, authException) -> {
+
+                                    response.setStatus(
+                                            HttpServletResponse.SC_UNAUTHORIZED);
+
+                                    response.setContentType("application/json");
+                                    response.setCharacterEncoding("UTF-8");
+
+                                    response.getWriter().write(
+                                            "{\"status\":401,\"message\":\"Authentication required\"}"
+                                    );
+                                })
+
+                        // Return 403 for insufficient permissions
+                        .accessDeniedHandler(
+                                (request, response, accessDeniedException) -> {
+
+                                    response.setStatus(
+                                            HttpServletResponse.SC_FORBIDDEN);
+
+                                    response.setContentType("application/json");
+                                    response.setCharacterEncoding("UTF-8");
+
+                                    response.getWriter().write(
+                                            "{\"status\":403,\"message\":\"Access denied. Insufficient permissions.\"}"
+                                    );
+                                })
                 )
 
                 .authenticationProvider(authenticationProvider())

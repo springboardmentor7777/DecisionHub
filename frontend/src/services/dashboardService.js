@@ -1,6 +1,17 @@
+import api from './api'
 import { getDecisions } from './decisionService'
 import { getCommunities } from './communityService'
 import { getVotingResults } from './votingService'
+
+export const getTotalUsers = async () => {
+    const response = await api.get('/users/count')
+    return response.data.totalUsers
+}
+
+export const getCurrentUserProfile = async () => {
+    const response = await api.get('/users/me')
+    return response.data
+}
 
 export const getDashboardData = async () => {
     const [decisions, communities] = await Promise.all([

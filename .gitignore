@@ -1,16 +1,31 @@
-cd C:\Users\HP\IdeaProjects\decisionhub
-@"
-# Root-level ignores — catch IDE and build artifacts anywhere
+# IDE files
 .idea/
-target/
 *.iml
 *.iws
 *.ipr
+
+# Build artifacts
+target/
+node_modules/
+dist/
+dist-ssr/
+
+# Environment variables and secrets
+.env
+.env.*
+*.env
+!.env.example
+application-local.properties
+application-secret.properties
+
+# Logs
+*.log
+logs/
+
+# Operating system files
 .DS_Store
 Thumbs.db
-*.log
-*.env
-application-local.properties
+
 
 # Catch build/IDE folders inside any subfolder (e.g. backend/)
 **/target/
@@ -18,3 +33,6 @@ application-local.properties
 **/*.iml
 "@ | Out-File -FilePath ".gitignore" -Encoding utf8setup.ps1
 setup.ps1
+
+# Local setup scripts
+setup.ps1 
