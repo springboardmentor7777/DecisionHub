@@ -72,3 +72,31 @@ successfully verified on the testing branch.
 
 Full Milestone 3 integration testing remains partially complete.
 
+
+## Latest Backend Integration Update - 11 December 2026
+
+- Latest backend unit tests: 18/18 PASS.
+- Neon PostgreSQL connection: PASS.
+- Identified missing comment_type column in comments table.
+- Added V6 migration for comment type compatibility.
+- Hibernate schema validation after V6: PASS.
+- Latest backend startup: PASS.
+
+| Comment Type | API Result | Database Result |
+|---|---|---|
+| STANDARD | PASS | PASS |
+| SUGGESTION | PASS | PASS |
+| EXPERT_ADVICE | PASS | PASS |
+
+- All three test comments deleted successfully.
+- Remaining test comments: 0.
+
+### Pending Issues
+
+- Notification APIs require integration testing.
+- Notification filtering and ownership issues reported to backend teammate.
+- Invalid comment type validation and reply defaults require verification.
+- Postman execution remains pending.
+- Production database migration has not been performed.
+- V6 independent clean-branch migration testing remains pending.
+
