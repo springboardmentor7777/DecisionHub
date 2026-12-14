@@ -2,11 +2,14 @@ package com.decisionhub.repository;
 
 import com.decisionhub.entity.Notification;
 import org.springframework.data.jpa.repository.JpaRepository;
-import org.springframework.stereotype.Repository;
+
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
-@Repository
 public interface NotificationRepository extends JpaRepository<Notification, UUID> {
-    List<Notification> findByUserIdOrderByCreatedAtDesc(UUID userId);
+
+    List<Notification> findByUser_IdOrderByCreatedAtDesc(UUID userId);
+
+    Optional<Notification> findByIdAndUser_Email(UUID id, String email);
 }
