@@ -1,7 +1,7 @@
 
 -- V1: Initial DecisionHub Database Schema
 
--- 1. ROLES TABLE
+-- 1. ROLES
 CREATE TABLE roles (
     id BIGSERIAL PRIMARY KEY,
     role_name VARCHAR(50) UNIQUE NOT NULL,
@@ -9,14 +9,15 @@ CREATE TABLE roles (
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
--- Insert default roles
 INSERT INTO roles (role_name, description)
 VALUES
-('USER', 'Regular DecisionHub user'),
-('ADMIN', 'Administrator'),
-('COMMUNITY_MODERATOR', 'Community moderator');
+    ('USER', 'Regular DecisionHub user'),
+    ('ADMIN', 'Administrator'),
+    ('COMMUNITY_MODERATOR', 'Community moderator')
+ON CONFLICT (role_name) DO NOTHING;
 
--- 2. USERS TABLE
+
+-- 2. USERS
 CREATE TABLE users (
     id BIGSERIAL PRIMARY KEY,
     full_name VARCHAR(100) NOT NULL,
@@ -32,7 +33,7 @@ CREATE TABLE users (
         REFERENCES roles(id)
 );
 
--- Automatically assign the default role when a user is inserted
+-- Assign role_id automatically when not provided.
 CREATE OR REPLACE FUNCTION assign_default_user_role()
 RETURNS TRIGGER AS $$
 BEGIN
@@ -43,7 +44,7 @@ BEGIN
     END IF;
 
     IF NEW.role_id IS NULL THEN
-        RAISE EXCEPTION 'Invalid user role';
+        RAISE EXCEPTION 'Invalid user role: %', NEW.role;
     END IF;
 
     RETURN NEW;
@@ -55,7 +56,8 @@ BEFORE INSERT ON users
 FOR EACH ROW
 EXECUTE FUNCTION assign_default_user_role();
 
--- 3. DECISIONS TABLE
+
+-- 3. DECISIONS
 CREATE TABLE decisions (
     id BIGSERIAL PRIMARY KEY,
     title VARCHAR(200) NOT NULL,
@@ -73,7 +75,8 @@ CREATE TABLE decisions (
         ON DELETE CASCADE
 );
 
--- 4. OPTIONS TABLE
+
+-- 4. OPTIONS
 CREATE TABLE options (
     id BIGSERIAL PRIMARY KEY,
     decision_id BIGINT NOT NULL,
@@ -90,7 +93,8 @@ CREATE TABLE options (
         ON DELETE CASCADE
 );
 
--- 5. VOTES TABLE
+
+-- 5. VOTES
 CREATE TABLE votes (
     id BIGSERIAL PRIMARY KEY,
     user_id BIGINT NOT NULL,
@@ -118,7 +122,8 @@ CREATE TABLE votes (
         UNIQUE (user_id, decision_id)
 );
 
--- 6. COMMENTS TABLE
+
+-- 6. COMMENTS
 CREATE TABLE comments (
     id BIGSERIAL PRIMARY KEY,
     user_id BIGINT NOT NULL,
@@ -144,7 +149,8 @@ CREATE TABLE comments (
         ON DELETE CASCADE
 );
 
--- 7. COMMUNITIES TABLE
+
+-- 7. COMMUNITIES
 CREATE TABLE communities (
     id BIGSERIAL PRIMARY KEY,
     name VARCHAR(150) NOT NULL,
@@ -160,14 +166,15 @@ CREATE TABLE communities (
         ON DELETE CASCADE
 );
 
--- 8. NOTIFICATIONS TABLE
+
+-- 8. NOTIFICATIONS
 CREATE TABLE notifications (
     id BIGSERIAL PRIMARY KEY,
     user_id BIGINT NOT NULL,
     title VARCHAR(200) NOT NULL,
     message TEXT NOT NULL,
     notification_type VARCHAR(50),
-    is_read BOOLEAN DEFAULT FALSE,
+    is_read BOOLEAN NOT NULL DEFAULT FALSE,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
 
     CONSTRAINT fk_notification_user
@@ -176,7 +183,8 @@ CREATE TABLE notifications (
         ON DELETE CASCADE
 );
 
--- 9. REPORTS TABLE
+
+-- 9. REPORTS
 CREATE TABLE reports (
     id BIGSERIAL PRIMARY KEY,
     decision_id BIGINT NOT NULL,
@@ -195,3 +203,12 @@ CREATE TABLE reports (
         REFERENCES users(id)
         ON DELETE CASCADE
 );
+
+
+-- Useful indexes
+CREATE INDEX idx_decisions_created_by ON decisions(created_by);
+CREATE INDEX idx_options_decision_id ON options(decision_id);
+CREATE INDEX idx_votes_decision_id ON votes(decision_id);
+CREATE INDEX idx_comments_decision_id ON comments(decision_id);
+CREATE INDEX idx_communities_created_by ON communities(created_by);
+CREATE INDEX idx_notifications_user_id ON notifications(user_id);

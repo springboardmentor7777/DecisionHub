@@ -336,6 +336,45 @@ assertEquals(1, trends.get(0).get("decisionCount").asLong());
         assertEquals(comment.get("id").asLong(), remainingComments.get(0).get("id").asLong());
     }
 
+    //new helper methods for integration tests
+
+@Test
+void enforcesModeratorAndAdminEndpointRoles() throws Exception {
+    String userToken = register("access-user");
+
+    String moderatorEmail =
+            "access-moderator-" + UUID.randomUUID() + "@example.com";
+    String moderatorToken = register("access-moderator", moderatorEmail);
+
+    var moderator = userRepository.findByEmail(moderatorEmail).orElseThrow();
+    moderator.setRole(Role.COMMUNITY_MODERATOR);
+    userRepository.save(moderator);
+
+    String adminEmail =
+            "access-admin-" + UUID.randomUUID() + "@example.com";
+    String adminToken = register("access-admin", adminEmail);
+
+    var admin = userRepository.findByEmail(adminEmail).orElseThrow();
+    admin.setRole(Role.ADMIN);
+    userRepository.save(admin);
+
+    HttpHeaders userHeaders = bearer(userToken);
+    HttpHeaders moderatorHeaders = bearer(moderatorToken);
+    HttpHeaders adminHeaders = bearer(adminToken);
+
+    get("/api/admin/ping", userHeaders, HttpStatus.FORBIDDEN);
+    get("/api/admin/ping", moderatorHeaders, HttpStatus.FORBIDDEN);
+    get("/api/admin/ping", adminHeaders, HttpStatus.OK);
+
+    get("/api/moderator/ping", userHeaders, HttpStatus.FORBIDDEN);
+    get("/api/moderator/ping", moderatorHeaders, HttpStatus.OK);
+    get("/api/moderator/ping", adminHeaders, HttpStatus.OK);
+
+    get("/api/moderator/reports", moderatorHeaders, HttpStatus.OK);
+    get("/api/moderator/reports", adminHeaders, HttpStatus.OK);
+}
+
+
     private String register(String prefix) throws Exception {
         return register(prefix, prefix + "-" + UUID.randomUUID() + "@example.com");
     }
