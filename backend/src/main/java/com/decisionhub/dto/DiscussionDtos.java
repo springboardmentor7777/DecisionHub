@@ -1,3 +1,4 @@
+
 package com.decisionhub.dto;
 
 import com.decisionhub.entity.DiscussionComment;
@@ -21,6 +22,7 @@ public final class DiscussionDtos {
             Long userId,
             String authorName,
             String text,
+            boolean expertAdvice,
             LocalDateTime createdAt,
             List<CommentResponse> replies) {
 
@@ -33,6 +35,7 @@ public final class DiscussionDtos {
                     comment.getAuthor().getId(),
                     comment.getAuthor().getName(),
                     comment.getText(),
+                    comment.isExpertAdvice(),
                     comment.getCreatedAt(),
                     comment.getReplies().stream()
                             .map(CommentResponse::from)

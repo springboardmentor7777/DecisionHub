@@ -38,6 +38,9 @@ public class DiscussionComment {
     @Column(name = "comment_text", nullable = false, columnDefinition = "TEXT")
     private String text;
 
+    @Column(name = "is_expert_advice", nullable = false)
+    private boolean expertAdvice = false;
+
     @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt;
 
