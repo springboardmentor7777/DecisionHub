@@ -53,7 +53,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
         try {
             String username = jwtService.extractUsername(jwt);
-
+            System.out.println("🔍 Extracted username: " + username);
             if (username != null &&
                     SecurityContextHolder.getContext().getAuthentication() == null) {
 
