@@ -1,0 +1,162 @@
+﻿{
+    "variable":  [
+                     {
+                         "key":  "baseUrl",
+                         "value":  "http://localhost:8080"
+                     },
+                     {
+                         "key":  "accessToken",
+                         "value":  ""
+                     },
+                     {
+                         "key":  "userId",
+                         "value":  ""
+                     },
+                     {
+                         "key":  "decisionId",
+                         "value":  ""
+                     },
+                     {
+                         "key":  "commentId",
+                         "value":  ""
+                     },
+                     {
+                         "key":  "replyId",
+                         "value":  ""
+                     }
+                 ],
+    "info":  {
+                 "description":  "Database integration and API testing on the milestone-3-testing branch.",
+                 "name":  "DecisionHub - Milestone 3",
+                 "schema":  "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+             },
+    "item":  [
+                 {
+                     "name":  "Login",
+                     "request":  {
+                                     "body":  {
+                                                  "raw":  "{\"email\":\"{{testEmail}}\",\"password\":\"{{testPassword}}\"}",
+                                                  "mode":  "raw"
+                                              },
+                                     "method":  "POST",
+                                     "url":  "{{baseUrl}}/api/auth/login",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Content-Type",
+                                                        "value":  "application/json"
+                                                    }
+                                                ],
+                                     "auth":  {
+                                                  "type":  "noauth"
+                                              }
+                                 }
+                 },
+                 {
+                     "name":  "Get User Profile",
+                     "request":  {
+                                     "method":  "GET",
+                                     "url":  "{{baseUrl}}/api/users/me",
+                                     "header":  [
+
+                                                ]
+                                 }
+                 },
+                 {
+                     "name":  "Get Decisions",
+                     "request":  {
+                                     "method":  "GET",
+                                     "url":  "{{baseUrl}}/api/decisions",
+                                     "header":  [
+
+                                                ]
+                                 }
+                 },
+                 {
+                     "name":  "Analytics Summary",
+                     "request":  {
+                                     "method":  "GET",
+                                     "url":  "{{baseUrl}}/api/analytics/summary",
+                                     "header":  [
+
+                                                ]
+                                 }
+                 },
+                 {
+                     "name":  "Unauthorized Analytics - Expect 401",
+                     "request":  {
+                                     "method":  "GET",
+                                     "url":  "{{baseUrl}}/api/analytics/summary",
+                                     "header":  [
+
+                                                ],
+                                     "auth":  {
+                                                  "type":  "noauth"
+                                              }
+                                 }
+                 },
+                 {
+                     "name":  "Create Comment",
+                     "request":  {
+                                     "body":  {
+                                                  "raw":  "{\"decisionId\":\"{{decisionId}}\",\"userId\":\"{{userId}}\",\"content\":\"Milestone 3 Postman test comment\"}",
+                                                  "mode":  "raw"
+                                              },
+                                     "method":  "POST",
+                                     "url":  "{{baseUrl}}/api/comments",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Content-Type",
+                                                        "value":  "application/json"
+                                                    }
+                                                ]
+                                 }
+                 },
+                 {
+                     "name":  "Create Reply",
+                     "request":  {
+                                     "body":  {
+                                                  "raw":  "{\"userId\":\"{{userId}}\",\"content\":\"Milestone 3 Postman test reply\"}",
+                                                  "mode":  "raw"
+                                              },
+                                     "method":  "POST",
+                                     "url":  "{{baseUrl}}/api/comments/{{commentId}}/reply",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Content-Type",
+                                                        "value":  "application/json"
+                                                    }
+                                                ]
+                                 }
+                 },
+                 {
+                     "name":  "Get Comments",
+                     "request":  {
+                                     "method":  "GET",
+                                     "url":  "{{baseUrl}}/api/comments/decision/{{decisionId}}",
+                                     "header":  [
+
+                                                ]
+                                 }
+                 },
+                 {
+                     "name":  "Moderation - Delete Test Reply",
+                     "request":  {
+                                     "method":  "DELETE",
+                                     "url":  "{{baseUrl}}/api/moderation/comments/{{replyId}}",
+                                     "header":  [
+
+                                                ]
+                                 }
+                 }
+             ],
+    "auth":  {
+                 "bearer":  [
+                                {
+                                    "key":  "token",
+                                    "type":  "string",
+                                    "value":  "{{accessToken}}"
+                                }
+                            ],
+                 "type":  "bearer"
+             }
+}
