@@ -3,8 +3,11 @@ package com.decisionhub.controller;
 import com.decisionhub.entity.Comment;
 import com.decisionhub.entity.Decision;
 import com.decisionhub.entity.User;
+import com.decisionhub.entity.Notification;
+
 import com.decisionhub.repository.CommentRepository;
 import com.decisionhub.repository.DecisionRepository;
+import com.decisionhub.repository.NotificationRepository;
 import com.decisionhub.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
@@ -24,6 +27,8 @@ public class CommentController {
     private final CommentRepository commentRepository;
     private final DecisionRepository decisionRepository;
     private final UserRepository userRepository;
+    private final NotificationRepository notificationRepository;
+
 
     @PostMapping
     public ResponseEntity<?> createComment(@RequestBody Map<String, String> request) {
@@ -33,6 +38,16 @@ public class CommentController {
         UUID decisionId = UUID.fromString(request.get("decisionId"));
         Decision decision = decisionRepository.findById(decisionId).orElseThrow();
 
+        // Auto-notify the decision owner
+        if (decision.getCreatedBy() != null && !decision.getCreatedBy().equals(user.getId())) {
+            Notification notification = Notification.builder()
+                    .user(userRepository.findById(decision.getCreatedBy()).orElse(null))
+                    .message("New comment on your decision: " + decision.getTitle())
+                    .isRead(false)
+                    .createdAt(LocalDateTime.now())
+                    .build();
+            notificationRepository.save(notification);
+        }
         Comment comment = Comment.builder()
                 .decision(decision)
                 .user(user)  // 👈 Always use authenticated user, NOT request body userId
