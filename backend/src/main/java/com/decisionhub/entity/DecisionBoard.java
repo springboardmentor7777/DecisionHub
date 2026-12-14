@@ -38,7 +38,9 @@ public class DecisionBoard {
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "created_by", nullable = false)
     private User createdBy;
-
+    @ManyToOne(fetch = FetchType.LAZY)
+@JoinColumn(name = "community_id")
+private Community community;
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
