@@ -2,6 +2,7 @@
 package com.decisionhub.controller;
 
 import com.decisionhub.dto.AdminUserResponse;
+import com.decisionhub.dto.MentionResponse;
 import com.decisionhub.dto.UpdateUserRequest;
 import com.decisionhub.dto.UserResponse;
 import com.decisionhub.service.UserService;
@@ -23,6 +24,14 @@ public class UserController {
 
     public UserController(UserService userService) {
         this.userService = userService;
+    }
+
+    // GET /api/users/search?q={query}&discussionId={discussionId}
+    @GetMapping("/search")
+    public ResponseEntity<List<MentionResponse>> searchUsers(
+            @RequestParam(name = "q", required = false) String query,
+            @RequestParam(name = "discussionId", required = false) Long discussionId) {
+        return ResponseEntity.ok(userService.searchUsersForMentions(query, discussionId));
     }
 
     // GET /api/users/{id}

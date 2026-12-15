@@ -146,6 +146,82 @@ class ReportControllerTest {
     }
 
     @Test
+    @DisplayName("POST /api/reports → 409 when user has already reported the same discussion")
+    void createReport_duplicateDiscussion_returns409Conflict() throws Exception {
+        when(reportService.createReport("DISCUSSION", 42L, "Duplicate spam"))
+                .thenThrow(new IllegalStateException("You have already reported this content"));
+
+        ReportRequest req = new ReportRequest();
+        req.setTargetType("DISCUSSION");
+        req.setTargetId(42L);
+        req.setReason("Duplicate spam");
+
+        mockMvc.perform(post("/api/reports")
+                        .with(user("alice@decisionhub.com").roles("USER"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(req)))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.message").value("You have already reported this content"));
+    }
+
+    @Test
+    @DisplayName("GET /api/reports/my?targetType=DISCUSSION → 200 with reported IDs for user")
+    void getMyReportedTargetIds_authenticated_returnsList() throws Exception {
+        when(reportService.getMyReportedTargetIds("DISCUSSION")).thenReturn(List.of(2L));
+
+        mockMvc.perform(get("/api/reports/my")
+                        .param("targetType", "DISCUSSION")
+                        .with(user("alice@decisionhub.com").roles("USER")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0]").value(2));
+    }
+
+    @Test
+    @DisplayName("GET /api/reports/my → 401 when unauthenticated")
+    void getMyReportedTargetIds_unauthenticated_returns401() throws Exception {
+        mockMvc.perform(get("/api/reports/my"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    @DisplayName("GET /api/reports/my/details → 200 returns signed-in user's reports with status & resolution details")
+    void getMyReportDetails_authenticated_returnsUserReports() throws Exception {
+        User reviewer = new User();
+        reviewer.setUserId(99L);
+        reviewer.setEmail("admin@decisionhub.com");
+
+        Report r = stubReport();
+        r.setReportId(24L);
+        r.setTargetType("DISCUSSION_COMMENT");
+        r.setTargetId(9L);
+        r.setStatus("RESOLVED");
+        r.setReviewedBy(reviewer);
+        r.setReviewedAt(LocalDateTime.of(2026, 12, 15, 22, 0));
+        r.setResolutionNote("Hidden by admin");
+
+        when(reportService.getMyReports()).thenReturn(List.of(r));
+
+        mockMvc.perform(get("/api/reports/my/details")
+                        .with(user("alice@decisionhub.com").roles("USER")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].reportId").value(24))
+                .andExpect(jsonPath("$[0].targetType").value("DISCUSSION_COMMENT"))
+                .andExpect(jsonPath("$[0].targetId").value(9))
+                .andExpect(jsonPath("$[0].status").value("RESOLVED"))
+                .andExpect(jsonPath("$[0].reviewedByEmail").value("admin@decisionhub.com"))
+                .andExpect(jsonPath("$[0].resolutionNote").value("Hidden by admin"));
+    }
+
+    @Test
+    @DisplayName("GET /api/reports/my/details → 401 when unauthenticated")
+    void getMyReportDetails_unauthenticated_returns401() throws Exception {
+        mockMvc.perform(get("/api/reports/my/details"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
     @DisplayName("PATCH /api/admin/reports/{id} → 403 for USER role")
     void updateReport_userRole_returns403() throws Exception {
         UpdateReportRequest req = new UpdateReportRequest();

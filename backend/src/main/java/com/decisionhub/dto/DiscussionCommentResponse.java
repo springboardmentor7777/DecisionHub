@@ -20,6 +20,7 @@ public class DiscussionCommentResponse {
     private boolean hidden;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
+    private List<MentionResponse> mentions = new ArrayList<>();
     private List<DiscussionCommentResponse> replies = new ArrayList<>();
 
     public DiscussionCommentResponse() {
@@ -40,6 +41,27 @@ public class DiscussionCommentResponse {
             boolean hidden,
             LocalDateTime createdAt,
             LocalDateTime updatedAt) {
+        this(commentId, discussionId, userId, userFullName, userEmail, parentCommentId,
+                commentText, suggestion, expertAdvice, highlighted, highlightedByEmail,
+                hidden, createdAt, updatedAt, List.of());
+    }
+
+    public DiscussionCommentResponse(
+            Long commentId,
+            Long discussionId,
+            Long userId,
+            String userFullName,
+            String userEmail,
+            Long parentCommentId,
+            String commentText,
+            boolean suggestion,
+            boolean expertAdvice,
+            boolean highlighted,
+            String highlightedByEmail,
+            boolean hidden,
+            LocalDateTime createdAt,
+            LocalDateTime updatedAt,
+            List<MentionResponse> mentions) {
         this.commentId = commentId;
         this.discussionId = discussionId;
         this.userId = userId;
@@ -54,6 +76,7 @@ public class DiscussionCommentResponse {
         this.hidden = hidden;
         this.createdAt = createdAt;
         this.updatedAt = updatedAt;
+        this.mentions = mentions != null ? new ArrayList<>(mentions) : new ArrayList<>();
     }
 
     public Long getCommentId() { return commentId; }
@@ -70,6 +93,10 @@ public class DiscussionCommentResponse {
     public boolean isHidden() { return hidden; }
     public LocalDateTime getCreatedAt() { return createdAt; }
     public LocalDateTime getUpdatedAt() { return updatedAt; }
+    public List<MentionResponse> getMentions() { return mentions; }
+    public void setMentions(List<MentionResponse> mentions) {
+        this.mentions = mentions != null ? mentions : new ArrayList<>();
+    }
     public List<DiscussionCommentResponse> getReplies() { return replies; }
     public void setReplies(List<DiscussionCommentResponse> replies) { this.replies = replies; }
 }

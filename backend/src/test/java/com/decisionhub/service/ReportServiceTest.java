@@ -2,10 +2,12 @@ package com.decisionhub.service;
 
 import com.decisionhub.entity.Community;
 import com.decisionhub.entity.Decision;
+import com.decisionhub.entity.Discussion;
 import com.decisionhub.entity.Report;
 import com.decisionhub.entity.Role;
 import com.decisionhub.entity.User;
 import com.decisionhub.repository.CommentRepository;
+import com.decisionhub.repository.CommunityMemberRepository;
 import com.decisionhub.repository.DecisionRepository;
 import com.decisionhub.repository.DiscussionCommentRepository;
 import com.decisionhub.repository.DiscussionRepository;
@@ -36,22 +38,32 @@ import static org.mockito.Mockito.*;
  * Unit tests for ReportService.
  *
  * Tests:
- *   createReport() — 4 scenarios
- *     1. Success: authenticated user found → report saved and returned
- *     2. Field mapping: reportedBy, targetType, targetId, reason, status, createdAt
- *     3. Status defaults to "PENDING"
- *     4. User not found → RuntimeException("User not found")
+ * createReport() — 4 scenarios
+ * 1. Success: authenticated user found → report saved and returned
+ * 2. Field mapping: reportedBy, targetType, targetId, reason, status, createdAt
+ * 3. Status defaults to "PENDING"
+ * 4. User not found → RuntimeException("User not found")
  */
 @ExtendWith(MockitoExtension.class)
 @DisplayName("ReportService unit tests")
 class ReportServiceTest {
 
-    @Mock private ReportRepository     reportRepository;
-    @Mock private UserRepository       userRepository;
-    @Mock private DecisionRepository          decisionRepository;
-    @Mock private CommentRepository           commentRepository;
-    @Mock private DiscussionRepository        discussionRepository;
-    @Mock private DiscussionCommentRepository discussionCommentRepository;
+    @Mock
+    private ReportRepository reportRepository;
+    @Mock
+    private UserRepository userRepository;
+    @Mock
+    private DecisionRepository decisionRepository;
+    @Mock
+    private CommentRepository commentRepository;
+    @Mock
+    private DiscussionRepository discussionRepository;
+    @Mock
+    private DiscussionCommentRepository discussionCommentRepository;
+    @Mock
+    private CommunityMemberRepository communityMemberRepository;
+    @Mock
+    private NotificationService notificationService;
 
     @InjectMocks
     private ReportService reportService;
@@ -134,11 +146,11 @@ class ReportServiceTest {
         verify(reportRepository).save(captor.capture());
 
         Report captured = captor.getValue();
-        assertEquals(reporter,                 captured.getReportedBy());
-        assertEquals("DECISION",               captured.getTargetType());
-        assertEquals(10L,                      captured.getTargetId());
-        assertEquals("Inappropriate content",  captured.getReason());
-        assertEquals("PENDING",                captured.getStatus());
+        assertEquals(reporter, captured.getReportedBy());
+        assertEquals("DECISION", captured.getTargetType());
+        assertEquals(10L, captured.getTargetId());
+        assertEquals("Inappropriate content", captured.getReason());
+        assertEquals("PENDING", captured.getStatus());
         assertNotNull(captured.getCreatedAt());
     }
 
@@ -212,7 +224,7 @@ class ReportServiceTest {
 
         assertNotNull(result);
         assertEquals(2, result.size());
-        assertEquals(1L, result.get(0).getReportId());   // r1 is newer → first
+        assertEquals(1L, result.get(0).getReportId()); // r1 is newer → first
         assertEquals(2L, result.get(1).getReportId());
         verify(reportRepository).findAllByOrderByCreatedAtDesc();
     }
@@ -288,5 +300,130 @@ class ReportServiceTest {
 
         Report saved = reportService.createReport("DECISION", 10L, "Off-topic");
         assertEquals(community, saved.getCommunity());
+    }
+
+    @Test
+    @DisplayName("createReport() rejects duplicate report by same user without saving or notifying")
+    void createReport_duplicateReportBySameUser_throwsIllegalStateExceptionWithoutSaveOrNotification() {
+        authenticateAs(EMAIL);
+
+        when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.of(reporter));
+        when(reportRepository.existsByReportedBy_UserIdAndTargetTypeAndTargetId(
+                1L, "DISCUSSION", 42L)).thenReturn(true);
+
+        IllegalStateException ex = assertThrows(IllegalStateException.class,
+                () -> reportService.createReport("discussion", 42L, "Spam again"));
+
+        assertEquals("You have already reported this content", ex.getMessage());
+        verify(reportRepository, never()).save(any());
+        verify(notificationService, never()).notifyUserSafe(
+                anyLong(), anyString(), anyString(), anyString(), anyLong(), anyString());
+    }
+
+    @Test
+    @DisplayName("createReport() allows a different user to report the same discussion")
+    void createReport_differentUserSameDiscussion_savesAndNotifiesModerators() {
+        User secondUser = new User();
+        secondUser.setUserId(2L);
+        secondUser.setEmail("bob@decisionhub.com");
+
+        User moderator = new User();
+        moderator.setUserId(99L);
+        moderator.setEmail("mod@decisionhub.com");
+
+        Community community = new Community();
+        community.setCommunityId(12L);
+        community.setCommunityName("Campus Tech");
+        community.setCreatedBy(moderator);
+
+        Discussion discussion = new Discussion();
+        discussion.setCommunity(community);
+
+        authenticateAs("bob@decisionhub.com");
+        when(userRepository.findByEmail("bob@decisionhub.com")).thenReturn(Optional.of(secondUser));
+        when(reportRepository.existsByReportedBy_UserIdAndTargetTypeAndTargetId(
+                2L, "DISCUSSION", 42L)).thenReturn(false);
+        when(discussionRepository.findById(42L)).thenReturn(Optional.of(discussion));
+        when(reportRepository.save(any(Report.class))).thenAnswer(inv -> {
+            Report report = inv.getArgument(0);
+            report.setReportId(105L);
+            return report;
+        });
+
+        Report saved = reportService.createReport("DISCUSSION", 42L, "Needs moderator review");
+
+        assertNotNull(saved);
+        assertEquals(secondUser, saved.getReportedBy());
+        assertEquals("DISCUSSION", saved.getTargetType());
+        assertEquals(42L, saved.getTargetId());
+        assertEquals(community, saved.getCommunity());
+        verify(reportRepository).save(any(Report.class));
+        verify(notificationService).notifyUserSafe(
+                eq(99L),
+                contains("report #105 (DISCUSSION)"),
+                eq("REPORT_CREATED"),
+                eq("REPORT"),
+                eq(105L),
+                contains("Campus Tech"));
+    }
+
+    @Test
+    @DisplayName("createReport() allows the same user to report a different unreported discussion")
+    void createReport_sameUserDifferentDiscussion_savesNewReport() {
+        authenticateAs(EMAIL);
+
+        when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.of(reporter));
+        when(reportRepository.existsByReportedBy_UserIdAndTargetTypeAndTargetId(
+                1L, "DISCUSSION", 1L)).thenReturn(false);
+        when(reportRepository.save(any(Report.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        Report saved = reportService.createReport("DISCUSSION", 1L, "First report on discussion 1");
+
+        assertNotNull(saved);
+        assertEquals(1L, saved.getTargetId());
+        assertEquals("DISCUSSION", saved.getTargetType());
+        assertEquals("PENDING", saved.getStatus());
+        verify(reportRepository).save(any(Report.class));
+    }
+
+    @Test
+    @DisplayName("getMyReportedTargetIds() normalizes targetType and returns current user's reported IDs")
+    void getMyReportedTargetIds_returnsCurrentUserNormalizedIds() {
+        authenticateAs(EMAIL);
+
+        when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.of(reporter));
+        when(reportRepository.findReportedTargetIds(1L, "DISCUSSION")).thenReturn(List.of(2L));
+
+        List<Long> result = reportService.getMyReportedTargetIds("discussion");
+
+        assertEquals(List.of(2L), result);
+        verify(reportRepository).findReportedTargetIds(1L, "DISCUSSION");
+    }
+
+    @Test
+    @DisplayName("getMyReports() returns only the authenticated user's submitted reports ordered newest-first")
+    void getMyReports_returnsOnlyCurrentUserReports() {
+        authenticateAs(EMAIL);
+
+        Report own = new Report();
+        own.setReportId(24L);
+        own.setReportedBy(reporter);
+        own.setTargetType("DISCUSSION_COMMENT");
+        own.setTargetId(9L);
+        own.setStatus("RESOLVED");
+        own.setReason("Off-topic");
+        own.setResolutionNote("Reviewed by admin");
+
+        when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.of(reporter));
+        when(reportRepository.findByReportedBy_UserIdOrderByCreatedAtDesc(1L))
+                .thenReturn(List.of(own));
+
+        List<Report> result = reportService.getMyReports();
+
+        assertEquals(1, result.size());
+        assertEquals(24L, result.get(0).getReportId());
+        assertEquals("RESOLVED", result.get(0).getStatus());
+        assertEquals("Reviewed by admin", result.get(0).getResolutionNote());
+        verify(reportRepository).findByReportedBy_UserIdOrderByCreatedAtDesc(1L);
     }
 }

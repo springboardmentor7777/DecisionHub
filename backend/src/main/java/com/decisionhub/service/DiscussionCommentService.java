@@ -3,11 +3,15 @@ package com.decisionhub.service;
 import com.decisionhub.dto.DiscussionCommentRequest;
 import com.decisionhub.dto.DiscussionCommentResponse;
 import com.decisionhub.dto.HighlightDiscussionRequest;
+import com.decisionhub.dto.MentionResponse;
 import com.decisionhub.dto.UpdateDiscussionCommentRequest;
+import com.decisionhub.entity.Community;
 import com.decisionhub.entity.Discussion;
 import com.decisionhub.entity.DiscussionComment;
+import com.decisionhub.entity.DiscussionCommentMention;
 import com.decisionhub.entity.User;
 import com.decisionhub.exception.ResourceNotFoundException;
+import com.decisionhub.repository.DiscussionCommentMentionRepository;
 import com.decisionhub.repository.DiscussionCommentRepository;
 import com.decisionhub.repository.DiscussionRepository;
 import com.decisionhub.repository.UserRepository;
@@ -29,10 +33,14 @@ import java.util.*;
 @Service
 public class DiscussionCommentService {
 
+    public static final int MAX_MENTIONS_PER_COMMENT = 10;
+
     private final DiscussionCommentRepository commentRepo;
     private final DiscussionRepository discussionRepo;
     private final UserRepository userRepo;
     private final CommunitySecurity communitySecurity;
+    @Nullable
+    private final DiscussionCommentMentionRepository mentionRepo;
     @Nullable
     private final NotificationService notificationService;
 
@@ -41,7 +49,16 @@ public class DiscussionCommentService {
             DiscussionRepository discussionRepo,
             UserRepository userRepo,
             CommunitySecurity communitySecurity) {
-        this(commentRepo, discussionRepo, userRepo, communitySecurity, null);
+        this(commentRepo, discussionRepo, userRepo, communitySecurity, null, null);
+    }
+
+    public DiscussionCommentService(
+            DiscussionCommentRepository commentRepo,
+            DiscussionRepository discussionRepo,
+            UserRepository userRepo,
+            CommunitySecurity communitySecurity,
+            @Nullable NotificationService notificationService) {
+        this(commentRepo, discussionRepo, userRepo, communitySecurity, null, notificationService);
     }
 
     @Autowired
@@ -50,11 +67,13 @@ public class DiscussionCommentService {
             DiscussionRepository discussionRepo,
             UserRepository userRepo,
             CommunitySecurity communitySecurity,
+            @Nullable DiscussionCommentMentionRepository mentionRepo,
             @Nullable NotificationService notificationService) {
         this.commentRepo = commentRepo;
         this.discussionRepo = discussionRepo;
         this.userRepo = userRepo;
         this.communitySecurity = communitySecurity;
+        this.mentionRepo = mentionRepo;
         this.notificationService = notificationService;
     }
 
@@ -68,6 +87,8 @@ public class DiscussionCommentService {
         }
 
         User author = currentUser();
+        List<User> mentionedUsers = resolveAndValidateMentions(request.getMentionedUserIds());
+
         DiscussionComment comment = new DiscussionComment();
         comment.setDiscussion(discussion);
         comment.setUser(author);
@@ -90,18 +111,18 @@ public class DiscussionCommentService {
         }
 
         DiscussionComment saved = commentRepo.save(comment);
+        persistMentions(saved, mentionedUsers);
         syncReplyCount(discussion);
         notifyParticipants(author, discussion, parent, saved);
-        return toResponse(saved);
+        notifyMentionedUsers(author, discussion, saved, mentionedUsers);
+        return toResponse(saved, toMentionResponses(mentionedUsers));
     }
 
     private void notifyParticipants(User author, Discussion discussion, @Nullable DiscussionComment parent, DiscussionComment saved) {
         if (notificationService == null) {
             return;
         }
-        String authorName = (author.getFullName() != null && !author.getFullName().isBlank())
-                ? author.getFullName()
-                : author.getEmail();
+        String authorName = resolveDisplayName(author);
         Long actorId = author.getUserId();
         Long discussionOwnerId = discussion.getUser() != null ? discussion.getUser().getUserId() : null;
         if (discussionOwnerId != null && !discussionOwnerId.equals(actorId)) {
@@ -128,6 +149,38 @@ public class DiscussionCommentService {
         }
     }
 
+    private void notifyMentionedUsers(
+            @Nullable User author,
+            Discussion discussion,
+            DiscussionComment saved,
+            @Nullable List<User> newlyMentionedUsers) {
+        if (notificationService == null || newlyMentionedUsers == null || newlyMentionedUsers.isEmpty()) {
+            return;
+        }
+        String authorName = resolveDisplayName(author);
+        Long actorId = author != null ? author.getUserId() : null;
+        Set<Long> notifiedUserIds = new HashSet<>();
+
+        for (User target : newlyMentionedUsers) {
+            if (target == null || target.getUserId() == null) {
+                continue;
+            }
+            if (target.getUserId().equals(actorId)) {
+                continue;
+            }
+            if (!notifiedUserIds.add(target.getUserId())) {
+                continue;
+            }
+            notificationService.notifyUserSafe(
+                    target.getUserId(),
+                    authorName + " mentioned you in a comment on \"" + discussion.getTitle() + "\"",
+                    "COMMENT_MENTION",
+                    "DISCUSSION_COMMENT",
+                    saved.getCommentId(),
+                    "You were mentioned in a comment");
+        }
+    }
+
     @Transactional(readOnly = true)
     public List<DiscussionCommentResponse> getComments(Long discussionId, boolean threaded) {
         Discussion discussion = findVisibleDiscussion(discussionId);
@@ -140,10 +193,15 @@ public class DiscussionCommentService {
                 ? commentRepo.findByDiscussion_IdOrderByCreatedAtAsc(discussionId)
                 : commentRepo.findByDiscussion_IdAndIsHiddenFalseOrderByCreatedAtAsc(discussionId);
 
+        Map<Long, List<MentionResponse>> mentionsByComment = loadMentionsByCommentIds(
+                entities.stream().map(DiscussionComment::getCommentId).toList());
+
         if (!threaded) {
-            return entities.stream().map(this::toResponse).toList();
+            return entities.stream()
+                    .map(c -> toResponse(c, mentionsByComment.getOrDefault(c.getCommentId(), List.of())))
+                    .toList();
         }
-        return buildThreadTree(entities);
+        return buildThreadTree(entities, mentionsByComment);
     }
 
     @Transactional(readOnly = true)
@@ -157,11 +215,14 @@ public class DiscussionCommentService {
 
         List<DiscussionComment> allVisible = commentRepo
                 .findByDiscussion_IdAndIsHiddenFalseOrderByCreatedAtAsc(discussionId);
-        Map<Long, List<DiscussionCommentResponse>> childrenByParent = new HashMap<>();
+        Map<Long, List<MentionResponse>> mentionsByComment = loadMentionsByCommentIds(
+                allVisible.stream().map(DiscussionComment::getCommentId).toList());
         Map<Long, DiscussionCommentResponse> byId = new LinkedHashMap<>();
 
         for (DiscussionComment entity : allVisible) {
-            byId.put(entity.getCommentId(), toResponse(entity));
+            byId.put(
+                    entity.getCommentId(),
+                    toResponse(entity, mentionsByComment.getOrDefault(entity.getCommentId(), List.of())));
         }
         for (DiscussionComment entity : allVisible) {
             if (entity.getParentComment() != null) {
@@ -171,12 +232,13 @@ public class DiscussionCommentService {
                 if (parent != null) {
                     parent.getReplies().add(child);
                 }
-                childrenByParent.computeIfAbsent(parentId, k -> new ArrayList<>()).add(child);
             }
         }
 
         List<DiscussionCommentResponse> content = roots.getContent().stream()
-                .map(r -> byId.getOrDefault(r.getCommentId(), toResponse(r)))
+                .map(r -> byId.getOrDefault(
+                        r.getCommentId(),
+                        toResponse(r, mentionsByComment.getOrDefault(r.getCommentId(), List.of()))))
                 .toList();
         return new PageImpl<>(content, pageable, roots.getTotalElements());
     }
@@ -184,7 +246,7 @@ public class DiscussionCommentService {
     @Transactional
     public DiscussionCommentResponse updateComment(
             Long discussionId, Long commentId, UpdateDiscussionCommentRequest request) {
-        Discussion discussion = findDiscussionOrThrow(discussionId);
+        Discussion discussion = findVisibleDiscussion(discussionId);
         communitySecurity.requireCommunityMemberAccess(discussion.getCommunity());
 
         DiscussionComment comment = findCommentForDiscussion(discussionId, commentId);
@@ -198,6 +260,13 @@ public class DiscussionCommentService {
         if (discussion.isLocked()) {
             throw new IllegalStateException("Discussion is locked; replies cannot be edited");
         }
+        if (comment.isHidden()) {
+            throw new IllegalStateException("Hidden comments cannot be edited");
+        }
+
+        List<User> requestedMentions = request.getMentionedUserIds() != null
+                ? resolveAndValidateMentions(request.getMentionedUserIds())
+                : null;
 
         comment.setCommentText(request.getCommentText().trim());
         if (request.getSuggestion() != null) {
@@ -207,7 +276,19 @@ public class DiscussionCommentService {
             comment.setExpertAdvice(request.getExpertAdvice());
         }
         comment.setUpdatedAt(LocalDateTime.now());
-        return toResponse(commentRepo.save(comment));
+
+        DiscussionComment saved = commentRepo.save(comment);
+        List<MentionResponse> responseMentions;
+
+        if (requestedMentions != null) {
+            List<User> newlyAdded = syncMentionsForUpdate(saved, requestedMentions);
+            notifyMentionedUsers(saved.getUser(), discussion, saved, newlyAdded);
+            responseMentions = toMentionResponses(requestedMentions);
+        } else {
+            responseMentions = loadMentionsForSingleComment(saved.getCommentId());
+        }
+
+        return toResponse(saved, responseMentions);
     }
 
     @Transactional
@@ -227,6 +308,10 @@ public class DiscussionCommentService {
             throw new IllegalStateException("Locked discussion replies can only be deleted by a moderator or administrator");
         }
 
+        if (mentionRepo != null) {
+            mentionRepo.deleteByComment_CommentId(commentId);
+            mentionRepo.flush();
+        }
         commentRepo.delete(comment);
         commentRepo.flush();
         syncReplyCount(discussion);
@@ -260,7 +345,7 @@ public class DiscussionCommentService {
                     saved.getCommentId(),
                     "Comment Highlighted as Expert Advice");
         }
-        return toResponse(saved);
+        return toResponse(saved, loadMentionsForSingleComment(saved.getCommentId()));
     }
 
     @Transactional
@@ -284,10 +369,14 @@ public class DiscussionCommentService {
                     saved.getCommentId(),
                     "Comment Tagged as Expert Advice");
         }
-        return toResponse(saved);
+        return toResponse(saved, loadMentionsForSingleComment(saved.getCommentId()));
     }
 
     public DiscussionCommentResponse toResponse(DiscussionComment c) {
+        return toResponse(c, List.of());
+    }
+
+    public DiscussionCommentResponse toResponse(DiscussionComment c, List<MentionResponse> mentions) {
         return new DiscussionCommentResponse(
                 c.getCommentId(),
                 c.getDiscussion().getId(),
@@ -302,15 +391,166 @@ public class DiscussionCommentService {
                 c.getHighlightedBy() != null ? c.getHighlightedBy().getEmail() : null,
                 c.isHidden(),
                 c.getCreatedAt(),
-                c.getUpdatedAt());
+                c.getUpdatedAt(),
+                mentions);
     }
 
-    private List<DiscussionCommentResponse> buildThreadTree(List<DiscussionComment> entities) {
+    private List<User> resolveAndValidateMentions(@Nullable List<Long> rawIds) {
+        if (rawIds == null || rawIds.isEmpty()) {
+            return List.of();
+        }
+
+        Set<Long> uniqueIds = new LinkedHashSet<>();
+        for (Long id : rawIds) {
+            if (id == null || id <= 0) {
+                throw new IllegalArgumentException("Invalid mentioned user ID");
+            }
+            uniqueIds.add(id);
+        }
+
+        if (uniqueIds.size() > MAX_MENTIONS_PER_COMMENT) {
+            throw new IllegalArgumentException(
+                    "At most " + MAX_MENTIONS_PER_COMMENT + " users can be mentioned in a comment");
+        }
+
+        List<User> foundUsers = userRepo.findAllById(uniqueIds);
+        Map<Long, User> byId = new HashMap<>();
+        for (User u : foundUsers) {
+            if (u != null && u.getUserId() != null) {
+                byId.put(u.getUserId(), u);
+            }
+        }
+
+        if (byId.size() != uniqueIds.size()) {
+            throw new IllegalArgumentException("One or more mentioned users do not exist");
+        }
+
+        List<User> ordered = new ArrayList<>(uniqueIds.size());
+        for (Long id : uniqueIds) {
+            ordered.add(byId.get(id));
+        }
+        return ordered;
+    }
+
+    private void persistMentions(DiscussionComment comment, List<User> mentionedUsers) {
+        if (mentionRepo == null || mentionedUsers == null || mentionedUsers.isEmpty()) {
+            return;
+        }
+        List<DiscussionCommentMention> entities = new ArrayList<>(mentionedUsers.size());
+        for (User user : mentionedUsers) {
+            DiscussionCommentMention mention = new DiscussionCommentMention();
+            mention.setComment(comment);
+            mention.setMentionedUser(user);
+            mention.setCreatedAt(LocalDateTime.now());
+            entities.add(mention);
+        }
+        mentionRepo.saveAll(entities);
+    }
+
+    private List<User> syncMentionsForUpdate(DiscussionComment comment, List<User> requestedUsers) {
+        if (mentionRepo == null) {
+            return List.of();
+        }
+
+        Long commentId = comment.getCommentId();
+        List<DiscussionCommentMention> existing = mentionRepo.findByComment_CommentIdOrderByMentionIdAsc(commentId);
+
+        Set<Long> existingUserIds = new LinkedHashSet<>();
+        for (DiscussionCommentMention row : existing) {
+            if (row.getMentionedUser() != null && row.getMentionedUser().getUserId() != null) {
+                existingUserIds.add(row.getMentionedUser().getUserId());
+            }
+        }
+
+        Set<Long> requestedUserIds = new LinkedHashSet<>();
+        List<User> newlyAddedUsers = new ArrayList<>();
+        for (User user : requestedUsers) {
+            Long uid = user.getUserId();
+            requestedUserIds.add(uid);
+            if (!existingUserIds.contains(uid)) {
+                newlyAddedUsers.add(user);
+            }
+        }
+
+        Set<Long> toRemoveIds = new LinkedHashSet<>(existingUserIds);
+        toRemoveIds.removeAll(requestedUserIds);
+
+        if (!toRemoveIds.isEmpty()) {
+            mentionRepo.deleteByComment_CommentIdAndMentionedUser_UserIdIn(commentId, toRemoveIds);
+            mentionRepo.flush();
+            if (comment.getMentions() != null && !comment.getMentions().isEmpty()) {
+                comment.getMentions().removeIf(m ->
+                        m.getMentionedUser() != null && toRemoveIds.contains(m.getMentionedUser().getUserId()));
+            }
+        }
+
+        if (!newlyAddedUsers.isEmpty()) {
+            persistMentions(comment, newlyAddedUsers);
+        }
+
+        return newlyAddedUsers;
+    }
+
+    private Map<Long, List<MentionResponse>> loadMentionsByCommentIds(Collection<Long> commentIds) {
+        if (mentionRepo == null || commentIds == null || commentIds.isEmpty()) {
+            return Collections.emptyMap();
+        }
+        List<DiscussionCommentMention> rows = mentionRepo.findWithUserByCommentIds(commentIds);
+        Map<Long, List<MentionResponse>> grouped = new HashMap<>();
+        for (DiscussionCommentMention row : rows) {
+            if (row.getComment() != null && row.getMentionedUser() != null) {
+                grouped.computeIfAbsent(row.getComment().getCommentId(), k -> new ArrayList<>())
+                        .add(toMentionResponse(row.getMentionedUser()));
+            }
+        }
+        return grouped;
+    }
+
+    private List<MentionResponse> loadMentionsForSingleComment(Long commentId) {
+        if (mentionRepo == null || commentId == null) {
+            return List.of();
+        }
+        return mentionRepo.findWithUserByCommentIds(List.of(commentId)).stream()
+                .map(DiscussionCommentMention::getMentionedUser)
+                .filter(Objects::nonNull)
+                .map(this::toMentionResponse)
+                .toList();
+    }
+
+    private List<MentionResponse> toMentionResponses(List<User> users) {
+        if (users == null || users.isEmpty()) {
+            return List.of();
+        }
+        return users.stream().map(this::toMentionResponse).toList();
+    }
+
+    private MentionResponse toMentionResponse(User user) {
+        String role = (user.getRole() != null && user.getRole().getRoleName() != null)
+                ? user.getRole().getRoleName()
+                : "USER";
+        return new MentionResponse(user.getUserId(), user.getFullName(), role);
+    }
+
+    private String resolveDisplayName(@Nullable User user) {
+        if (user == null) {
+            return "Someone";
+        }
+        if (user.getFullName() != null && !user.getFullName().isBlank()) {
+            return user.getFullName();
+        }
+        return user.getEmail() != null ? user.getEmail() : "Someone";
+    }
+
+    private List<DiscussionCommentResponse> buildThreadTree(
+            List<DiscussionComment> entities,
+            Map<Long, List<MentionResponse>> mentionsByComment) {
         Map<Long, DiscussionCommentResponse> byId = new LinkedHashMap<>();
         List<DiscussionCommentResponse> roots = new ArrayList<>();
 
         for (DiscussionComment entity : entities) {
-            byId.put(entity.getCommentId(), toResponse(entity));
+            byId.put(
+                    entity.getCommentId(),
+                    toResponse(entity, mentionsByComment.getOrDefault(entity.getCommentId(), List.of())));
         }
         for (DiscussionComment entity : entities) {
             DiscussionCommentResponse node = byId.get(entity.getCommentId());

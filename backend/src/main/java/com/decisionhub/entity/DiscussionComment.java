@@ -2,6 +2,8 @@ package com.decisionhub.entity;
 
 import jakarta.persistence.*;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
 
 @Entity
 @Table(name = "discussion_comments")
@@ -49,6 +51,9 @@ public class DiscussionComment {
     @Column(name = "updated_at")
     private LocalDateTime updatedAt;
 
+    @OneToMany(mappedBy = "comment", cascade = CascadeType.REMOVE, orphanRemoval = true)
+    private List<DiscussionCommentMention> mentions = new ArrayList<>();
+
     @PrePersist
     void prePersist() {
         if (createdAt == null) createdAt = LocalDateTime.now();
@@ -89,4 +94,7 @@ public class DiscussionComment {
 
     public LocalDateTime getUpdatedAt() { return updatedAt; }
     public void setUpdatedAt(LocalDateTime updatedAt) { this.updatedAt = updatedAt; }
+
+    public List<DiscussionCommentMention> getMentions() { return mentions; }
+    public void setMentions(List<DiscussionCommentMention> mentions) { this.mentions = mentions; }
 }

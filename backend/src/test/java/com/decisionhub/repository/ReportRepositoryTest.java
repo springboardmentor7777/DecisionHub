@@ -168,4 +168,94 @@ class ReportRepositoryTest {
         assertEquals("Middle reason",  result.get(1).getReason());
         assertEquals("Oldest reason",  result.get(2).getReason());
     }
+
+    @Test
+    @DisplayName("existsByReportedBy_UserIdAndTargetTypeAndTargetId() detects duplicate user target reports")
+    void existsByReportedByUserIdAndTargetTypeAndTargetId_checksUserAndTarget() {
+        reportRepository.saveAndFlush(buildReport("DISCUSSION", 42L, "Off-topic"));
+
+        assertTrue(reportRepository.existsByReportedBy_UserIdAndTargetTypeAndTargetId(
+                reporter.getUserId(), "DISCUSSION", 42L));
+        assertFalse(reportRepository.existsByReportedBy_UserIdAndTargetTypeAndTargetId(
+                reporter.getUserId() + 1L, "DISCUSSION", 42L));
+        assertFalse(reportRepository.existsByReportedBy_UserIdAndTargetTypeAndTargetId(
+                reporter.getUserId(), "DECISION", 42L));
+        assertFalse(reportRepository.existsByReportedBy_UserIdAndTargetTypeAndTargetId(
+                reporter.getUserId(), "DISCUSSION", 43L));
+    }
+
+    @Test
+    @DisplayName("findReportedTargetIds() returns distinct target IDs for the given user and targetType")
+    void findReportedTargetIds_returnsDistinctIdsForUserAndType() {
+        Role userRole = roleRepository.findAll().get(0);
+        User otherUser = new User();
+        otherUser.setFullName("Bob Other");
+        otherUser.setEmail("bob.other@decisionhub.com");
+        otherUser.setPasswordHash("hash");
+        otherUser.setRole(userRole);
+        otherUser.setCreatedAt(LocalDateTime.now());
+        otherUser = userRepository.save(otherUser);
+
+        reportRepository.save(buildReport("DISCUSSION", 2L, "First flag"));
+        reportRepository.save(buildReport("DISCUSSION", 2L, "Legacy duplicate row"));
+        reportRepository.save(buildReport("DECISION", 9L, "Decision flag"));
+
+        Report otherReport = new Report();
+        otherReport.setReportedBy(otherUser);
+        otherReport.setTargetType("DISCUSSION");
+        otherReport.setTargetId(1L);
+        otherReport.setReason("Other user's flag");
+        otherReport.setStatus("PENDING");
+        otherReport.setCreatedAt(LocalDateTime.now());
+        reportRepository.save(otherReport);
+        reportRepository.flush();
+
+        List<Long> myDiscussionIds = reportRepository.findReportedTargetIds(
+                reporter.getUserId(), "DISCUSSION");
+
+        assertEquals(List.of(2L), myDiscussionIds);
+    }
+
+    @Test
+    @DisplayName("findByReportedBy_UserIdOrderByCreatedAtDesc() returns only that user's reports newest-first")
+    void findByReportedByUserIdOrderByCreatedAtDesc_isolatesUserAndOrders() {
+        Role userRole = roleRepository.findAll().get(0);
+        User otherUser = new User();
+        otherUser.setFullName("Bob Other");
+        otherUser.setEmail("bob.other@decisionhub.com");
+        otherUser.setPasswordHash("hash");
+        otherUser.setRole(userRole);
+        otherUser.setCreatedAt(LocalDateTime.now());
+        otherUser = userRepository.save(otherUser);
+
+        Report mineOlder = buildReport("DISCUSSION_COMMENT", 6L, "Older reason");
+        mineOlder.setCreatedAt(LocalDateTime.of(2026, 12, 15, 10, 0));
+        reportRepository.save(mineOlder);
+
+        Report mineNewer = buildReport("DISCUSSION_COMMENT", 9L, "Newer reason");
+        mineNewer.setStatus("RESOLVED");
+        mineNewer.setResolutionNote("Comment hidden");
+        mineNewer.setReviewedBy(otherUser);
+        mineNewer.setReviewedAt(LocalDateTime.of(2026, 12, 15, 12, 0));
+        mineNewer.setCreatedAt(LocalDateTime.of(2026, 12, 15, 11, 0));
+        reportRepository.save(mineNewer);
+
+        Report others = new Report();
+        others.setReportedBy(otherUser);
+        others.setTargetType("DISCUSSION");
+        others.setTargetId(1L);
+        others.setReason("Someone else's report");
+        others.setStatus("PENDING");
+        others.setCreatedAt(LocalDateTime.of(2026, 12, 15, 13, 0));
+        reportRepository.save(others);
+        reportRepository.flush();
+
+        List<Report> mine = reportRepository.findByReportedBy_UserIdOrderByCreatedAtDesc(reporter.getUserId());
+
+        assertEquals(2, mine.size());
+        assertEquals(9L, mine.get(0).getTargetId());
+        assertEquals("RESOLVED", mine.get(0).getStatus());
+        assertEquals("Comment hidden", mine.get(0).getResolutionNote());
+        assertEquals(6L, mine.get(1).getTargetId());
+    }
 }

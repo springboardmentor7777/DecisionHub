@@ -1,13 +1,18 @@
 package com.decisionhub.service;
 
 import com.decisionhub.dto.AdminUserResponse;
+import com.decisionhub.dto.MentionResponse;
 import com.decisionhub.dto.RegisterRequest;
 import com.decisionhub.dto.UserResponse;
+import com.decisionhub.entity.Community;
+import com.decisionhub.entity.Discussion;
 import com.decisionhub.entity.Role;
 import com.decisionhub.entity.User;
 import com.decisionhub.exception.EmailAlreadyExistsException;
+import com.decisionhub.repository.DiscussionRepository;
 import com.decisionhub.repository.RoleRepository;
 import com.decisionhub.repository.UserRepository;
+import com.decisionhub.security.CommunitySecurity;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -17,6 +22,8 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 import java.time.LocalDateTime;
@@ -49,6 +56,8 @@ class UserServiceTest {
     @Mock private UserRepository  userRepository;
     @Mock private RoleRepository  roleRepository;
     @Mock private PasswordEncoder passwordEncoder;
+    @Mock private DiscussionRepository discussionRepository;
+    @Mock private CommunitySecurity communitySecurity;
 
     @InjectMocks
     private UserService userService;
@@ -204,5 +213,30 @@ class UserServiceTest {
         assertEquals(EMAIL, dto.getEmail());
         assertEquals("USER", dto.getRole());
         assertEquals(LocalDateTime.of(2025, 1, 1, 12, 0), dto.getCreatedAt());
+    }
+
+    @Test
+    @DisplayName("searchUsersForMentions() returns matching registered users without community filter while preserving discussion access check")
+    void searchUsersForMentions_returnsRegisteredUsersAndEnforcesDiscussionAccess() {
+        assertThrows(IllegalArgumentException.class, () -> userService.searchUsersForMentions("  ", null));
+
+        Community comm = new Community();
+        comm.setCommunityId(7L);
+        comm.setCreatedBy(savedUser);
+        Discussion disc = new Discussion();
+        disc.setCommunity(comm);
+
+        when(discussionRepository.findById(5L)).thenReturn(Optional.of(disc));
+        when(userRepository.searchUsersForMention("alice", PageRequest.of(0, 10)))
+                .thenReturn(java.util.List.of(new MentionResponse(1L, FULL_NAME, "USER")));
+
+        java.util.List<MentionResponse> found = userService.searchUsersForMentions(" alice ", 5L);
+
+        assertEquals(1, found.size());
+        verify(communitySecurity).requireCommunityMemberAccess(comm);
+        verify(userRepository, never()).searchCommunityUsersForMention(any(), any(), any(), any());
+
+        doThrow(new AccessDeniedException("Forbidden")).when(communitySecurity).requireCommunityMemberAccess(comm);
+        assertThrows(AccessDeniedException.class, () -> userService.searchUsersForMentions("alice", 5L));
     }
 }

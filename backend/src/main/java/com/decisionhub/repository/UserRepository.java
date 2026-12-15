@@ -1,6 +1,8 @@
 package com.decisionhub.repository;
 
+import com.decisionhub.dto.MentionResponse;
 import com.decisionhub.entity.User;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -38,4 +40,30 @@ public interface UserRepository extends JpaRepository<User, Long> {
     long countActiveUsersBetween(
             @Param("start") LocalDateTime start,
             @Param("end") LocalDateTime end);
+
+    @Query("SELECT new com.decisionhub.dto.MentionResponse(" +
+           "u.userId, u.fullName, COALESCE(r.roleName, 'USER')) " +
+           "FROM User u LEFT JOIN u.role r " +
+           "WHERE LOCATE(LOWER(:query), LOWER(u.fullName)) > 0 " +
+           "ORDER BY LOWER(u.fullName) ASC, u.userId ASC")
+    List<MentionResponse> searchUsersForMention(
+            @Param("query") String query,
+            Pageable pageable);
+
+    @Query("SELECT new com.decisionhub.dto.MentionResponse(" +
+           "u.userId, u.fullName, COALESCE(r.roleName, 'USER')) " +
+           "FROM User u LEFT JOIN u.role r " +
+           "WHERE LOCATE(LOWER(:query), LOWER(u.fullName)) > 0 " +
+           "AND (UPPER(COALESCE(r.roleName, '')) = 'ADMIN' " +
+           "     OR u.userId = :creatorId " +
+           "     OR EXISTS (SELECT 1 FROM CommunityMember cm " +
+           "                WHERE cm.community.communityId = :communityId " +
+           "                  AND cm.user.userId = u.userId " +
+           "                  AND cm.status = com.decisionhub.entity.MembershipStatus.APPROVED)) " +
+           "ORDER BY LOWER(u.fullName) ASC, u.userId ASC")
+    List<MentionResponse> searchCommunityUsersForMention(
+            @Param("communityId") Long communityId,
+            @Param("creatorId") Long creatorId,
+            @Param("query") String query,
+            Pageable pageable);
 }

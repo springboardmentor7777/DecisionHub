@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Plus, CheckCircle2, Clock, RefreshCw, Star, MessageSquare, Flag } from "lucide-react";
 import { commentApi, decisionApi, optionApi, reportApi, voteApi } from "../../api/domain";
+import { buildReportedIdSet } from "../../utils/moderation";
 
 const POLL_LABELS = {
     SINGLE_CHOICE: "Single Choice",
@@ -86,7 +87,7 @@ function RatingResults({ results }) {
     );
 }
 
-function DecisionInteractions({ decisionId }) {
+function DecisionInteractions({ decisionId, alreadyFlagged = false, onFlagged }) {
     const [commentsOpen, setCommentsOpen] = useState(false);
     const [comments, setComments] = useState([]);
     const [commentsLoading, setCommentsLoading] = useState(false);
@@ -136,15 +137,20 @@ function DecisionInteractions({ decisionId }) {
 
     const handleReport = async (e) => {
         e.preventDefault();
-        if (!reportReason.trim() || reporting) return;
+        if (!reportReason.trim() || reporting || alreadyFlagged) return;
         setReporting(true);
         setReportMsg("");
         try {
             await reportApi.create("DECISION", decisionId, reportReason.trim());
             setReportReason("");
             setReportOpen(false);
-            setReportMsg("Report submitted for admin review.");
+            onFlagged?.(decisionId);
+            setReportMsg("Report submitted for moderation review.");
         } catch (err) {
+            if (err.response?.status === 409) {
+                onFlagged?.(decisionId);
+                setReportOpen(false);
+            }
             setReportMsg(getErrorMessage(err));
         } finally {
             setReporting(false);
@@ -165,14 +171,21 @@ function DecisionInteractions({ decisionId }) {
 
                 <button
                     type="button"
+                    disabled={alreadyFlagged}
                     onClick={() => {
+                        if (alreadyFlagged) return;
                         setReportOpen((s) => !s);
                         setReportMsg("");
                     }}
-                    className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-semibold text-plum/45 transition hover:bg-burgundy/8 hover:text-burgundy"
+                    title={alreadyFlagged ? "Already reported" : "Report poll"}
+                    className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-semibold transition ${
+                        alreadyFlagged
+                            ? "cursor-default text-burgundy"
+                            : "text-plum/45 hover:bg-burgundy/8 hover:text-burgundy"
+                    }`}
                 >
                     <Flag className="h-3.5 w-3.5" />
-                    Report
+                    {alreadyFlagged ? "Reported" : "Report"}
                 </button>
             </div>
 
@@ -267,6 +280,8 @@ function PollCard({
     voted,
     submitting,
     results,
+    alreadyFlagged = false,
+    onFlagged,
 }) {
     const totalVotes = poll.options.reduce(
         (sum, option) => sum + Number(option.voteCount || 0),
@@ -475,7 +490,11 @@ function PollCard({
                 {totalVotes} option vote{totalVotes !== 1 ? "s" : ""} total
             </p>
 
-            <DecisionInteractions decisionId={poll.decisionId} />
+            <DecisionInteractions
+                decisionId={poll.decisionId}
+                alreadyFlagged={alreadyFlagged}
+                onFlagged={onFlagged}
+            />
         </div>
     );
 }
@@ -483,6 +502,7 @@ function PollCard({
 export default function MyVotes() {
     const [polls, setPolls] = useState([]);
     const [votedPolls, setVotedPolls] = useState([]);
+    const [reportedDecisionIds, setReportedDecisionIds] = useState(new Set());
     const [selectedOptions, setSelectedOptions] = useState({});
     const [ratings, setRatings] = useState({});
     const [loading, setLoading] = useState(true);
@@ -497,7 +517,11 @@ export default function MyVotes() {
         setError("");
 
         try {
-            const response = await decisionApi.getAll();
+            const [response, repRes] = await Promise.all([
+                decisionApi.getAll(),
+                reportApi.getMyTargets("DECISION").catch(() => ({ data: [] })),
+            ]);
+            setReportedDecisionIds(buildReportedIdSet(repRes.data));
             const decisions = Array.isArray(response.data)
                 ? response.data
                 : [];
@@ -698,6 +722,10 @@ export default function MyVotes() {
                                         voted={votedPolls.includes(poll.decisionId)}
                                         submitting={submitting}
                                         results={ratingResults[poll.decisionId]}
+                                        alreadyFlagged={reportedDecisionIds.has(Number(poll.decisionId))}
+                                        onFlagged={(decisionId) =>
+                                            setReportedDecisionIds((prev) => new Set([...prev, Number(decisionId)]))
+                                        }
                                     />
                                 ))}
                             </div>
@@ -723,6 +751,10 @@ export default function MyVotes() {
                                         voted={votedPolls.includes(poll.decisionId)}
                                         submitting={submitting}
                                         results={ratingResults[poll.decisionId]}
+                                        alreadyFlagged={reportedDecisionIds.has(Number(poll.decisionId))}
+                                        onFlagged={(decisionId) =>
+                                            setReportedDecisionIds((prev) => new Set([...prev, Number(decisionId)]))
+                                        }
                                     />
                                 ))}
                             </div>

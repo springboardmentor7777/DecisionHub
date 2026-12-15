@@ -1,15 +1,16 @@
 import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import { Plus, Clock, Search, Flag, Pencil, Trash2 } from "lucide-react";
-import { decisionApi, optionApi } from "../../api/domain";
+import { decisionApi, optionApi, reportApi } from "../../api/domain";
 import ReportModal from "../../components/ReportModal";
+import { buildReportedIdSet } from "../../utils/moderation";
 
 const STATUS_STYLES = {
     active: "bg-sunset/10 text-sunset",
     closed: "bg-plum/10 text-plum/50",
 };
 
-function BoardCard({ board, onDelete }) {
+function BoardCard({ board, onDelete, alreadyFlagged = false, onFlagged }) {
     const {
         id,
         title,
@@ -22,7 +23,6 @@ function BoardCard({ board, onDelete }) {
         visibility = "public",
     } = board;
 
-    const [flagged, setFlagged] = useState(false);
     const [showModal, setShowModal] = useState(false);
 
     const handleDelete = () => {
@@ -43,7 +43,7 @@ function BoardCard({ board, onDelete }) {
                 targetType="DECISION"
                 targetId={id}
                 targetLabel={`Board: ${title}`}
-                onSubmitted={() => setFlagged(true)}
+                onSubmitted={() => onFlagged?.(id)}
             />
 
             <div className="flex items-start justify-between gap-3">
@@ -70,15 +70,17 @@ function BoardCard({ board, onDelete }) {
 
                     <button
                         type="button"
-                        onClick={() => !flagged && setShowModal(true)}
-                        title={flagged ? "Already flagged" : "Flag this board"}
-                        className={`rounded-lg p-1.5 transition ${
-                            flagged
+                        disabled={alreadyFlagged}
+                        onClick={() => !alreadyFlagged && setShowModal(true)}
+                        title={alreadyFlagged ? "Already reported" : "Flag this board"}
+                        className={`inline-flex items-center gap-1 rounded-lg p-1.5 text-[11px] font-semibold transition ${
+                            alreadyFlagged
                                 ? "cursor-default text-burgundy"
-                                : "text-plum/20 hover:bg-burgundy/8 hover:text-burgundy"
+                                : "text-plum/30 hover:bg-burgundy/8 hover:text-burgundy"
                         }`}
                     >
                         <Flag className="h-3.5 w-3.5" />
+                        {alreadyFlagged && <span>Reported</span>}
                     </button>
                 </div>
             </div>
@@ -180,6 +182,7 @@ async function fetchBoardsData() {
 
 export default function AllBoards() {
     const [boards, setBoards] = useState([]);
+    const [reportedIds, setReportedIds] = useState(new Set());
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
     const [search, setSearch] = useState("");
@@ -189,8 +192,12 @@ export default function AllBoards() {
         try {
             setLoading(true);
             setError("");
-            const boardsWithOptions = await fetchBoardsData();
+            const [boardsWithOptions, repRes] = await Promise.all([
+                fetchBoardsData(),
+                reportApi.getMyTargets("DECISION").catch(() => ({ data: [] })),
+            ]);
             setBoards(boardsWithOptions);
+            setReportedIds(buildReportedIdSet(repRes.data));
         } catch (err) {
             console.error("Failed to load boards:", err);
             setError(
@@ -205,10 +212,14 @@ export default function AllBoards() {
     useEffect(() => {
         let cancelled = false;
 
-        fetchBoardsData()
-            .then((boardsWithOptions) => {
+        Promise.all([
+            fetchBoardsData(),
+            reportApi.getMyTargets("DECISION").catch(() => ({ data: [] })),
+        ])
+            .then(([boardsWithOptions, repRes]) => {
                 if (!cancelled) {
                     setBoards(boardsWithOptions);
+                    setReportedIds(buildReportedIdSet(repRes.data));
                     setError("");
                 }
             })
@@ -371,6 +382,10 @@ export default function AllBoards() {
                                     key={board.id}
                                     board={board}
                                     onDelete={deleteBoard}
+                                    alreadyFlagged={reportedIds.has(Number(board.id))}
+                                    onFlagged={(boardId) =>
+                                        setReportedIds((prev) => new Set([...prev, Number(boardId)]))
+                                    }
                                 />
                             ))}
                         </div>

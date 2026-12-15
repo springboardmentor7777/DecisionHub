@@ -40,6 +40,23 @@ public class ReportController {
         return ResponseEntity.status(HttpStatus.CREATED).body(toResponse(report));
     }
 
+    // GET /api/reports/my?targetType=DISCUSSION — current user's reported target IDs
+    @GetMapping("/api/reports/my")
+    public ResponseEntity<List<Long>> getMyReportedTargetIds(
+            @RequestParam(defaultValue = "DISCUSSION") String targetType) {
+        return ResponseEntity.ok(reportService.getMyReportedTargetIds(targetType));
+    }
+
+    // GET /api/reports/my/details — current user's submitted reports with status and resolution details
+    @GetMapping("/api/reports/my/details")
+    public ResponseEntity<List<ReportResponse>> getMyReportDetails() {
+        List<ReportResponse> list = reportService.getMyReports()
+                .stream()
+                .map(this::toResponse)
+                .collect(Collectors.toList());
+        return ResponseEntity.ok(list);
+    }
+
     // GET /api/admin/reports — ADMIN only
     @GetMapping("/api/admin/reports")
     @PreAuthorize("hasRole('ADMIN')")

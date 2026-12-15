@@ -2,6 +2,7 @@ package com.decisionhub.controller;
 
 import com.decisionhub.config.PasswordConfig;
 import com.decisionhub.config.SecurityConfig;
+import com.decisionhub.dto.MentionResponse;
 import com.decisionhub.dto.UpdateUserRequest;
 import com.decisionhub.dto.UserResponse;
 import com.decisionhub.service.JwtService;
@@ -14,12 +15,14 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.when;
@@ -108,6 +111,43 @@ class UserControllerTest {
                         .with(user("alice@decisionhub.com").roles("USER"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(req)))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @DisplayName("GET /api/users/search → 200 public mention fields only, 400 blank query, 401 unauth, 403 unauthorized community")
+    void searchUsers_securityAndValidation() throws Exception {
+        when(userService.searchUsersForMentions("priya", 10L))
+                .thenReturn(List.of(new MentionResponse(2L, "Priya Sharma", "ADMIN")));
+
+        mockMvc.perform(get("/api/users/search")
+                        .param("q", "priya")
+                        .param("discussionId", "10")
+                        .with(user("alice@decisionhub.com").roles("USER")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].userId").value(2))
+                .andExpect(jsonPath("$[0].fullName").value("Priya Sharma"))
+                .andExpect(jsonPath("$[0].role").value("ADMIN"))
+                .andExpect(jsonPath("$[0].email").doesNotExist())
+                .andExpect(jsonPath("$[0].passwordHash").doesNotExist());
+
+        mockMvc.perform(get("/api/users/search").param("q", "priya"))
+                .andExpect(status().isUnauthorized());
+
+        when(userService.searchUsersForMentions("   ", null))
+                .thenThrow(new IllegalArgumentException("Search query is required"));
+        mockMvc.perform(get("/api/users/search")
+                        .param("q", "   ")
+                        .with(user("alice@decisionhub.com").roles("USER")))
+                .andExpect(status().isBadRequest());
+
+        when(userService.searchUsersForMentions("priya", 99L))
+                .thenThrow(new AccessDeniedException("Approved community membership is required"));
+        mockMvc.perform(get("/api/users/search")
+                        .param("q", "priya")
+                        .param("discussionId", "99")
+                        .with(user("alice@decisionhub.com").roles("USER")))
                 .andExpect(status().isForbidden());
     }
 }

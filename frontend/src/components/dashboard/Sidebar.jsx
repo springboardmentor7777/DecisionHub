@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { NavLink, useNavigate } from "react-router-dom";
 import {
     LayoutDashboard, Vote, GitCompare, MessageSquare, ClipboardList,
@@ -5,6 +6,14 @@ import {
     BarChart3, FileWarning,
 } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
+import { communityApi } from "../../api/domain";
+import { resolveModeratedCommunityIds } from "../../utils/moderation";
+
+const COMMUNITY_MOD_ITEMS = [
+    { icon: FileWarning, label: "Flagged Content", to: "/dashboard/moderator/flagged" },
+    { icon: MessageSquare, label: "Mod Discussions", to: "/dashboard/moderator/discussions" },
+    { icon: BarChart3, label: "Mod Analytics", to: "/dashboard/moderator/analytics" },
+];
 
 const NAV_BY_ROLE = {
 
@@ -22,23 +31,45 @@ const NAV_BY_ROLE = {
         { icon: Users, label: "Users", to: "/dashboard/admin/users" },
         { icon: BarChart3, label: "Analytics", to: "/dashboard/admin/analytics" },
         { icon: Flag, label: "Reports", to: "/dashboard/admin/reports" },
+        { icon: MessageSquare, label: "Discuss", to: "/dashboard/discuss" },
+        { icon: Users, label: "Communities", to: "/dashboard/communities" },
+        { icon: FileWarning, label: "Moderated Disc.", to: "/dashboard/moderator/discussions" },
     ],
     moderator: [
         { icon: LayoutDashboard, label: "Overview", to: "/dashboard/moderator" },
         { icon: FileWarning, label: "Flagged Content", to: "/dashboard/moderator/flagged" },
-        { icon: MessageSquare, label: "Discussions", to: "/dashboard/moderator/discussions" },
+        { icon: MessageSquare, label: "Mod Discussions", to: "/dashboard/moderator/discussions" },
         { icon: BarChart3, label: "Analytics", to: "/dashboard/moderator/analytics" },
         { icon: ShieldCheck, label: "Decisions", to: "/dashboard/moderator/decisions" },
+        { icon: MessageSquare, label: "Discuss", to: "/dashboard/discuss" },
+        { icon: Users, label: "Communities", to: "/dashboard/communities" },
     ],
 };
 
 export default function Sidebar({ open, onClose }) {
     const { user, logout } = useAuth();
     const navigate = useNavigate();
+    const [hasCommunityModScope, setHasCommunityModScope] = useState(false);
+
+    const role = user?.role ?? "user";
+
+    useEffect(() => {
+        if (!user || role !== "user") {
+            return;
+        }
+        let cancelled = false;
+        resolveModeratedCommunityIds(user, communityApi)
+            .then((ids) => {
+                if (!cancelled) setHasCommunityModScope(ids.size > 0);
+            })
+            .catch(() => {
+                if (!cancelled) setHasCommunityModScope(false);
+            });
+        return () => { cancelled = true; };
+    }, [user, role]);
 
     const handleLogout = () => { logout(); navigate("/login"); };
 
-    const role = user?.role ?? "user";
     const navItems = NAV_BY_ROLE[role] ?? NAV_BY_ROLE.user;
 
     return (
@@ -93,6 +124,32 @@ export default function Sidebar({ open, onClose }) {
                             <ChevronRight className="h-3.5 w-3.5 opacity-0 group-hover:opacity-50 transition-opacity" />
                         </NavLink>
                     ))}
+
+                    {role === "user" && hasCommunityModScope && (
+                        <div className="pt-4">
+                            <p className="mb-2 px-3 text-[10px] font-bold uppercase tracking-widest text-ivory/30">
+                                Community Mod
+                            </p>
+                            {COMMUNITY_MOD_ITEMS.map(({ icon: Icon, label, to }) => (
+                                <NavLink
+                                    key={to}
+                                    to={to}
+                                    onClick={onClose}
+                                    className={({ isActive }) =>
+                                        `group flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-all
+                                        ${isActive
+                                            ? "bg-gradient-to-r from-sunset/90 to-orange/80 text-white shadow-md shadow-sunset/20"
+                                            : "text-ivory/70 hover:bg-white/8 hover:text-white"
+                                        }`
+                                    }
+                                >
+                                    <Icon className="h-4 w-4 shrink-0" />
+                                    <span className="flex-1">{label}</span>
+                                    <ChevronRight className="h-3.5 w-3.5 opacity-0 group-hover:opacity-50 transition-opacity" />
+                                </NavLink>
+                            ))}
+                        </div>
+                    )}
                 </nav>
 
                 <div className="p-4 border-t border-white/10">

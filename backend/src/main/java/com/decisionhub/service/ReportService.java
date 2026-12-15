@@ -68,12 +68,12 @@ public class ReportService {
     @Transactional
     public Report createReport(String targetType, Long targetId, String reason) {
         String normalizedType = normalizeTargetType(targetType);
+        User user = requireCurrentUser();
 
-        String email = SecurityContextHolder.getContext()
-                .getAuthentication().getName();
-
-        User user = userRepository.findByEmail(email)
-                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+        if (reportRepository.existsByReportedBy_UserIdAndTargetTypeAndTargetId(
+                user.getUserId(), normalizedType, targetId)) {
+            throw new IllegalStateException("You have already reported this content");
+        }
 
         Report report = new Report();
         report.setReportedBy(user);
@@ -87,6 +87,29 @@ public class ReportService {
         Report saved = reportRepository.save(report);
         notifyCommunityModerators(saved, user);
         return saved;
+    }
+
+    @Transactional(readOnly = true)
+    public List<Long> getMyReportedTargetIds(String targetType) {
+        String normalizedType = normalizeTargetType(targetType);
+        User user = requireCurrentUser();
+        return reportRepository.findReportedTargetIds(user.getUserId(), normalizedType);
+    }
+
+    @Transactional(readOnly = true)
+    public List<Report> getMyReports() {
+        User user = requireCurrentUser();
+        return reportRepository.findByReportedBy_UserIdOrderByCreatedAtDesc(user.getUserId());
+    }
+
+    private User requireCurrentUser() {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        String email = auth != null ? auth.getName() : null;
+        if (email == null || email.isBlank()) {
+            throw new ResourceNotFoundException("User not found");
+        }
+        return userRepository.findByEmail(email)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
     }
 
     private void notifyCommunityModerators(Report report, User reporter) {

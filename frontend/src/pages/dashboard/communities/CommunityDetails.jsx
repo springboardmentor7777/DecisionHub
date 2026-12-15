@@ -11,15 +11,20 @@ import {
     Clock,
     Crown,
     Flag,
+    MessageSquare,
+    Plus,
+    FileWarning,
 } from "lucide-react";
 
-import { communityApi } from "../../../api/domain";
+import { communityApi, discussionApi, reportApi } from "../../../api/domain";
 import { useAuth } from "../../../context/AuthContext";
 import ReportModal from "../../../components/ReportModal";
+import DiscussionCard from "../../../components/discussions/DiscussionCard.jsx";
 import {
     CommunityAnalyticsPanel,
     DiscussionAnalyticsWidget,
 } from "../../../components/dashboard/AnalyticsWidgets.jsx";
+import { buildReportedIdSet } from "../../../utils/moderation";
 
 export default function CommunityDetails() {
     const { id } = useParams();
@@ -34,6 +39,70 @@ export default function CommunityDetails() {
     const [error, setError] = useState("");
     const [actionMsg, setActionMsg] = useState("");
     const [reportMemberTarget, setReportMemberTarget] = useState(null);
+
+    const [discussions, setDiscussions] = useState([]);
+    const [discussionsLoading, setDiscussionsLoading] = useState(true);
+    const [discussionsAccessDenied, setDiscussionsAccessDenied] = useState(false);
+    const [discussionsError, setDiscussionsError] = useState("");
+    const [reportedDiscussionIds, setReportedDiscussionIds] = useState(new Set());
+    const [reportedCommentIds, setReportedCommentIds] = useState(new Set());
+    const [reportedUserIds, setReportedUserIds] = useState(new Set());
+
+    const fetchCommunityDiscussionsData = useCallback(async () => {
+        try {
+            const [discRes, repDiscRes, repCommentRes, repUserRes] = await Promise.all([
+                discussionApi.getAll({ communityId: Number(id) }),
+                reportApi.getMyTargets("DISCUSSION").catch(() => ({ data: [] })),
+                reportApi.getMyTargets("DISCUSSION_COMMENT").catch(() => ({ data: [] })),
+                reportApi.getMyTargets("USER").catch(() => ({ data: [] })),
+            ]);
+            return {
+                list: Array.isArray(discRes.data) ? discRes.data : [],
+                repDisc: buildReportedIdSet(repDiscRes.data),
+                repComments: buildReportedIdSet(repCommentRes.data),
+                repUsers: buildReportedIdSet(repUserRes.data),
+                denied: false,
+                error: "",
+            };
+        } catch (err) {
+            if (err.response?.status === 403) {
+                return { list: [], denied: true, error: "" };
+            }
+            return {
+                list: null,
+                denied: false,
+                error: err.response?.data?.message || "Unable to load community discussions.",
+            };
+        }
+    }, [id]);
+
+    const loadCommunityDiscussions = useCallback(async () => {
+        setDiscussionsLoading(true);
+        setDiscussionsAccessDenied(false);
+        setDiscussionsError("");
+        const res = await fetchCommunityDiscussionsData();
+        if (res.list !== null) {
+            setDiscussions(res.list);
+            if (res.repDisc) setReportedDiscussionIds(res.repDisc);
+            if (res.repComments) setReportedCommentIds(res.repComments);
+            if (res.repUsers) setReportedUserIds(res.repUsers);
+        }
+        setDiscussionsAccessDenied(res.denied);
+        if (res.error) setDiscussionsError(res.error);
+        setDiscussionsLoading(false);
+    }, [fetchCommunityDiscussionsData]);
+
+    const handleMarkReported = useCallback((targetType, targetId) => {
+        const numericId = Number(targetId);
+        if (!Number.isFinite(numericId)) return;
+        if (targetType === "DISCUSSION") {
+            setReportedDiscussionIds((prev) => new Set([...prev, numericId]));
+        } else if (targetType === "DISCUSSION_COMMENT") {
+            setReportedCommentIds((prev) => new Set([...prev, numericId]));
+        } else if (targetType === "USER") {
+            setReportedUserIds((prev) => new Set([...prev, numericId]));
+        }
+    }, []);
 
     const refreshMembers = useCallback(async () => {
         let membersResponse;
@@ -94,11 +163,23 @@ export default function CommunityDetails() {
         };
 
         fetchCommunity();
+        fetchCommunityDiscussionsData().then((res) => {
+            if (cancelled) return;
+            if (res.list !== null) {
+                setDiscussions(res.list);
+                if (res.repDisc) setReportedDiscussionIds(res.repDisc);
+                if (res.repComments) setReportedCommentIds(res.repComments);
+                if (res.repUsers) setReportedUserIds(res.repUsers);
+            }
+            setDiscussionsAccessDenied(res.denied);
+            setDiscussionsError(res.error || "");
+            setDiscussionsLoading(false);
+        });
 
         return () => {
             cancelled = true;
         };
-    }, [id]);
+    }, [id, fetchCommunityDiscussionsData]);
 
     const userEmail = String(user?.email || "").toLowerCase();
     const isJoined = ["APPROVED", "PENDING"].includes(membershipStatus.status);
@@ -115,6 +196,11 @@ export default function CommunityDetails() {
 
     const canManageRoles = isAdmin || isCreator;
     const canModerateMembers = isAdmin || isCreator || isApprovedModerator;
+    const canParticipateInDiscussions =
+        canModerateMembers || !community?.requiresApproval || membershipStatus.status === "APPROVED";
+    const moderatedCommunityIds = canModerateMembers
+        ? new Set([Number(id)])
+        : new Set();
     const canViewModeratorAnalytics = canModerateMembers;
     const canViewDiscussionAnalytics =
         canViewModeratorAnalytics || !community?.requiresApproval || isJoined;
@@ -267,6 +353,11 @@ export default function CommunityDetails() {
                 targetType="USER"
                 targetId={reportMemberTarget?.userId}
                 targetLabel={`User: ${reportMemberTarget?.fullName || reportMemberTarget?.email || "Member"}`}
+                onSubmitted={() => {
+                    if (reportMemberTarget?.userId != null) {
+                        handleMarkReported("USER", reportMemberTarget.userId);
+                    }
+                }}
             />
 
             <Link
@@ -524,19 +615,122 @@ export default function CommunityDetails() {
                                                 </button>
                                             )}
 
-                                            <button
-                                                type="button"
-                                                onClick={() => setReportMemberTarget(member)}
-                                                title="Report user"
-                                                className="rounded-xl border border-plum/10 p-1.5 text-plum/40 hover:border-burgundy/30 hover:text-burgundy"
-                                            >
-                                                <Flag size={13} />
-                                            </button>
+                                            {(() => {
+                                                const memberReported = reportedUserIds.has(Number(member.userId));
+                                                return (
+                                                    <button
+                                                        type="button"
+                                                        disabled={memberReported}
+                                                        onClick={() => !memberReported && setReportMemberTarget(member)}
+                                                        title={memberReported ? "Already reported" : "Report user"}
+                                                        className={`inline-flex items-center gap-1 rounded-xl border p-1.5 text-[11px] font-semibold transition ${
+                                                            memberReported
+                                                                ? "cursor-default border-burgundy/25 bg-burgundy/5 text-burgundy"
+                                                                : "border-plum/10 text-plum/40 hover:border-burgundy/30 hover:text-burgundy"
+                                                        }`}
+                                                    >
+                                                        <Flag size={13} />
+                                                        {memberReported && <span>Reported</span>}
+                                                    </button>
+                                                );
+                                            })()}
                                         </div>
                                     )}
                                 </div>
                             );
                         })}
+                    </div>
+                )}
+            </div>
+
+            {canModerateMembers && (
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-sunset/25 bg-sunset/6 p-4 shadow-xs">
+                    <div>
+                        <p className="text-sm font-bold text-plum">Community Moderation Tools</p>
+                        <p className="text-xs text-plum/60">
+                            Review flagged reports and manage discussions scoped to {community.name}.
+                        </p>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                        <Link
+                            to={`/dashboard/moderator/flagged?communityId=${community.id}`}
+                            className="inline-flex items-center gap-1.5 rounded-xl bg-white px-3.5 py-2 text-xs font-semibold text-plum border border-plum/12 hover:border-sunset/40 hover:text-sunset"
+                        >
+                            <FileWarning size={14} /> Flagged Reports
+                        </Link>
+                        <Link
+                            to={`/dashboard/moderator/discussions?communityId=${community.id}`}
+                            className="inline-flex items-center gap-1.5 rounded-xl bg-plum px-3.5 py-2 text-xs font-semibold text-white hover:brightness-110"
+                        >
+                            <MessageSquare size={14} /> Manage Discussions
+                        </Link>
+                    </div>
+                </div>
+            )}
+
+            {/* Community Discussions */}
+            <div className="space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                        <h2 className="text-lg font-bold text-plum">
+                            Community Discussions ({discussions.length})
+                        </h2>
+                        <p className="text-xs text-plum/50">
+                            Discuss topics, share suggestions, and tag experts in {community.name}.
+                        </p>
+                    </div>
+                    {canParticipateInDiscussions && (
+                        <Link
+                            to={`/dashboard/discuss/new?communityId=${community.id}`}
+                            className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-burgundy to-plum px-4 py-2 text-xs font-semibold text-white shadow-sm transition hover:brightness-110"
+                        >
+                            <Plus size={14} /> Start Community Discussion
+                        </Link>
+                    )}
+                </div>
+
+                {discussionsLoading ? (
+                    <div className="rounded-2xl border border-plum/8 bg-white p-8 text-center text-sm text-plum/45">
+                        Loading community discussions…
+                    </div>
+                ) : discussionsAccessDenied ? (
+                    <div className="rounded-2xl border border-amber-200 bg-amber-50/50 p-6 text-sm text-amber-900">
+                        Approved community membership is required to view and post discussions in{" "}
+                        <span className="font-semibold">{community.name}</span>.
+                    </div>
+                ) : discussionsError ? (
+                    <div className="rounded-2xl border border-burgundy/20 bg-burgundy/5 p-5 text-sm text-burgundy">
+                        {discussionsError}
+                    </div>
+                ) : discussions.length === 0 ? (
+                    <div className="rounded-2xl border border-dashed border-plum/15 bg-white p-10 text-center">
+                        <p className="text-sm font-semibold text-plum/60">
+                            No discussions in this community yet.
+                        </p>
+                        {canParticipateInDiscussions && (
+                            <Link
+                                to={`/dashboard/discuss/new?communityId=${community.id}`}
+                                className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-sunset px-4 py-2 text-xs font-semibold text-white hover:opacity-95"
+                            >
+                                <Plus size={14} /> Start Community Discussion
+                            </Link>
+                        )}
+                    </div>
+                ) : (
+                    <div className="space-y-4">
+                        {discussions.map((d) => (
+                            <DiscussionCard
+                                key={d.id}
+                                discussion={d}
+                                currentUser={user}
+                                moderatedCommunityIds={moderatedCommunityIds}
+                                communityNameById={{ [Number(community.id)]: community.name }}
+                                reportedDiscussionIds={reportedDiscussionIds}
+                                reportedCommentIds={reportedCommentIds}
+                                onMarkReported={handleMarkReported}
+                                onUpdated={loadCommunityDiscussions}
+                            />
+                        ))}
                     </div>
                 )}
             </div>

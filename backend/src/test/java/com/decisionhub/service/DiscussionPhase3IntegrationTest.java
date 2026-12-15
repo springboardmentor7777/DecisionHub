@@ -39,6 +39,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class DiscussionPhase3IntegrationTest {
 
     @Autowired private MockMvc mockMvc;
+    @Autowired private DiscussionCommentMentionRepository mentionRepository;
     @Autowired private DiscussionCommentRepository commentRepository;
     @Autowired private DiscussionRepository discussionRepository;
     @Autowired private ReportRepository reportRepository;
@@ -62,6 +63,7 @@ class DiscussionPhase3IntegrationTest {
     void setUp() {
         notificationDeliveryRepository.deleteAll();
         notificationRepository.deleteAll();
+        mentionRepository.deleteAll();
         commentRepository.deleteAll();
         reportRepository.deleteAll();
         discussionRepository.deleteAll();
@@ -246,5 +248,141 @@ class DiscussionPhase3IntegrationTest {
                 .andReturn();
         JsonNode afterNode = objectMapper.readTree(afterHide.getResponse().getContentAsString());
         org.junit.jupiter.api.Assertions.assertEquals(1, afterNode.get("replies").asInt());
+    }
+
+    @Test
+    @DisplayName("End-to-end: user mention search, comment edit, mention persistence/update, cross-community block & mention notifications")
+    void editCommentAndMentionsWorkflow() throws Exception {
+        long commA = createCommunity(alice, "Private A", true);
+        createCommunity(charlie, "Community B", false);
+
+        // Bob joins Private A and is approved
+        mockMvc.perform(post("/api/communities/" + commA + "/join-requests")
+                        .with(user(bob.getEmail()).roles("USER")))
+                .andExpect(status().isCreated());
+        mockMvc.perform(patch("/api/communities/" + commA + "/members/" + bob.getUserId() + "/approve")
+                        .with(user(alice.getEmail()).roles("USER")))
+                .andExpect(status().isOk());
+
+        // Alice creates a discussion in Private A
+        MvcResult discRes = mockMvc.perform(post("/api/discussions")
+                        .with(user(alice.getEmail()).roles("USER"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "title", "Mention Flow",
+                                "body", "Need feedback",
+                                "category", "Tech",
+                                "communityId", commA))))
+                .andExpect(status().isCreated())
+                .andReturn();
+        long discId = objectMapper.readTree(discRes.getResponse().getContentAsString()).get("id").asLong();
+
+        // User search returns registered users matching query (both Bob and cross-community Charlie), rejects outsider 403
+        mockMvc.perform(get("/api/users/search")
+                        .param("q", "b")
+                        .param("discussionId", String.valueOf(discId))
+                        .with(user(alice.getEmail()).roles("USER")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].fullName").value("Bob"));
+
+        mockMvc.perform(get("/api/users/search")
+                        .param("q", "Charlie")
+                        .param("discussionId", String.valueOf(discId))
+                        .with(user(alice.getEmail()).roles("USER")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].userId").value(charlie.getUserId()))
+                .andExpect(jsonPath("$[0].fullName").value("Charlie"))
+                .andExpect(jsonPath("$[0].email").doesNotExist());
+
+        mockMvc.perform(get("/api/users/search")
+                        .param("q", "Bob")
+                        .param("discussionId", String.valueOf(discId))
+                        .with(user(outsider.getEmail()).roles("USER")))
+                .andExpect(status().isForbidden());
+
+        // Tagging any registered user (including Charlie) succeeds and creates COMMENT_MENTION notification
+        MvcResult charlieCommentRes = mockMvc.perform(post("/api/discussions/" + discId + "/comments")
+                        .with(user(alice.getEmail()).roles("USER"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "commentText", "Hi @Charlie",
+                                "mentionedUserIds", List.of(charlie.getUserId())))))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.mentions.length()").value(1))
+                .andExpect(jsonPath("$.mentions[0].userId").value(charlie.getUserId()))
+                .andReturn();
+        long charlieCommentId = objectMapper.readTree(charlieCommentRes.getResponse().getContentAsString()).get("commentId").asLong();
+
+        long charlieMentionCount = notificationRepository.findByUser_UserIdOrderByCreatedAtDesc(charlie.getUserId())
+                .stream().filter(n -> n.getMessage().contains("mentioned you")).count();
+        org.junit.jupiter.api.Assertions.assertEquals(1, charlieMentionCount);
+
+        // Alice tags Bob and self-tags Alice -> Bob notified, Alice NOT self-notified
+        MvcResult commentRes = mockMvc.perform(post("/api/discussions/" + discId + "/comments")
+                        .with(user(alice.getEmail()).roles("USER"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "commentText", "Asking @Bob",
+                                "suggestion", true,
+                                "mentionedUserIds", List.of(alice.getUserId(), bob.getUserId())))))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.mentions.length()").value(2))
+                .andReturn();
+        long commentId = objectMapper.readTree(commentRes.getResponse().getContentAsString()).get("commentId").asLong();
+
+        long bobNotifBefore = notificationRepository.findByUser_UserIdOrderByCreatedAtDesc(bob.getUserId()).size();
+        long bobMentionBefore = notificationRepository.findByUser_UserIdOrderByCreatedAtDesc(bob.getUserId())
+                .stream().filter(n -> n.getMessage().contains("mentioned you")).count();
+        long aliceMentionBefore = notificationRepository.findByUser_UserIdOrderByCreatedAtDesc(alice.getUserId())
+                .stream().filter(n -> n.getMessage().contains("mentioned you")).count();
+        org.junit.jupiter.api.Assertions.assertEquals(1, bobMentionBefore);
+        org.junit.jupiter.api.Assertions.assertEquals(0, aliceMentionBefore);
+
+        // Non-owner Bob cannot edit Alice's comment -> 403
+        mockMvc.perform(put("/api/discussions/" + discId + "/comments/" + commentId)
+                        .with(user(bob.getEmail()).roles("USER"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"commentText\":\"Hijacked\"}"))
+                .andExpect(status().isForbidden());
+
+        // Owner Alice edits comment keeping Bob and adding Admin -> Bob NOT re-notified, Admin newly notified
+        mockMvc.perform(put("/api/discussions/" + discId + "/comments/" + commentId)
+                        .with(user(alice.getEmail()).roles("USER"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "commentText", "Updated: asking @Bob and @Admin",
+                                "mentionedUserIds", List.of(bob.getUserId(), admin.getUserId())))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.commentText").value("Updated: asking @Bob and @Admin"))
+                .andExpect(jsonPath("$.updatedAt").isNotEmpty())
+                .andExpect(jsonPath("$.mentions.length()").value(2));
+
+        long bobNotifAfter = notificationRepository.findByUser_UserIdOrderByCreatedAtDesc(bob.getUserId()).size();
+        long adminMentionAfter = notificationRepository.findByUser_UserIdOrderByCreatedAtDesc(admin.getUserId())
+                .stream().filter(n -> n.getMessage().contains("mentioned you")).count();
+        org.junit.jupiter.api.Assertions.assertEquals(bobNotifBefore, bobNotifAfter);
+        org.junit.jupiter.api.Assertions.assertEquals(1, adminMentionAfter);
+
+        // Fetch comments returns persisted updated text and mentions
+        mockMvc.perform(get("/api/discussions/" + discId + "/comments?threaded=true")
+                        .with(user(bob.getEmail()).roles("USER")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].commentText").value("Hi @Charlie"))
+                .andExpect(jsonPath("$[0].mentions.length()").value(1))
+                .andExpect(jsonPath("$[1].commentText").value("Updated: asking @Bob and @Admin"))
+                .andExpect(jsonPath("$[1].mentions.length()").value(2));
+
+        // Deleting comments cascades mention cleanup
+        mockMvc.perform(delete("/api/discussions/" + discId + "/comments/" + commentId)
+                        .with(user(alice.getEmail()).roles("USER")))
+                .andExpect(status().isNoContent());
+        org.junit.jupiter.api.Assertions.assertEquals(1, mentionRepository.count());
+
+        mockMvc.perform(delete("/api/discussions/" + discId + "/comments/" + charlieCommentId)
+                        .with(user(alice.getEmail()).roles("USER")))
+                .andExpect(status().isNoContent());
+        org.junit.jupiter.api.Assertions.assertEquals(0, mentionRepository.count());
     }
 }

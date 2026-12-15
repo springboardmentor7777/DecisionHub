@@ -1,7 +1,7 @@
-import { useState } from "react";
-import { useNavigate } from "react-router-dom";
-import { ChevronLeft, CheckCircle2, Tag, X, Sparkles, MessageSquare, Lightbulb } from "lucide-react";
-import { discussionApi } from "../../api/domain";
+import { useEffect, useState } from "react";
+import { useNavigate, useSearchParams } from "react-router-dom";
+import { ChevronLeft, CheckCircle2, Tag, X, Sparkles, MessageSquare, Lightbulb, Users } from "lucide-react";
+import { communityApi, discussionApi } from "../../api/domain";
 
 const CATEGORIES = ["Tech", "Social", "Work", "Lifestyle", "Education", "Finance", "Health", "Other"];
 const TAG_SUGGESTIONS = ["advice", "opinion", "help", "career", "tools", "team", "productivity", "learning"];
@@ -14,18 +14,34 @@ const DISCUSSION_TYPES = [
 
 export default function OpenDiscussion() {
     const navigate = useNavigate();
+    const [searchParams] = useSearchParams();
+    const initialCommunityId = searchParams.get("communityId") || "";
     const [submitted, setSubmitted] = useState(false);
     const [savedItem, setSavedItem] = useState(null);
     const [tagInput, setTagInput] = useState("");
+    const [communities, setCommunities] = useState([]);
     const [form, setForm] = useState({
         title: "",
         body: "",
         category: "",
+        communityId: initialCommunityId,
         discussionType: "DISCUSSION",
         expertAdvice: false,
         tags: [],
     });
     const [errors, setErrors] = useState({});
+
+    useEffect(() => {
+        let cancelled = false;
+        communityApi.getAll()
+            .then(({ data }) => {
+                if (!cancelled && Array.isArray(data)) {
+                    setCommunities(data);
+                }
+            })
+            .catch(() => {});
+        return () => { cancelled = true; };
+    }, []);
 
     const set = (key, val) => setForm((p) => ({ ...p, [key]: val }));
 
@@ -67,6 +83,7 @@ export default function OpenDiscussion() {
                 title: form.title.trim(),
                 body: form.body.trim(),
                 category: form.category,
+                communityId: form.communityId ? Number(form.communityId) : null,
                 discussionType: form.discussionType,
                 expertAdvice: form.expertAdvice,
                 tags: form.tags,
@@ -93,7 +110,15 @@ export default function OpenDiscussion() {
                 <button
                     onClick={() => {
                         setSubmitted(false);
-                        setForm({ title: "", body: "", category: "", discussionType: "DISCUSSION", expertAdvice: false, tags: [] });
+                        setForm({
+                            title: "",
+                            body: "",
+                            category: "",
+                            communityId: initialCommunityId,
+                            discussionType: "DISCUSSION",
+                            expertAdvice: false,
+                            tags: [],
+                        });
                         setErrors({});
                         setTagInput("");
                         setApiError("");
@@ -102,6 +127,14 @@ export default function OpenDiscussion() {
                 >
                     Start Another
                 </button>
+                {savedItem?.communityId && (
+                    <button
+                        onClick={() => navigate(`/dashboard/communities/${savedItem.communityId}`)}
+                        className="rounded-xl border border-sunset/30 bg-sunset/10 px-5 py-2.5 text-sm font-semibold text-sunset transition hover:bg-sunset/20"
+                    >
+                        Back to Community
+                    </button>
+                )}
                 <button
                     onClick={() => navigate("/dashboard/discuss")}
                     className="rounded-xl bg-gradient-to-r from-burgundy to-plum px-5 py-2.5 text-sm font-semibold text-white shadow-md shadow-plum/25 transition hover:brightness-110"
@@ -167,6 +200,31 @@ export default function OpenDiscussion() {
                             Tag this post as <span className="font-bold text-sunset">Expert Advice</span>
                         </span>
                     </label>
+                </div>
+
+                {/* Community Scope */}
+                <div className="rounded-2xl border border-plum/8 bg-white p-6 shadow-sm">
+                    <div className="mb-2 flex items-center gap-2">
+                        <Users className="h-4 w-4 text-sunset" />
+                        <h2 className="text-sm font-bold uppercase tracking-widest text-plum/40">Community (Optional)</h2>
+                    </div>
+                    <p className="mb-3 text-xs text-plum/50">
+                        Post globally for all users or scope this discussion inside a specific community.
+                    </p>
+                    <select
+                        aria-label="Select community"
+                        value={form.communityId}
+                        onChange={(e) => set("communityId", e.target.value)}
+                        className="w-full rounded-xl border border-plum/12 bg-white px-3.5 py-2.5 text-sm text-plum outline-none transition focus:border-sunset focus:ring-2 focus:ring-sunset/20"
+                    >
+                        <option value="">Global (All Platform Users)</option>
+                        {communities.map((c) => (
+                            <option key={c.communityId} value={String(c.communityId)}>
+                                {c.communityName} ({c.category || "General"})
+                                {c.requiresApproval ? " — Approval Required" : ""}
+                            </option>
+                        ))}
+                    </select>
                 </div>
 
                 {/* Title + Body */}

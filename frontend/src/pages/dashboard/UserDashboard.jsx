@@ -20,6 +20,7 @@ import {
     discussionApi,
     optionApi,
 } from "../../api/domain";
+import MySubmittedReports from "../../components/moderation/MySubmittedReports.jsx";
 
 ChartJS.register(
     ArcElement, Tooltip, Legend,
@@ -821,6 +822,8 @@ export default function UserDashboard() {
                     </div>
                 </div>
             )}
+
+            <MySubmittedReports />
         </div>
     );
 }

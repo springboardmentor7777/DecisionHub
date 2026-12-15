@@ -54,6 +54,9 @@ export default function ReportModal({
         onClose();
       }, 900);
     } catch (err) {
+      if (err.response?.status === 409 && onSubmitted) {
+        onSubmitted();
+      }
       setError(err.response?.data?.message || "Failed to submit report.");
     } finally {
       setSubmitting(false);

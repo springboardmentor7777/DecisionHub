@@ -1,16 +1,25 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
+import { useSearchParams } from "react-router-dom";
 import {
     ShieldCheck, CheckCircle2,
-    XCircle, Clock, AlertTriangle, Flag, BarChart3, Lock, Sparkles,
+    XCircle, Clock, AlertTriangle, Flag, BarChart3,
 } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
-import api from "../../api/axios.js";
-import { communityApi, decisionApi } from "../../api/domain";
-import { reportApi } from "../../api/domain";
+import { communityApi, decisionApi, discussionApi, reportApi } from "../../api/domain";
 import {
     CommunityAnalyticsPanel,
     DiscussionAnalyticsWidget,
 } from "../../components/dashboard/AnalyticsWidgets.jsx";
+import DiscussionCard from "../../components/discussions/DiscussionCard.jsx";
+import ReportActionBar from "../../components/moderation/ReportActionBar.jsx";
+import {
+    REPORT_STATUS_BADGES,
+    REPORT_TYPE_BADGES,
+    buildReportedIdSet,
+    deriveModeratorReportOverviewFromData,
+    deriveModeratorReportOverviewFromError,
+    resolveModeratedCommunityIds,
+} from "../../utils/moderation";
 
 function StatCard({ icon: Icon, label, value, color }) {
     return (
@@ -108,8 +117,26 @@ function DecisionsTable({ decisions, loading, error }) {
 export default function ModeratorDashboard() {
     const { user } = useAuth();
     const { decisions, loading, error } = useDecisions();
+    const [reportOverview, setReportOverview] = useState({
+        status: "loading",
+        pendingCount: "—",
+        totalCount: 0,
+        message: "",
+    });
     const hour = new Date().getHours();
     const greeting = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
+
+    useEffect(() => {
+        let cancelled = false;
+        reportApi.getModeratorReports()
+            .then(({ data }) => {
+                if (!cancelled) setReportOverview(deriveModeratorReportOverviewFromData(data));
+            })
+            .catch((err) => {
+                if (!cancelled) setReportOverview(deriveModeratorReportOverviewFromError(err));
+            });
+        return () => { cancelled = true; };
+    }, []);
 
     const open   = decisions.filter((d) => d.status === "OPEN").length;
     const closed = decisions.filter((d) => d.status === "CLOSED").length;
@@ -129,11 +156,23 @@ export default function ModeratorDashboard() {
             <div>
                 <h2 className="mb-4 text-base font-bold text-plum">Content Overview</h2>
                 <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-                    <StatCard icon={ShieldCheck}  label="Total Decisions" value={decisions.length}                              color="from-sunset to-orange" />
-                    <StatCard icon={CheckCircle2} label="Open"            value={open}                                          color="from-coral to-sunset" />
-                    <StatCard icon={XCircle}      label="Closed"          value={closed}                                        color="from-burgundy to-plum" />
-                    <StatCard icon={Flag}         label="Flagged"         value="—"                                             color="from-orange to-coral" />
+                    <StatCard icon={ShieldCheck}  label="Total Decisions" value={decisions.length}              color="from-sunset to-orange" />
+                    <StatCard icon={CheckCircle2} label="Open"            value={open}                          color="from-coral to-sunset" />
+                    <StatCard icon={XCircle}      label="Closed"          value={closed}                        color="from-burgundy to-plum" />
+                    <StatCard icon={Flag}         label="Pending Flagged" value={reportOverview.pendingCount}   color="from-orange to-coral" />
                 </div>
+                {reportOverview.message && (
+                    <div
+                        className={`mt-4 flex items-center gap-2 rounded-xl border px-4 py-3 text-xs font-medium ${
+                            reportOverview.status === "forbidden" || reportOverview.status === "error"
+                                ? "border-burgundy/25 bg-burgundy/5 text-burgundy"
+                                : "border-amber-200 bg-amber-50/70 text-amber-900"
+                        }`}
+                    >
+                        <AlertTriangle className="h-4 w-4 shrink-0" />
+                        <span>{reportOverview.message}</span>
+                    </div>
+                )}
             </div>
 
             <div>
@@ -147,53 +186,123 @@ export default function ModeratorDashboard() {
 }
 
 export function ModeratorFlagged() {
+    const [searchParams, setSearchParams] = useSearchParams();
+    const initialCommunityId = searchParams.get("communityId") || "";
+    const [selectedCommunityId, setSelectedCommunityId] = useState(initialCommunityId);
+    const [communityNames, setCommunityNames] = useState({});
     const [flags, setFlags]     = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError]     = useState("");
+    const [forbidden, setForbidden] = useState(false);
+    const [feedback, setFeedback] = useState("");
     const [filter, setFilter]   = useState("ALL");
     const [updatingId, setUpdatingId] = useState(null);
 
+    const fetchReportsData = useCallback(async () => {
+        try {
+            const commParam = selectedCommunityId ? Number(selectedCommunityId) : undefined;
+            const [repRes, commRes] = await Promise.all([
+                reportApi.getModeratorReports(commParam),
+                communityApi.getAll().catch(() => ({ data: [] })),
+            ]);
+            const map = {};
+            (Array.isArray(commRes.data) ? commRes.data : []).forEach((c) => {
+                if (c.communityId != null) map[Number(c.communityId)] = c.communityName;
+            });
+            return {
+                flags: Array.isArray(repRes.data) ? repRes.data : [],
+                communityNames: map,
+                forbidden: false,
+                error: "",
+            };
+        } catch (err) {
+            if (err.response?.status === 403) {
+                return { flags: [], forbidden: true, error: "" };
+            }
+            return {
+                flags: null,
+                forbidden: false,
+                error: err.response?.data?.message || "Could not load reports.",
+            };
+        }
+    }, [selectedCommunityId]);
+
+    const loadReports = useCallback(async () => {
+        setLoading(true);
+        setError("");
+        setForbidden(false);
+        const res = await fetchReportsData();
+        if (res.flags !== null) {
+            setFlags(res.flags);
+            if (res.communityNames) setCommunityNames(res.communityNames);
+        }
+        setForbidden(res.forbidden);
+        if (res.error) setError(res.error);
+        setLoading(false);
+    }, [fetchReportsData]);
+
     useEffect(() => {
         let cancelled = false;
-        reportApi.getModeratorReports()
-            .then(({ data }) => { if (!cancelled) setFlags(Array.isArray(data) ? data : []); })
-            .catch((err) => { if (!cancelled) setError(err.response?.data?.message || "Could not load reports."); })
-            .finally(() => { if (!cancelled) setLoading(false); });
-        return () => { cancelled = true; };
-    }, []);
+        fetchReportsData().then((res) => {
+            if (cancelled) return;
+            if (res.flags !== null) {
+                setFlags(res.flags);
+                if (res.communityNames) setCommunityNames(res.communityNames);
+            }
+            setForbidden(res.forbidden);
+            setError(res.error || "");
+            setLoading(false);
+        });
+        return () => {
+            cancelled = true;
+        };
+    }, [fetchReportsData]);
+
+    const handleCommunityChange = (value) => {
+        setSelectedCommunityId(value);
+        if (value) {
+            setSearchParams({ communityId: value });
+        } else {
+            setSearchParams({});
+        }
+    };
 
     const filtered = filter === "ALL" ? flags : flags.filter((f) => f.status === filter);
     const pending  = flags.filter((f) => f.status === "PENDING").length;
     const resolved = flags.filter((f) => f.status === "RESOLVED").length;
     const rejected = flags.filter((f) => f.status === "REJECTED").length;
-
-    const handleAction = async (reportId, status) => {
-        setUpdatingId(reportId);
-        try {
-            const { data } = await reportApi.reviewAsModerator(reportId, status);
-            setFlags((prev) => prev.map((f) => (f.reportId === reportId ? data : f)));
-        } catch (err) {
-            setError(err.response?.data?.message || "Could not update report.");
-        } finally {
-            setUpdatingId(null);
-        }
-    };
-
-    const STATUS_BADGE = {
-        PENDING:  "bg-orange/10 text-orange",
-        RESOLVED: "bg-emerald-50 text-emerald-600",
-        REJECTED: "bg-plum/10 text-plum/50",
-    };
-    const TYPE_BADGE = {
-        BOARD:      "bg-sunset/10 text-sunset",
-        DISCUSSION: "bg-burgundy/10 text-burgundy",
-    };
+    const communityIdsInFlags = [
+        ...new Set(flags.map((f) => f.communityId).filter((id) => id != null)),
+    ];
 
     return (
         <div className="space-y-6 pb-10">
-            <div>
-                <h1 className="text-2xl font-extrabold text-plum">Flagged Content</h1>
-                <p className="mt-1 text-sm text-plum/50">Content reported by users for review.</p>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                    <h1 className="text-2xl font-extrabold text-plum">Flagged Content</h1>
+                    <p className="mt-1 text-sm text-plum/50">
+                        Review community-scoped reports, resolve with notes, and hide or restore flagged content.
+                    </p>
+                </div>
+
+                {(communityIdsInFlags.length > 0 || selectedCommunityId) && (
+                    <select
+                        aria-label="Filter reports by community"
+                        value={selectedCommunityId}
+                        onChange={(e) => handleCommunityChange(e.target.value)}
+                        className="rounded-xl border border-plum/15 bg-white px-3.5 py-2 text-xs font-semibold text-plum outline-none focus:border-sunset"
+                    >
+                        <option value="">All Moderated Communities</option>
+                        {[...new Set([
+                            ...(selectedCommunityId ? [Number(selectedCommunityId)] : []),
+                            ...communityIdsInFlags,
+                        ])].map((cId) => (
+                            <option key={cId} value={String(cId)}>
+                                {communityNames[Number(cId)] || `Community #${cId}`}
+                            </option>
+                        ))}
+                    </select>
+                )}
             </div>
 
             <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
@@ -204,7 +313,7 @@ export function ModeratorFlagged() {
             </div>
 
             <div className="flex flex-wrap gap-2">
-                {["ALL", "PENDING", "RESOLVED", "REJECTED"].map((s) => (
+                {["ALL", "PENDING", "REVIEWED", "RESOLVED", "REJECTED"].map((s) => (
                     <button key={s} onClick={() => setFilter(s)}
                         className={`rounded-xl px-4 py-2 text-xs font-bold uppercase tracking-wide transition
                             ${filter === s ? "bg-plum text-white" : "bg-white border border-plum/10 text-plum/60 hover:border-plum/30"}`}>
@@ -212,6 +321,12 @@ export function ModeratorFlagged() {
                     </button>
                 ))}
             </div>
+
+            {feedback && (
+                <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-700">
+                    {feedback}
+                </div>
+            )}
 
             {error && (
                 <div className="flex items-center gap-2 rounded-xl border border-burgundy/20 bg-burgundy/5 px-4 py-3 text-sm text-burgundy">
@@ -222,12 +337,26 @@ export function ModeratorFlagged() {
             <div className="rounded-2xl border border-plum/8 bg-white shadow-sm overflow-hidden">
                 {loading ? (
                     <div className="flex items-center justify-center py-16 text-sm text-plum/40">Loading reports…</div>
+                ) : forbidden ? (
+                    <div className="px-6 py-16 text-center text-sm text-plum/60">
+                        <p className="font-semibold text-burgundy">Access restricted to moderated communities</p>
+                        <p className="mt-1 text-xs text-plum/50">
+                            You are not currently assigned as a moderator of any communities (or the selected community). Global non-community reports remain Admin-only.
+                        </p>
+                    </div>
                 ) : filtered.length === 0 ? (
                     <div className="flex flex-col items-center justify-center gap-2 py-16">
                         <Flag className="h-8 w-8 text-plum/15" />
-                        <p className="text-sm text-plum/40">
-                            {flags.length === 0 ? "No reports submitted yet." : "No items match this filter."}
+                        <p className="text-sm text-plum/50">
+                            {flags.length === 0
+                                ? "No community-scoped reports submitted yet."
+                                : "No items match this filter."}
                         </p>
+                        {flags.length === 0 && (
+                            <p className="text-xs text-plum/40">
+                                Global reports without a community remain Admin-only and are reviewed on the Admin Reports page.
+                            </p>
+                        )}
                     </div>
                 ) : (
                     <div className="overflow-x-auto">
@@ -236,7 +365,7 @@ export function ModeratorFlagged() {
                                 <tr className="border-b border-plum/8 bg-plum/3">
                                     <th className="px-5 py-3 text-left text-xs font-bold uppercase tracking-widest text-plum/40">Target</th>
                                     <th className="px-5 py-3 text-left text-xs font-bold uppercase tracking-widest text-plum/40">Type</th>
-                                    <th className="px-5 py-3 text-left text-xs font-bold uppercase tracking-widest text-plum/40">Reason</th>
+                                    <th className="px-5 py-3 text-left text-xs font-bold uppercase tracking-widest text-plum/40">Reason / Notes</th>
                                     <th className="px-5 py-3 text-left text-xs font-bold uppercase tracking-widest text-plum/40">Reporter</th>
                                     <th className="px-5 py-3 text-left text-xs font-bold uppercase tracking-widest text-plum/40">Status</th>
                                     <th className="px-5 py-3 text-left text-xs font-bold uppercase tracking-widest text-plum/40">Date</th>
@@ -245,23 +374,38 @@ export function ModeratorFlagged() {
                             </thead>
                             <tbody className="divide-y divide-plum/5">
                                 {filtered.map((f) => (
-                                    <tr key={f.reportId} className="hover:bg-plum/2 transition-colors">
+                                    <tr key={f.reportId} className="align-top hover:bg-plum/2 transition-colors">
                                         <td className="px-5 py-3.5 text-xs font-semibold text-plum">
-                                            #{f.targetId}
+                                            <div>#{f.targetId}</div>
+                                            {f.communityId != null && (
+                                                <div className="mt-0.5 text-[10px] font-normal text-plum/50">
+                                                    {communityNames[Number(f.communityId)] || `Community #${f.communityId}`}
+                                                </div>
+                                            )}
                                         </td>
                                         <td className="px-5 py-3.5">
-                                            <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold uppercase ${TYPE_BADGE[f.targetType] ?? "bg-plum/10 text-plum"}`}>
+                                            <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold uppercase ${REPORT_TYPE_BADGES[String(f.targetType || "").toUpperCase()] ?? "bg-plum/10 text-plum"}`}>
                                                 {f.targetType}
                                             </span>
                                         </td>
-                                        <td className="px-5 py-3.5 text-xs text-plum/60 max-w-[180px]">
-                                            <p className="truncate">{f.reason}</p>
+                                        <td className="px-5 py-3.5 text-xs text-plum/70 max-w-[230px]">
+                                            <p>{f.reason}</p>
+                                            {f.resolutionNote && (
+                                                <p className="mt-1 rounded bg-plum/5 px-2 py-1 text-[11px] text-plum/60">
+                                                    Note: {f.resolutionNote}
+                                                </p>
+                                            )}
                                         </td>
                                         <td className="px-5 py-3.5 text-xs text-plum/50">
-                                            {f.reportedByEmail || "—"}
+                                            <div>{f.reportedByEmail || "—"}</div>
+                                            {f.reviewedByEmail && (
+                                                <div className="mt-0.5 text-[10px] text-plum/40">
+                                                    Reviewed: {f.reviewedByEmail}
+                                                </div>
+                                            )}
                                         </td>
                                         <td className="px-5 py-3.5">
-                                            <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold uppercase ${STATUS_BADGE[f.status] ?? "bg-plum/10 text-plum"}`}>
+                                            <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold uppercase ${REPORT_STATUS_BADGES[f.status] ?? "bg-plum/10 text-plum"}`}>
                                                 {f.status}
                                             </span>
                                         </td>
@@ -272,24 +416,22 @@ export function ModeratorFlagged() {
                                             </span>
                                         </td>
                                         <td className="px-5 py-3.5">
-                                            {f.status === "PENDING" ? (
-                                                <div className="flex gap-2">
-                                                    <button
-                                                        onClick={() => handleAction(f.reportId, "RESOLVED")}
-                                                        disabled={updatingId === f.reportId}
-                                                        className="rounded-lg bg-emerald-50 px-3 py-1.5 text-[11px] font-bold text-emerald-600 hover:bg-emerald-100 transition disabled:opacity-40">
-                                                        Resolve
-                                                    </button>
-                                                    <button
-                                                        onClick={() => handleAction(f.reportId, "REJECTED")}
-                                                        disabled={updatingId === f.reportId}
-                                                        className="rounded-lg bg-plum/8 px-3 py-1.5 text-[11px] font-bold text-plum/50 hover:bg-plum/15 transition disabled:opacity-40">
-                                                        Reject
-                                                    </button>
-                                                </div>
-                                            ) : (
-                                                <span className="text-xs text-plum/30">—</span>
-                                            )}
+                                            <ReportActionBar
+                                                report={f}
+                                                mode="moderator"
+                                                busy={updatingId === f.reportId}
+                                                onBusyChange={setUpdatingId}
+                                                onReportUpdated={(updated) =>
+                                                    setFlags((prev) =>
+                                                        prev.map((item) =>
+                                                            item.reportId === f.reportId ? updated : item
+                                                        )
+                                                    )
+                                                }
+                                                onReportRemovedTarget={() => loadReports()}
+                                                onActionFeedback={setFeedback}
+                                                onError={setError}
+                                            />
                                         </td>
                                     </tr>
                                 ))}
@@ -304,84 +446,190 @@ export function ModeratorFlagged() {
 
 // ── DISCUSSIONS ───────────────────────────────────────────────────────────────
 export function ModeratorDiscussions() {
+    const { user } = useAuth();
+    const [searchParams, setSearchParams] = useSearchParams();
+    const initialCommunityId = searchParams.get("communityId") || "";
+    const [selectedCommunityId, setSelectedCommunityId] = useState(initialCommunityId);
+
     const [discussions, setDiscussions] = useState([]);
+    const [communityNameById, setCommunityNameById] = useState({});
+    const [moderatedCommunityIds, setModeratedCommunityIds] = useState(new Set());
+    const [reportedDiscussionIds, setReportedDiscussionIds] = useState(new Set());
+    const [reportedCommentIds, setReportedCommentIds] = useState(new Set());
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
     const [forbidden, setForbidden] = useState(false);
 
+    const fetchModeratedDiscussionsData = useCallback(async () => {
+        try {
+            const commParam = selectedCommunityId ? Number(selectedCommunityId) : undefined;
+            const [discRes, commRes, repDiscRes, repCommentRes] = await Promise.all([
+                discussionApi.getModerated(commParam),
+                communityApi.getAll().catch(() => ({ data: [] })),
+                reportApi.getMyTargets("DISCUSSION").catch(() => ({ data: [] })),
+                reportApi.getMyTargets("DISCUSSION_COMMENT").catch(() => ({ data: [] })),
+            ]);
+
+            const list = Array.isArray(discRes.data) ? discRes.data : [];
+            const nameMap = {};
+            (Array.isArray(commRes.data) ? commRes.data : []).forEach((c) => {
+                if (c.communityId != null) nameMap[Number(c.communityId)] = c.communityName;
+            });
+
+            const uniqueCommunityIds = [
+                ...new Set(list.map((d) => d.communityId).filter((id) => id != null)),
+            ];
+            const modSet =
+                user && uniqueCommunityIds.length > 0
+                    ? await resolveModeratedCommunityIds(user, communityApi, uniqueCommunityIds)
+                    : new Set();
+
+            return {
+                list,
+                nameMap,
+                repDisc: buildReportedIdSet(repDiscRes.data),
+                repComments: buildReportedIdSet(repCommentRes.data),
+                modSet,
+                forbidden: false,
+                error: "",
+            };
+        } catch (err) {
+            if (err.response?.status === 403) {
+                return { list: [], forbidden: true, error: "" };
+            }
+            return {
+                list: null,
+                forbidden: false,
+                error: err.response?.data?.message || "Could not load moderated discussions.",
+            };
+        }
+    }, [selectedCommunityId, user]);
+
+    const loadModeratedDiscussions = useCallback(async () => {
+        setLoading(true);
+        setError("");
+        setForbidden(false);
+        const res = await fetchModeratedDiscussionsData();
+        if (res.list !== null) {
+            setDiscussions(res.list);
+            if (res.nameMap) setCommunityNameById(res.nameMap);
+            if (res.repDisc) setReportedDiscussionIds(res.repDisc);
+            if (res.repComments) setReportedCommentIds(res.repComments);
+            if (res.modSet) setModeratedCommunityIds(res.modSet);
+        }
+        setForbidden(res.forbidden);
+        if (res.error) setError(res.error);
+        setLoading(false);
+    }, [fetchModeratedDiscussionsData]);
+
     useEffect(() => {
         let cancelled = false;
-
-        async function loadModeratedDiscussions() {
-            setLoading(true);
-            setError("");
-            setForbidden(false);
-            try {
-                const { data } = await api.get("/api/moderator/discussions");
-                if (!cancelled) setDiscussions(Array.isArray(data) ? data : []);
-            } catch (err) {
-                if (cancelled) return;
-                if (err.response?.status === 403) {
-                    setForbidden(true);
-                } else {
-                    setError(err.response?.data?.message || "Could not load moderated discussions.");
-                }
-            } finally {
-                if (!cancelled) setLoading(false);
+        fetchModeratedDiscussionsData().then((res) => {
+            if (cancelled) return;
+            if (res.list !== null) {
+                setDiscussions(res.list);
+                if (res.nameMap) setCommunityNameById(res.nameMap);
+                if (res.repDisc) setReportedDiscussionIds(res.repDisc);
+                if (res.repComments) setReportedCommentIds(res.repComments);
+                if (res.modSet) setModeratedCommunityIds(res.modSet);
             }
-        }
+            setForbidden(res.forbidden);
+            setError(res.error || "");
+            setLoading(false);
+        });
+        return () => {
+            cancelled = true;
+        };
+    }, [fetchModeratedDiscussionsData]);
 
-        loadModeratedDiscussions();
-        return () => { cancelled = true; };
+    const handleCommunityChange = (value) => {
+        setSelectedCommunityId(value);
+        if (value) {
+            setSearchParams({ communityId: value });
+        } else {
+            setSearchParams({});
+        }
+    };
+
+    const handleMarkReported = useCallback((targetType, targetId) => {
+        const numericId = Number(targetId);
+        if (!Number.isFinite(numericId)) return;
+        if (targetType === "DISCUSSION") {
+            setReportedDiscussionIds((prev) => new Set([...prev, numericId]));
+        } else if (targetType === "DISCUSSION_COMMENT") {
+            setReportedCommentIds((prev) => new Set([...prev, numericId]));
+        }
     }, []);
+
+    const communityIdsInList = [
+        ...new Set(discussions.map((d) => d.communityId).filter((id) => id != null)),
+    ];
 
     return (
         <div className="space-y-6 pb-10">
-            <div>
-                <h1 className="text-2xl font-extrabold text-plum">Discussions</h1>
-                <p className="mt-1 text-sm text-plum/50">Monitor discussions and discussion engagement metrics.</p>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                    <h1 className="text-2xl font-extrabold text-plum">Moderated Discussions</h1>
+                    <p className="mt-1 text-sm text-plum/50">
+                        Inspect threads, manage replies, lock/unlock, pin, tag expert advice, and hide or delete content.
+                    </p>
+                </div>
+
+                {(communityIdsInList.length > 0 || selectedCommunityId) && (
+                    <select
+                        aria-label="Filter discussions by community"
+                        value={selectedCommunityId}
+                        onChange={(e) => handleCommunityChange(e.target.value)}
+                        className="rounded-xl border border-plum/15 bg-white px-3.5 py-2 text-xs font-semibold text-plum outline-none focus:border-sunset"
+                    >
+                        <option value="">All Moderated Communities</option>
+                        {[...new Set([
+                            ...(selectedCommunityId ? [Number(selectedCommunityId)] : []),
+                            ...communityIdsInList,
+                        ])].map((cId) => (
+                            <option key={cId} value={String(cId)}>
+                                {communityNameById[Number(cId)] || `Community #${cId}`}
+                            </option>
+                        ))}
+                    </select>
+                )}
             </div>
 
             <DiscussionAnalyticsWidget title="Accessible Discussion Analytics" />
 
-            <div className="rounded-2xl border border-plum/8 bg-white shadow-sm overflow-hidden">
-                <div className="border-b border-plum/8 px-5 py-4">
-                    <h2 className="text-sm font-bold text-plum">Moderated Community Discussions</h2>
+            {loading ? (
+                <div className="rounded-2xl border border-plum/8 bg-white py-12 text-center text-sm text-plum/40 shadow-sm">
+                    Loading discussions…
                 </div>
-                {loading ? (
-                    <div className="py-12 text-center text-sm text-plum/40">Loading discussions…</div>
-                ) : forbidden ? (
-                    <div className="py-12 text-center text-sm text-plum/50">
-                        You are not currently assigned as a moderator of any communities.
-                    </div>
-                ) : error ? (
-                    <div className="flex items-center justify-center gap-2 py-12 text-sm text-burgundy">
-                        <AlertTriangle className="h-4 w-4" /> {error}
-                    </div>
-                ) : discussions.length === 0 ? (
-                    <div className="py-12 text-center text-sm text-plum/40">No discussions found in your moderated communities.</div>
-                ) : (
-                    <div className="divide-y divide-plum/5">
-                        {discussions.map((d) => (
-                            <div key={d.id} className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 hover:bg-plum/2">
-                                <div className="min-w-0 flex-1">
-                                    <div className="flex items-center gap-2">
-                                        <p className="truncate text-sm font-semibold text-plum">{d.title}</p>
-                                        {d.locked && <Lock className="h-3.5 w-3.5 text-plum/40" />}
-                                        {d.highlighted && <Sparkles className="h-3.5 w-3.5 text-orange" />}
-                                    </div>
-                                    <p className="mt-0.5 text-xs text-plum/45">
-                                        {d.discussionType || "DISCUSSION"} · {d.category} · {d.replies ?? 0} replies
-                                    </p>
-                                </div>
-                                <span className="rounded-full bg-plum/5 px-2.5 py-1 text-[11px] font-bold text-plum/70">
-                                    {d.expertAdvice ? "Expert Advice" : (d.discussionType || "DISCUSSION")}
-                                </span>
-                            </div>
-                        ))}
-                    </div>
-                )}
-            </div>
+            ) : forbidden ? (
+                <div className="rounded-2xl border border-plum/8 bg-white py-12 text-center text-sm text-plum/50 shadow-sm">
+                    You are not currently assigned as a moderator of any communities.
+                </div>
+            ) : error ? (
+                <div className="flex items-center justify-center gap-2 rounded-2xl border border-burgundy/20 bg-burgundy/5 py-12 text-sm text-burgundy shadow-sm">
+                    <AlertTriangle className="h-4 w-4" /> {error}
+                </div>
+            ) : discussions.length === 0 ? (
+                <div className="rounded-2xl border border-plum/8 bg-white py-12 text-center text-sm text-plum/40 shadow-sm">
+                    No discussions found in your moderated communities.
+                </div>
+            ) : (
+                <div className="space-y-4">
+                    {discussions.map((d) => (
+                        <DiscussionCard
+                            key={d.id}
+                            discussion={d}
+                            currentUser={user}
+                            moderatedCommunityIds={moderatedCommunityIds}
+                            communityNameById={communityNameById}
+                            reportedDiscussionIds={reportedDiscussionIds}
+                            reportedCommentIds={reportedCommentIds}
+                            onMarkReported={handleMarkReported}
+                            onUpdated={loadModeratedDiscussions}
+                        />
+                    ))}
+                </div>
+            )}
         </div>
     );
 }

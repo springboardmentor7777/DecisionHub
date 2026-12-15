@@ -87,19 +87,21 @@ export default function App() {
                     <Route path="/dashboard" element={<RequireAuth><DashboardLayout /></RequireAuth>}>
                         <Route index element={<DashboardIndex />} />
 
-                        {/* User routes */}
+                        {/* User / Shared participation routes */}
                         <Route path="boards" element={<RequireRole allowed={["user"]}><AllBoards /></RequireRole>} />
                         <Route path="boards/new" element={<RequireRole allowed={["user"]}><CreateBoard /></RequireRole>} />
                         <Route path="boards/:id/edit" element={<RequireRole allowed={["user"]}><EditBoard /></RequireRole>} />
                         <Route path="polls/new" element={<RequireRole allowed={["user"]}><CreatePoll /></RequireRole>} />
                         <Route path="compare/new" element={<RequireRole allowed={["user"]}><CompareOptions /></RequireRole>} />
-                        <Route path="discuss/new" element={<RequireRole allowed={["user"]}><OpenDiscussion /></RequireRole>} />
                         <Route path="votes" element={<RequireRole allowed={["user"]}><MyVotes /></RequireRole>} />
                         <Route path="compare" element={<RequireRole allowed={["user"]}><Compare /></RequireRole>} />
-                        <Route path="discuss" element={<RequireRole allowed={["user"]}><Discuss /></RequireRole>} />
-                        <Route path="communities" element={<RequireRole allowed={["user"]}><Communities /></RequireRole>} />
-                        <Route path="communities/new" element={<RequireRole allowed={["user"]}><CreateCommunity /></RequireRole>} />
-                        <Route path="communities/:id" element={<RequireRole allowed={["user"]}><CommunityDetails /></RequireRole>} />
+
+                        {/* Discussions & Communities — backend enforces community membership & moderation scope */}
+                        <Route path="discuss" element={<RequireRole allowed={["user", "moderator", "admin"]}><Discuss /></RequireRole>} />
+                        <Route path="discuss/new" element={<RequireRole allowed={["user", "moderator", "admin"]}><OpenDiscussion /></RequireRole>} />
+                        <Route path="communities" element={<RequireRole allowed={["user", "moderator", "admin"]}><Communities /></RequireRole>} />
+                        <Route path="communities/new" element={<RequireRole allowed={["user", "moderator", "admin"]}><CreateCommunity /></RequireRole>} />
+                        <Route path="communities/:id" element={<RequireRole allowed={["user", "moderator", "admin"]}><CommunityDetails /></RequireRole>} />
 
                         {/* Admin routes — protected by role */}
                         <Route path="admin" element={<RequireRole allowed={["admin"]}><AdminDashboard /></RequireRole>} />
@@ -107,12 +109,12 @@ export default function App() {
                         <Route path="admin/analytics" element={<RequireRole allowed={["admin"]}><AdminAnalytics /></RequireRole>} />
                         <Route path="admin/reports" element={<RequireRole allowed={["admin"]}><AdminReports /></RequireRole>} />
 
-                        {/* Moderator routes — protected by role */}
-                        <Route path="moderator" element={<RequireRole allowed={["moderator"]}><ModeratorDashboard /></RequireRole>} />
-                        <Route path="moderator/flagged" element={<RequireRole allowed={["moderator"]}><ModeratorFlagged /></RequireRole>} />
-                        <Route path="moderator/discussions" element={<RequireRole allowed={["moderator"]}><ModeratorDiscussions /></RequireRole>} />
-                        <Route path="moderator/analytics" element={<RequireRole allowed={["moderator"]}><ModeratorAnalytics /></RequireRole>} />
-                        <Route path="moderator/decisions" element={<RequireRole allowed={["moderator"]}><ModeratorDecisions /></RequireRole>} />
+                        {/* Moderator routes — accessible to global moderators, admins, and community creators/moderators */}
+                        <Route path="moderator" element={<RequireRole allowed={["moderator", "admin"]}><ModeratorDashboard /></RequireRole>} />
+                        <Route path="moderator/flagged" element={<RequireRole allowed={["user", "moderator", "admin"]}><ModeratorFlagged /></RequireRole>} />
+                        <Route path="moderator/discussions" element={<RequireRole allowed={["user", "moderator", "admin"]}><ModeratorDiscussions /></RequireRole>} />
+                        <Route path="moderator/analytics" element={<RequireRole allowed={["user", "moderator", "admin"]}><ModeratorAnalytics /></RequireRole>} />
+                        <Route path="moderator/decisions" element={<RequireRole allowed={["moderator", "admin"]}><ModeratorDecisions /></RequireRole>} />
                     </Route>
 
                     <Route path="*" element={<Navigate to="/login" replace />} />

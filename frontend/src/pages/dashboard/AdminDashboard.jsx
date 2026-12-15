@@ -16,6 +16,11 @@ import {
     AnalyticsStatCard,
     DiscussionAnalyticsSection,
 } from "../../components/dashboard/AnalyticsWidgets.jsx";
+import ReportActionBar from "../../components/moderation/ReportActionBar.jsx";
+import {
+    REPORT_STATUS_BADGES,
+    REPORT_TYPE_BADGES,
+} from "../../utils/moderation";
 
 const TREND_LINE_OPTS = {
     responsive: true,
@@ -568,6 +573,7 @@ function ReportsPage() {
     const [reports, setReports] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
+    const [feedback, setFeedback] = useState("");
     const [filter, setFilter] = useState("ALL");
     const [updatingId, setUpdatingId] = useState(null);
 
@@ -585,29 +591,9 @@ function ReportsPage() {
         fetchReports();
     }, []);
 
-    const handleStatusChange = async (reportId, status) => {
-        setUpdatingId(reportId);
-        setError("");
-        try {
-            const { data } = await reportApi.updateStatus(reportId, status);
-            setReports((prev) => prev.map((r) => (r.reportId === reportId ? data : r)));
-        } catch (err) {
-            setError(err.response?.data?.message || "Could not update report status.");
-        } finally {
-            setUpdatingId(null);
-        }
-    };
-
     const filtered = filter === "ALL" ? reports : reports.filter((r) => r.status === filter);
     const pendingCount = reports.filter((r) => r.status === "PENDING").length;
     const resolvedCount = reports.filter((r) => r.status === "RESOLVED").length;
-
-    const STATUS_BADGE = {
-        PENDING: "bg-orange/10 text-orange",
-        REVIEWED: "bg-sunset/10 text-sunset",
-        RESOLVED: "bg-emerald-50 text-emerald-600",
-        REJECTED: "bg-plum/10 text-plum/50",
-    };
 
     return (
         <div className="space-y-6 pb-10">
@@ -635,13 +621,21 @@ function ReportsPage() {
                 ))}
             </div>
 
+            {feedback && (
+                <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-700">
+                    {feedback}
+                </div>
+            )}
+
+            {error && !loading && (
+                <div className="flex items-center gap-2 rounded-xl border border-burgundy/20 bg-burgundy/5 px-4 py-3 text-sm text-burgundy">
+                    <AlertTriangle className="h-4 w-4 shrink-0" /> {error}
+                </div>
+            )}
+
             <div className="rounded-2xl border border-plum/8 bg-white shadow-sm overflow-hidden">
                 {loading ? (
                     <div className="flex items-center justify-center py-16 text-sm text-plum/40">Loading reports…</div>
-                ) : error ? (
-                    <div className="flex items-center justify-center gap-2 py-16 text-sm text-burgundy">
-                        <AlertTriangle className="h-4 w-4" /> {error}
-                    </div>
                 ) : filtered.length === 0 ? (
                     <div className="flex flex-col items-center justify-center gap-2 py-16">
                         <Flag className="h-8 w-8 text-plum/15" />
@@ -653,7 +647,7 @@ function ReportsPage() {
                             <thead>
                                 <tr className="border-b border-plum/8 bg-plum/3">
                                     <th className="px-5 py-3 text-left text-xs font-bold uppercase tracking-widest text-plum/40">Target</th>
-                                    <th className="px-5 py-3 text-left text-xs font-bold uppercase tracking-widest text-plum/40">Reason</th>
+                                    <th className="px-5 py-3 text-left text-xs font-bold uppercase tracking-widest text-plum/40">Reason / Notes</th>
                                     <th className="px-5 py-3 text-left text-xs font-bold uppercase tracking-widest text-plum/40">Reporter</th>
                                     <th className="px-5 py-3 text-left text-xs font-bold uppercase tracking-widest text-plum/40">Status</th>
                                     <th className="px-5 py-3 text-left text-xs font-bold uppercase tracking-widest text-plum/40">Actions</th>
@@ -661,34 +655,51 @@ function ReportsPage() {
                             </thead>
                             <tbody className="divide-y divide-plum/5">
                                 {filtered.map((r) => (
-                                    <tr key={r.reportId} className="hover:bg-plum/2 transition-colors">
+                                    <tr key={r.reportId} className="align-top hover:bg-plum/2 transition-colors">
                                         <td className="px-5 py-3.5 text-xs font-semibold text-plum">
-                                            {r.targetType} #{r.targetId}
+                                            <span className={`inline-block rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase ${REPORT_TYPE_BADGES[String(r.targetType || "").toUpperCase()] ?? "bg-plum/10 text-plum"}`}>
+                                                {r.targetType}
+                                            </span>
+                                            <div className="mt-1">#{r.targetId}</div>
                                         </td>
-                                        <td className="px-5 py-3.5 text-xs text-plum/70 max-w-[220px] truncate">
-                                            {r.reason}
+                                        <td className="px-5 py-3.5 text-xs text-plum/70 max-w-[240px]">
+                                            <p>{r.reason}</p>
+                                            {r.resolutionNote && (
+                                                <p className="mt-1 rounded bg-plum/5 px-2 py-1 text-[11px] text-plum/60">
+                                                    Note: {r.resolutionNote}
+                                                </p>
+                                            )}
                                         </td>
                                         <td className="px-5 py-3.5 text-xs text-plum/50">
-                                            {r.reportedByEmail || "—"}
+                                            <div>{r.reportedByEmail || "—"}</div>
+                                            {r.reviewedByEmail && (
+                                                <div className="mt-0.5 text-[10px] text-plum/40">
+                                                    Reviewed: {r.reviewedByEmail}
+                                                </div>
+                                            )}
                                         </td>
                                         <td className="px-5 py-3.5">
-                                            <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold uppercase ${STATUS_BADGE[r.status] ?? "bg-plum/10 text-plum"}`}>
+                                            <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold uppercase ${REPORT_STATUS_BADGES[r.status] ?? "bg-plum/10 text-plum"}`}>
                                                 {r.status}
                                             </span>
                                         </td>
                                         <td className="px-5 py-3.5">
-                                            <div className="flex flex-wrap gap-1.5">
-                                                {["REVIEWED", "RESOLVED", "REJECTED"].map((nextStatus) => (
-                                                    <button
-                                                        key={nextStatus}
-                                                        disabled={updatingId === r.reportId || r.status === nextStatus}
-                                                        onClick={() => handleStatusChange(r.reportId, nextStatus)}
-                                                        className="rounded-lg border border-plum/10 bg-white px-2.5 py-1 text-[10px] font-bold text-plum/70 hover:border-sunset hover:text-sunset disabled:opacity-40"
-                                                    >
-                                                        {nextStatus}
-                                                    </button>
-                                                ))}
-                                            </div>
+                                            <ReportActionBar
+                                                report={r}
+                                                mode="admin"
+                                                busy={updatingId === r.reportId}
+                                                onBusyChange={setUpdatingId}
+                                                onReportUpdated={(updated) =>
+                                                    setReports((prev) =>
+                                                        prev.map((item) =>
+                                                            item.reportId === r.reportId ? updated : item
+                                                        )
+                                                    )
+                                                }
+                                                onReportRemovedTarget={() => fetchReports()}
+                                                onActionFeedback={setFeedback}
+                                                onError={setError}
+                                            />
                                         </td>
                                     </tr>
                                 ))}

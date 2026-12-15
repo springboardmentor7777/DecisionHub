@@ -73,6 +73,18 @@ class ModerationServiceTest {
 
         assertEquals(1, reports.size());
         verify(reportRepository).findByCommunity_CommunityIdInOrderByCreatedAtDesc(Set.of(10L));
+        verify(reportRepository, never()).findAllByOrderByCreatedAtDesc();
+    }
+
+    @Test
+    @DisplayName("Community moderator cannot list reports for an unassigned community")
+    void getModeratorReports_crossCommunity_forbidden() {
+        auth("moda@decisionhub.com", "USER");
+        doThrow(new AccessDeniedException("Forbidden"))
+                .when(communitySecurity).requireModeratorOrAdmin(20L);
+
+        assertThrows(AccessDeniedException.class, () -> moderationService.getModeratorReports(20L));
+        verifyNoInteractions(reportRepository);
     }
 
     @Test

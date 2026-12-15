@@ -183,6 +183,20 @@ export const discussionApi = {
   getById: (id) =>
     api.get(`/api/discussions/${id}`),
 
+  // Update a discussion
+  update: (id, payload) =>
+    api.put(`/api/discussions/${id}`, payload),
+
+  // Delete a discussion
+  delete: (id) =>
+    api.delete(`/api/discussions/${id}`),
+
+  // Moderator / Admin: get discussions in moderated scope
+  getModerated: (communityId) =>
+    api.get("/api/moderator/discussions", {
+      params: communityId ? { communityId } : {},
+    }),
+
   // Lock or unlock a discussion
   lock: (id) =>
     api.patch(`/api/discussions/${id}/lock`),
@@ -207,6 +221,10 @@ export const discussionApi = {
   // Add a root comment or nested reply
   addComment: (discussionId, payload) =>
     api.post(`/api/discussions/${discussionId}/comments`, payload),
+
+  // Edit a discussion comment
+  updateComment: (discussionId, commentId, payload) =>
+    api.put(`/api/discussions/${discussionId}/comments/${commentId}`, payload),
 
   // Delete a discussion comment
   deleteComment: (discussionId, commentId) =>
@@ -263,13 +281,29 @@ export const reportApi = {
       reason,
     }),
 
+  // Current user: Get reported target IDs for a target type
+  getMyTargets: (targetType = "DISCUSSION") =>
+    api.get("/api/reports/my", { params: { targetType } }),
+
+  // Current user: Get submitted reports with status and resolution details
+  getMyDetails: () =>
+    api.get("/api/reports/my/details"),
+
   // Admin: Get all reports
   getAll: () =>
     api.get("/api/admin/reports"),
 
-  // Admin: Update report status
-  updateStatus: (reportId, status) =>
-    api.patch(`/api/admin/reports/${reportId}`, { status }),
+  // Admin: Update report status (with optional resolution note / target hiding)
+  updateStatus: (reportId, status, options = {}) => {
+    const { resolutionNote, hideTarget } = options || {};
+    return api.patch(`/api/admin/reports/${reportId}`, {
+      status,
+      ...(resolutionNote !== undefined && resolutionNote !== null && String(resolutionNote).trim() !== ""
+        ? { resolutionNote: String(resolutionNote).trim() }
+        : {}),
+      ...(hideTarget !== undefined ? { hideTarget: Boolean(hideTarget) } : {}),
+    });
+  },
 
   // Community moderator: retrieve reports in moderated communities.
   getModeratorReports: (communityId) =>
@@ -278,11 +312,24 @@ export const reportApi = {
     }),
 
   // Community moderator: review a report within their moderation scope.
-  reviewAsModerator: (reportId, status) =>
-    api.patch(`/api/moderator/reports/${reportId}`, {
+  reviewAsModerator: (reportId, status, options = {}) => {
+    const { resolutionNote, hideTarget = false } = options || {};
+    return api.patch(`/api/moderator/reports/${reportId}`, {
       status,
-      hideTarget: false,
-    }),
+      ...(resolutionNote !== undefined && resolutionNote !== null && String(resolutionNote).trim() !== ""
+        ? { resolutionNote: String(resolutionNote).trim() }
+        : {}),
+      hideTarget: Boolean(hideTarget),
+    });
+  },
+
+  // Moderator / Admin: hide reported target content
+  hideContent: (targetType, targetId) =>
+    api.patch(`/api/moderator/content/${encodeURIComponent(targetType)}/${targetId}/hide`),
+
+  // Moderator / Admin: restore hidden target content
+  restoreContent: (targetType, targetId) =>
+    api.patch(`/api/moderator/content/${encodeURIComponent(targetType)}/${targetId}/restore`),
 };
 
 // ── Analytics ─────────────────────────────────────────────────────────────────
@@ -308,6 +355,22 @@ export const analyticsApi = {
 // ── Users ─────────────────────────────────────────────────────────────────────
 
 export const userApi = {
+  // Search eligible users for @mentions in comments
+  searchForMentions: (query = "", discussionId = null) => {
+    const trimmedQuery = String(query ?? "").trim();
+    const numericDiscussionId =
+      discussionId != null && discussionId !== "" && Number.isFinite(Number(discussionId)) && Number(discussionId) > 0
+        ? Number(discussionId)
+        : null;
+
+    return api.get("/api/users/search", {
+      params: {
+        ...(trimmedQuery ? { q: trimmedQuery } : {}),
+        ...(numericDiscussionId != null ? { discussionId: numericDiscussionId } : {}),
+      },
+    });
+  },
+
   // Get user by ID
   getById: (id) =>
     api.get(`/api/users/${id}`),
