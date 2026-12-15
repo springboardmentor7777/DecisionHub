@@ -100,3 +100,87 @@ Full Milestone 3 integration testing remains partially complete.
 - Production database migration has not been performed.
 - V6 independent clean-branch migration testing remains pending.
 
+
+## Final Milestone 3 Integration Testing - 15 December 2026
+
+Tested backend version: dcd8fea
+Database: Neon PostgreSQL milestone-3-testing
+Tested by: Mounika Kondabathula
+
+### Final Test Results
+
+| Test Case | Result |
+|---|---|
+| Backend compilation | PASS |
+| Backend startup | PASS |
+| PostgreSQL connectivity | PASS |
+| Hibernate schema validation | PASS |
+| JWT login and user profile | PASS |
+| Notification creation | PASS |
+| Notification retrieval | PASS |
+| Notification mark-as-read | PASS |
+| Notification database persistence | PASS |
+| User-specific notification filtering | PASS |
+| Unauthorized notification update | PASS - HTTP 403 |
+| Notification status after unauthorized update | PASS - Unchanged |
+| Parent comment creation | PASS |
+| Default comment type | PASS - STANDARD |
+| Reply creation and parent relationship | PASS |
+| Invalid comment type rejection | FAIL |
+| Reply comment type | NULL - Requirement confirmation pending |
+| Report creation by USER | FAIL - HTTP 403 |
+| Report persistence | No record created |
+| V6 schema verification | PASS |
+| V6 isolated migration execution | PASS |
+| Newman selected API assertions | PASS - 5/5 |
+| Test data cleanup | PASS - Zero remaining test records |
+
+### Outstanding Findings
+
+- INVALID_TYPE is accepted and persisted.
+- Reply commentType remains NULL.
+- Normal USER cannot create a report.
+- Backend report status OPEN conflicts with the database
+  allowed statuses: PENDING, REVIEWED, RESOLVED, REJECTED.
+  This mismatch was confirmed through code and schema inspection.
+- Notification read_at remains NULL after marking as read.
+
+Backend findings were communicated to Samhitha.
+Backend fixes and subsequent retesting remain pending.
+
+### Newman Verification
+
+Newman version: 6.2.3
+
+- Get User Profile: HTTP 200
+- Get Decisions: HTTP 200
+- Analytics Summary: HTTP 200
+- Unauthorized Analytics: HTTP 401
+- Get Comments: HTTP 200
+
+Total requests: 5
+Passed assertions: 5
+Failed assertions: 0
+
+Selected read-only requests were executed.
+The complete nine-request collection was not executed.
+
+### Migration Verification
+
+V6 comment_type column verified as VARCHAR(255),
+nullable, with default STANDARD.
+
+Isolated temporary-table migration executed twice successfully.
+Two records were retrieved and rollback completed.
+Individual default values were not displayed in the output.
+Full fresh-database migration execution remains pending.
+
+### Conclusion
+
+Planned database integration tests were executed and
+results documented. Core database functionality was verified.
+Outstanding backend defects require correction and retesting.
+
+Testing was performed on the isolated Neon testing branch.
+Production migration was not performed.
+
