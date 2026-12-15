@@ -9,6 +9,7 @@ import org.springframework.http.HttpMethod;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
 import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
+import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
@@ -25,145 +26,140 @@ import java.util.List;
 
 @Configuration
 @EnableWebSecurity
+@EnableMethodSecurity
 public class SecurityConfig {
 
-    private final CustomUserDetailsService userDetailsService;
-    private final JwtAuthenticationFilter jwtAuthenticationFilter;
+        private final CustomUserDetailsService userDetailsService;
+        private final JwtAuthenticationFilter jwtAuthenticationFilter;
 
-    public SecurityConfig(
-            CustomUserDetailsService userDetailsService,
-            JwtAuthenticationFilter jwtAuthenticationFilter) {
+        public SecurityConfig(
+                        CustomUserDetailsService userDetailsService,
+                        JwtAuthenticationFilter jwtAuthenticationFilter) {
 
-        this.userDetailsService = userDetailsService;
-        this.jwtAuthenticationFilter = jwtAuthenticationFilter;
-    }
+                this.userDetailsService = userDetailsService;
+                this.jwtAuthenticationFilter = jwtAuthenticationFilter;
+        }
 
-    @Bean
-    public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
+        @Bean
+        public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
 
-        return http
-                .cors(cors -> cors.configurationSource(
-                        corsConfigurationSource()))
+                return http
+                                .cors(cors -> cors.configurationSource(
+                                                corsConfigurationSource()))
 
-                .csrf(csrf -> csrf.disable())
+                                .csrf(csrf -> csrf.disable())
 
-                .sessionManagement(session -> session
-                        .sessionCreationPolicy(
-                                SessionCreationPolicy.STATELESS))
+                                .sessionManagement(session -> session
+                                                .sessionCreationPolicy(
+                                                                SessionCreationPolicy.STATELESS))
 
                                 .authorizeHttpRequests(auth -> auth
                                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                                         .requestMatchers("/api/auth/**").permitAll()
                                         .requestMatchers("/api/moderation/**").hasAnyRole("COMMUNITY_MODERATOR", "ADMINISTRATOR")
+                                        .requestMatchers("/api/reports/**").authenticated()
                                         .requestMatchers("/api/analytics/**").authenticated()
                                         .requestMatchers("/api/notifications/**").authenticated()
                                         .requestMatchers(HttpMethod.GET, "/api/users/me").authenticated()
                                         .requestMatchers("/api/users", "/api/users/**").hasRole("ADMINISTRATOR")
+                                        .requestMatchers("/api/communities/**").permitAll()
                                         .requestMatchers("/api/**").permitAll()
                                         .anyRequest().authenticated()
                                 )
 
+                                .exceptionHandling(exception -> exception
 
-                .exceptionHandling(exception -> exception
+                                                // Return 401 for unauthenticated requests
+                                                .authenticationEntryPoint(
+                                                                (request, response, authException) -> {
 
-                        // Return 401 for unauthenticated requests
-                        .authenticationEntryPoint(
-                                (request, response, authException) -> {
+                                                                        response.setStatus(
+                                                                                        HttpServletResponse.SC_UNAUTHORIZED);
 
-                                    response.setStatus(
-                                            HttpServletResponse.SC_UNAUTHORIZED);
+                                                                        response.setContentType("application/json");
+                                                                        response.setCharacterEncoding("UTF-8");
 
-                                    response.setContentType("application/json");
-                                    response.setCharacterEncoding("UTF-8");
+                                                                        response.getWriter().write(
+                                                                                        "{\"status\":401,\"message\":\"Authentication required\"}");
+                                                                })
 
-                                    response.getWriter().write(
-                                            "{\"status\":401,\"message\":\"Authentication required\"}"
-                                    );
-                                })
+                                                // Return 403 for insufficient permissions
+                                                .accessDeniedHandler(
+                                                                (request, response, accessDeniedException) -> {
 
-                        // Return 403 for insufficient permissions
-                        .accessDeniedHandler(
-                                (request, response, accessDeniedException) -> {
+                                                                        response.setStatus(
+                                                                                        HttpServletResponse.SC_FORBIDDEN);
 
-                                    response.setStatus(
-                                            HttpServletResponse.SC_FORBIDDEN);
+                                                                        response.setContentType("application/json");
+                                                                        response.setCharacterEncoding("UTF-8");
 
-                                    response.setContentType("application/json");
-                                    response.setCharacterEncoding("UTF-8");
+                                                                        response.getWriter().write(
+                                                                                        "{\"status\":403,\"message\":\"Access denied. Insufficient permissions.\"}");
+                                                                }))
 
-                                    response.getWriter().write(
-                                            "{\"status\":403,\"message\":\"Access denied. Insufficient permissions.\"}"
-                                    );
-                                })
-                )
+                                .authenticationProvider(authenticationProvider())
 
-                .authenticationProvider(authenticationProvider())
+                                .addFilterBefore(
+                                                jwtAuthenticationFilter,
+                                                UsernamePasswordAuthenticationFilter.class)
 
-                .addFilterBefore(
-                        jwtAuthenticationFilter,
-                        UsernamePasswordAuthenticationFilter.class)
+                                .build();
+        }
 
-                .build();
-    }
+        @Bean
+        public FilterRegistrationBean<JwtAuthenticationFilter> jwtFilterRegistration(JwtAuthenticationFilter filter) {
 
-    @Bean
-    public FilterRegistrationBean<JwtAuthenticationFilter>
-    jwtFilterRegistration(JwtAuthenticationFilter filter) {
+                FilterRegistrationBean<JwtAuthenticationFilter> registration = new FilterRegistrationBean<>(filter);
 
-        FilterRegistrationBean<JwtAuthenticationFilter> registration =
-                new FilterRegistrationBean<>(filter);
+                registration.setEnabled(false);
 
-        registration.setEnabled(false);
+                return registration;
+        }
 
-        return registration;
-    }
+        @Bean
+        public CorsConfigurationSource corsConfigurationSource() {
 
-    @Bean
-    public CorsConfigurationSource corsConfigurationSource() {
+                CorsConfiguration configuration = new CorsConfiguration();
 
-        CorsConfiguration configuration = new CorsConfiguration();
+                configuration.setAllowedOrigins(
+                                List.of("http://localhost:5173"));
 
-        configuration.setAllowedOrigins(
-                List.of("http://localhost:5173"));
+                configuration.setAllowedMethods(
+                                List.of("GET", "POST", "PUT", "DELETE", "OPTIONS"));
 
-        configuration.setAllowedMethods(
-                List.of("GET", "POST", "PUT", "DELETE", "OPTIONS"));
+                configuration.setAllowedHeaders(
+                                List.of("Authorization", "Content-Type"));
 
-        configuration.setAllowedHeaders(
-                List.of("Authorization", "Content-Type"));
+                configuration.setAllowCredentials(true);
 
-        configuration.setAllowCredentials(true);
+                UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
 
-        UrlBasedCorsConfigurationSource source =
-                new UrlBasedCorsConfigurationSource();
+                source.registerCorsConfiguration("/**", configuration);
 
-        source.registerCorsConfiguration("/**", configuration);
+                return source;
+        }
 
-        return source;
-    }
+        @Bean
+        public DaoAuthenticationProvider authenticationProvider() {
 
-    @Bean
-    public DaoAuthenticationProvider authenticationProvider() {
+                DaoAuthenticationProvider provider = new DaoAuthenticationProvider();
 
-        DaoAuthenticationProvider provider =
-                new DaoAuthenticationProvider();
+                provider.setUserDetailsService(userDetailsService);
+                provider.setPasswordEncoder(passwordEncoder());
 
-        provider.setUserDetailsService(userDetailsService);
-        provider.setPasswordEncoder(passwordEncoder());
+                return provider;
+        }
 
-        return provider;
-    }
+        @Bean
+        public AuthenticationManager authenticationManager(
+                        AuthenticationConfiguration config) throws Exception {
 
-    @Bean
-    public AuthenticationManager authenticationManager(
-            AuthenticationConfiguration config) throws Exception {
+                return config.getAuthenticationManager();
+        }
 
-        return config.getAuthenticationManager();
-    }
+        @Bean
+        public PasswordEncoder passwordEncoder() {
 
-    @Bean
-    public PasswordEncoder passwordEncoder() {
-
-        return new BCryptPasswordEncoder();
-    }
+                return new BCryptPasswordEncoder();
+        }
 }

@@ -4,7 +4,6 @@ import com.decisionhub.entity.Comment;
 import com.decisionhub.entity.Decision;
 import com.decisionhub.entity.User;
 import com.decisionhub.entity.Notification;
-
 import com.decisionhub.repository.CommentRepository;
 import com.decisionhub.repository.DecisionRepository;
 import com.decisionhub.repository.NotificationRepository;
@@ -29,6 +28,8 @@ public class CommentController {
     private final UserRepository userRepository;
     private final NotificationRepository notificationRepository;
 
+    private static final List<String> ALLOWED_TYPES =
+            List.of("STANDARD", "SUGGESTION", "EXPERT_ADVICE");
 
     @PostMapping
     public ResponseEntity<?> createComment(@RequestBody Map<String, String> request) {
@@ -38,37 +39,56 @@ public class CommentController {
         UUID decisionId = UUID.fromString(request.get("decisionId"));
         Decision decision = decisionRepository.findById(decisionId).orElseThrow();
 
-        // Auto-notify the decision owner
-        if (decision.getCreatedBy() != null && !decision.getCreatedBy().equals(user.getId())) {
-            Notification notification = Notification.builder()
-                    .user(userRepository.findById(decision.getCreatedBy()).orElse(null))
-                    .message("New comment on your decision: " + decision.getTitle())
-                    .isRead(false)
-                    .createdAt(LocalDateTime.now())
-                    .build();
-            notificationRepository.save(notification);
+        if (decision.isLocked()) {
+            return ResponseEntity.status(403).body("This decision is locked. No new comments allowed.");
         }
+        
+        // 👇 Validate commentType
+        String commentType = request.getOrDefault("commentType", "STANDARD");
+        if (!ALLOWED_TYPES.contains(commentType)) {
+            return ResponseEntity.badRequest()
+                    .body("Invalid comment type. Allowed: STANDARD, SUGGESTION, EXPERT_ADVICE");
+        }
+
         Comment comment = Comment.builder()
                 .decision(decision)
-                .user(user)  // 👈 Always use authenticated user, NOT request body userId
+                .user(user)
                 .content(request.get("content"))
-                .commentType(request.getOrDefault("commentType", "STANDARD"))
+                .commentType(commentType)
                 .createdAt(LocalDateTime.now())
                 .build();
 
-        return ResponseEntity.ok(commentRepository.save(comment));
+        commentRepository.save(comment);
+
+        // Auto-notify the decision owner (if not the same user)
+        if (decision.getCreatedBy() != null && !decision.getCreatedBy().equals(user.getId())) {
+            userRepository.findById(decision.getCreatedBy()).ifPresent(owner -> {
+                Notification notification = Notification.builder()
+                        .user(owner)
+                        .message("New comment on your decision: " + decision.getTitle())
+                        .isRead(false)
+                        .createdAt(LocalDateTime.now())
+                        .build();
+                notificationRepository.save(notification);
+            });
+        }
+
+        return ResponseEntity.ok(comment);
     }
 
     @PostMapping("/{id}/reply")
-    public ResponseEntity<?> replyToComment(@PathVariable UUID id, @RequestBody Map<String, String> request) {
+    public ResponseEntity<?> replyToComment(@PathVariable UUID id,
+                                            @RequestBody Map<String, String> request) {
         String email = SecurityContextHolder.getContext().getAuthentication().getName();
         User user = userRepository.findByEmail(email).orElseThrow();
 
         Comment parent = commentRepository.findById(id).orElseThrow();
+
         Comment reply = Comment.builder()
                 .decision(parent.getDecision())
-                .user(user)  // 👈 Authenticated user, not request body
+                .user(user)
                 .content(request.get("content"))
+                .commentType("STANDARD") // 👈 Reply defaults to STANDARD
                 .parentComment(parent)
                 .createdAt(LocalDateTime.now())
                 .build();
@@ -78,6 +98,7 @@ public class CommentController {
 
     @GetMapping("/decision/{decisionId}")
     public ResponseEntity<List<Comment>> getComments(@PathVariable UUID decisionId) {
-        return ResponseEntity.ok(commentRepository.findByDecisionIdAndParentCommentIsNull(decisionId));
+        return ResponseEntity.ok(
+                commentRepository.findByDecisionIdAndParentCommentIsNull(decisionId));
     }
 }

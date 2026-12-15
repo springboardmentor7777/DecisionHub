@@ -5,6 +5,8 @@ import com.decisionhub.entity.Notification;
 import com.decisionhub.entity.User;
 import com.decisionhub.repository.NotificationRepository;
 import com.decisionhub.repository.UserRepository;
+import com.decisionhub.service.EmailService;
+
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -24,6 +26,8 @@ public class NotificationController {
 
     private final NotificationRepository notificationRepository;
     private final UserRepository userRepository;
+    private final EmailService emailService;
+
 
     // GET /api/notifications — only the authenticated user's notifications
     @GetMapping
@@ -58,6 +62,7 @@ public class NotificationController {
                 .build();
 
         Notification saved = notificationRepository.save(notification);
+        emailService.sendEmail(user.getEmail(), "DecisionHub Notification", message);
         return ResponseEntity.ok(NotificationResponse.from(saved));
     }
 

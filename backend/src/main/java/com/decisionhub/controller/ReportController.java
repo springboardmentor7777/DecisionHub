@@ -18,39 +18,41 @@ import java.util.Map;
 import java.util.UUID;
 
 @RestController
-@RequestMapping("/api/moderation/reports")
+@RequestMapping("/api/reports")  // 👈 Changed from /api/moderation/reports
 @RequiredArgsConstructor
 public class ReportController {
 
     private final ReportRepository reportRepository;
     private final UserRepository userRepository;
 
-    // POST /api/moderation/reports — any authenticated user can create a report
+    // Any authenticated user can create a report
     @PostMapping
-public ResponseEntity<Report> createReport(@RequestBody Map<String, String> request) {
-    String email = SecurityContextHolder.getContext().getAuthentication().getName();
-    User reporter = userRepository.findByEmail(email)
-            .orElseThrow(() -> new ResponseStatusException(
-                    HttpStatus.UNAUTHORIZED, "Authenticated user not found"));
+    public ResponseEntity<Report> createReport(@RequestBody Map<String, String> request) {
+        String email = SecurityContextHolder.getContext().getAuthentication().getName();
+        User reporter = userRepository.findByEmail(email)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.UNAUTHORIZED, "Authenticated user not found"));
 
-    Report report = Report.builder()
-            .reporterId(reporter.getId())          // ← UUID, not User
-            .targetType(request.get("targetType"))
-            .targetId(UUID.fromString(request.get("targetId")))
-            .reason(request.get("reason"))
-            .status("OPEN")
-            .createdAt(LocalDateTime.now())
-            .build();
+        Report report = Report.builder()
+                .reporterId(reporter.getId())
+                .targetType(request.get("targetType"))
+                .targetId(UUID.fromString(request.get("targetId")))
+                .reason(request.get("reason"))
+                .status("PENDING")
+                .createdAt(LocalDateTime.now())
+                .build();
 
-    return ResponseEntity.ok(reportRepository.save(report));
-}
+        return ResponseEntity.ok(reportRepository.save(report));
+    }
 
+    // Only Moderators/Admins can view all reports
     @GetMapping
     @PreAuthorize("hasAnyRole('COMMUNITY_MODERATOR', 'ADMINISTRATOR')")
     public ResponseEntity<List<Report>> getAllReports() {
         return ResponseEntity.ok(reportRepository.findAll());
     }
 
+    // Only Moderators/Admins can resolve or reject
     @PostMapping("/{id}/resolve")
     @PreAuthorize("hasAnyRole('COMMUNITY_MODERATOR', 'ADMINISTRATOR')")
     public ResponseEntity<String> resolveReport(@PathVariable UUID id) {
