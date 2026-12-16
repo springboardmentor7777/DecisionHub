@@ -53,6 +53,18 @@ public class CommunityService {
 
         community = communityRepository.saveAndFlush(community);
 
+        // 👇 Insert this block after saveAndFlush
+        jdbcTemplate.update(
+                """
+                INSERT INTO community_members
+                (community_id, user_id, role)
+                VALUES (?, ?, 'MODERATOR')
+                ON CONFLICT (community_id, user_id)
+                DO UPDATE SET role = 'MODERATOR'
+                """,
+                community.getId(), userId
+        );
+        
         return toResponse(community, userId);
     }
 
