@@ -36,6 +36,12 @@ public class AppUser {
     @Column(nullable = false, columnDefinition = "boolean default true")
     private boolean enabled = true;
 
+    @Column(name = "failed_login_attempts", nullable = false, columnDefinition = "integer default 0")
+    private int failedLoginAttempts;
+
+    @Column(name = "locked_until")
+    private Instant lockedUntil;
+
     @Column(nullable = false, updatable = false)
     private Instant createdAt = Instant.now();
 
@@ -56,7 +62,11 @@ public class AppUser {
     public String getInterests() { return interests; }
     public Instant getCreatedAt() { return createdAt; }
     public boolean isEnabled() { return enabled; }
+    public int getFailedLoginAttempts() { return failedLoginAttempts; }
+    public Instant getLockedUntil() { return lockedUntil; }
     public void setEnabled(boolean enabled) { this.enabled = enabled; }
+    public void setFailedLoginAttempts(int failedLoginAttempts) { this.failedLoginAttempts = failedLoginAttempts; }
+    public void setLockedUntil(Instant lockedUntil) { this.lockedUntil = lockedUntil; }
     public void setDisplayName(String displayName) { this.displayName = displayName; }
     public void setRole(Role role) { this.role = role; }
     public void setBio(String bio) { this.bio = bio; }

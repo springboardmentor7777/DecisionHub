@@ -1,5 +1,6 @@
 package com.decisionhub.controller;
 
+import com.decisionhub.service.AccountLockedException;
 import com.decisionhub.service.ConflictException;
 import com.decisionhub.service.ForbiddenException;
 import com.decisionhub.service.ResourceNotFoundException;
@@ -22,6 +23,11 @@ public class ApiExceptionHandler {
     @ExceptionHandler(ForbiddenException.class)
     public ResponseEntity<Map<String, String>> forbidden(ForbiddenException exception) {
         return response(HttpStatus.FORBIDDEN, exception.getMessage());
+    }
+
+    @ExceptionHandler(AccountLockedException.class)
+    public ResponseEntity<Map<String, String>> locked(AccountLockedException exception) {
+        return response(HttpStatus.LOCKED, exception.getMessage());
     }
 
     @ExceptionHandler(ConflictException.class)

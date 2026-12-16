@@ -17,11 +17,14 @@ public class AuthService {
     private final UserRepository users;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
+    private final LoginAttemptService loginAttempts;
 
-    public AuthService(UserRepository users, PasswordEncoder passwordEncoder, JwtService jwtService) {
+    public AuthService(UserRepository users, PasswordEncoder passwordEncoder, JwtService jwtService,
+                       LoginAttemptService loginAttempts) {
         this.users = users;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
+        this.loginAttempts = loginAttempts;
     }
 
     @Transactional
@@ -36,11 +39,14 @@ public class AuthService {
 
     public AuthResponse login(LoginRequest request) {
         String email = request.email().trim().toLowerCase();
-        AppUser user = users.findByEmailIgnoreCase(email)
-                .orElseThrow(() -> new BadCredentialsException("Invalid email or password"));
-        if (!passwordEncoder.matches(request.password(), user.getPasswordHash())) {
+        LoginAttemptService.LoginResult result = loginAttempts.verifyPassword(email, request.password());
+        if (result.status() == LoginAttemptService.LoginStatus.INVALID_CREDENTIALS) {
             throw new BadCredentialsException("Invalid email or password");
         }
+        if (result.status() == LoginAttemptService.LoginStatus.LOCKED) {
+            throw new AccountLockedException("Account is temporarily locked. Try again in 15 minutes.");
+        }
+        AppUser user = result.user();
         requireEnabled(user);
         return response(user);
     }
