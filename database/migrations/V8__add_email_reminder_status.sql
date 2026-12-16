@@ -1,0 +1,2 @@
+ALTER TABLE decisions
+ADD COLUMN email_reminder_sent BOOLEAN NOT NULL DEFAULT FALSE;
