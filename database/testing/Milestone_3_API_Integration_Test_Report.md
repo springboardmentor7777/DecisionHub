@@ -184,3 +184,61 @@ Outstanding backend defects require correction and retesting.
 Testing was performed on the isolated Neon testing branch.
 Production migration was not performed.
 
+
+## Final Regression Verification - 16 December 2026
+
+Backend version: 976acca
+Database: Neon PostgreSQL milestone-3-testing
+Tested by: Mounika Kondabathula
+
+### Database Migration V7
+
+- Added decisions.locked BOOLEAN NOT NULL DEFAULT FALSE.
+- Verified column type, nullability and default.
+- Verified community_members columns.
+- Backend database connectivity: PASS.
+- Hibernate schema validation: PASS.
+- Backend startup: PASS.
+
+### Regression Test Results
+
+| Test | Result |
+|---|---|
+| USER login | PASS |
+| Invalid comment type rejection | PASS - HTTP 400 |
+| Parent comment creation | PASS - SUGGESTION |
+| Reply default comment type | PASS - STANDARD |
+| Parent-child database persistence | PASS |
+| USER report creation at /api/reports | PASS |
+| Report status | PASS - PENDING |
+| Locked decision comment restriction | PASS - HTTP 403 |
+| Locked decision reply restriction | FAIL - Reply accepted |
+| Test data cleanup | PASS |
+| Original decision lock state restoration | PASS |
+| Frontend production build | PASS |
+| Frontend login and decision retrieval | PASS |
+
+### Outstanding Findings
+
+- Reply creation still accepts replies on a locked decision.
+- Notification read_at update is absent in inspected controller.
+  This finding was not retested in this regression session.
+- Discussion, reporting and thread-locking UI controls were
+  not visible on the inspected Decision Board.
+- Frontend notifications remain in React Context demo mode.
+- Email delivery and complete frontend integration were not verified.
+
+### Conclusion
+
+V7 database migration and backend schema compatibility verified.
+Previously failing comment validation, reply default type and
+regular user report creation tests now pass.
+
+All temporary regression test comments and reports were removed.
+The test decision was restored to its original unlocked state.
+
+Testing was performed on the isolated testing branch.
+Production migration was not performed.
+Full milestone integration requires remaining backend fixes
+and frontend integration.
+
