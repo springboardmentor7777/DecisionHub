@@ -12,7 +12,7 @@ body {
   margin: 0;
   min-width: 320px;
   min-height: 100vh;
-  background: #edf1fb;
+  background: #101936;
   color: #202b49;
   font-family: "Segoe UI", Arial, sans-serif;
 }
@@ -27,15 +27,36 @@ body {
   text-align: left;
 }
 
+
 .login-page {
   min-height: 100vh;
+  width: 100%;
   display: grid;
   place-items: center;
   padding: 36px 24px;
+
   background:
-    radial-gradient(ellipse at 15% 15%, #e4eafe 0, transparent 42%),
-    #f3f5fb;
+    radial-gradient(
+      circle at 10% 15%,
+      rgba(99, 102, 241, 0.35),
+      transparent 38%
+    ),
+    radial-gradient(
+      circle at 90% 85%,
+      rgba(6, 182, 212, 0.30),
+      transparent 38%
+    ),
+    linear-gradient(
+      135deg,
+      #101936 0%,
+      #202c59 50%,
+      #312e81 100%
+    );
+
+  background-repeat: no-repeat;
+  background-size: cover;
 }
+
 
 .login-card {
   width: min(100%, 1120px);
