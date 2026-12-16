@@ -46,7 +46,13 @@ private Community community;
 
     @Column(name = "updated_at", nullable = false)
     private LocalDateTime updatedAt;
+    @Column(name = "deadline")
+private LocalDateTime deadline;
 
+@Column(name = "reminder_sent", nullable = false)
+private boolean reminderSent = false;
+@Column(name = "email_reminder_sent", nullable = false)
+private boolean emailReminderSent = false;
     @OneToMany(mappedBy = "board", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<DecisionOption> options = new ArrayList<>();
 

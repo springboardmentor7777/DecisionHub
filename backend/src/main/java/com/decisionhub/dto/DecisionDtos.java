@@ -26,12 +26,13 @@ public final class DecisionDtos {
             @Size(max = 10000) String benefits,
             @Size(max = 10000) String risks) {}
 
-    public record CreateBoardRequest(
-            @NotBlank @Size(max = 200) String title,
-            @Size(max = 10000) String description,
-            @Size(max = 100) String category,
-            @NotNull BoardVisibility visibility,
-            @Size(max = 30) List<@Valid OptionRequest> options) {}
+     public record CreateBoardRequest(
+        @NotBlank @Size(max = 200) String title,
+        @Size(max = 10000) String description,
+        @Size(max = 100) String category,
+        @NotNull BoardVisibility visibility,
+        @Size(max = 30) List<@Valid OptionRequest> options,
+        LocalDateTime deadline) {}
 
     public record UpdateBoardRequest(
             @NotBlank @Size(max = 200) String title,
@@ -49,19 +50,21 @@ public final class DecisionDtos {
                     option.getBenefits(), option.getRisks());
         }
     }
+   
 
-    public record BoardResponse(Long id, String title, String description, String category,
-                                BoardVisibility visibility, String status, Long ownerId,
-                                List<OptionResponse> options, LocalDateTime createdAt,
-                                LocalDateTime updatedAt) {
-        public static BoardResponse from(DecisionBoard board) {
-            return new BoardResponse(board.getId(), board.getTitle(), board.getDescription(),
-                    board.getCategory(), board.getVisibility(), board.getStatus(),
-                    board.getCreatedBy().getId(),
-                    board.getOptions().stream().map(OptionResponse::from).toList(),
-                    board.getCreatedAt(), board.getUpdatedAt());
-        }
+        public record BoardResponse(Long id, String title, String description, String category,
+                            BoardVisibility visibility, String status, Long ownerId,
+                            List<OptionResponse> options, LocalDateTime createdAt,
+                            LocalDateTime updatedAt, LocalDateTime deadline) {
+    public static BoardResponse from(DecisionBoard board) {
+        return new BoardResponse(board.getId(), board.getTitle(), board.getDescription(),
+                board.getCategory(), board.getVisibility(), board.getStatus(),
+                board.getCreatedBy().getId(),
+                board.getOptions().stream().map(OptionResponse::from).toList(),
+                board.getCreatedAt(), board.getUpdatedAt(), board.getDeadline());
     }
+}
+
 
     public record FactorRequest(
             @NotBlank @Size(max = 100) String name,
