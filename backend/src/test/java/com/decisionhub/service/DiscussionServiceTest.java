@@ -1,6 +1,6 @@
 
 package com.decisionhub.service;
-
+import com.decisionhub.repository.CommunityMembershipRepository;
 import com.decisionhub.dto.DiscussionDtos.CommentResponse;
 import com.decisionhub.dto.DiscussionDtos.CreateCommentRequest;
 import com.decisionhub.entity.DecisionBoard;
@@ -11,7 +11,7 @@ import com.decisionhub.repository.DiscussionCommentRepository;
 import com.decisionhub.repository.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-
+import com.decisionhub.entity.Role;
 import java.util.List;
 import java.util.Optional;
 
@@ -26,7 +26,7 @@ class DiscussionServiceTest {
     private DecisionBoardService boardService;
     private NotificationService notificationService;
     private DiscussionService service;
-
+    private CommunityMembershipRepository membershipRepository;
     private User owner;
     private User author;
     private User parentAuthor;
@@ -38,13 +38,14 @@ class DiscussionServiceTest {
         userRepository = mock(UserRepository.class);
         boardService = mock(DecisionBoardService.class);
         notificationService = mock(NotificationService.class);
-
+        membershipRepository = mock(CommunityMembershipRepository.class);
         service = new DiscussionService(
-                commentRepository,
-                userRepository,
-                boardService,
-                notificationService
-        );
+        commentRepository,
+        userRepository,
+        boardService,
+        notificationService,
+        membershipRepository
+);
 
         owner = user(1L, "Owner", "owner@example.com");
         author = user(2L, "Author", "author@example.com");
@@ -211,7 +212,62 @@ class DiscussionServiceTest {
 
         verify(commentRepository, never()).delete(any());
     }
+    @Test
+void adminCanMarkCommentAsExpertAdvice() {
+    User admin = user(4L, "Admin", "admin@example.com");
+    admin.setRole(Role.ADMIN);
 
+    DiscussionComment comment =
+            comment(100L, board, author, null, "Helpful advice");
+
+    when(userRepository.findByEmail("admin@example.com"))
+            .thenReturn(Optional.of(admin));
+    when(commentRepository.findByIdAndDecisionId(100L, 10L))
+            .thenReturn(Optional.of(comment));
+    when(commentRepository.save(any(DiscussionComment.class)))
+            .thenAnswer(invocation -> invocation.getArgument(0));
+
+    CommentResponse result = service.updateExpertAdvice(
+            "admin@example.com", 10L, 100L, true);
+
+    assertTrue(result.expertAdvice());
+}
+
+@Test
+void boardOwnerCanMarkCommentAsExpertAdvice() {
+    owner.setRole(Role.USER);
+
+    DiscussionComment comment =
+            comment(100L, board, author, null, "Helpful advice");
+
+    when(boardService.accessibleBoard("owner@example.com", 10L))
+            .thenReturn(board);
+    when(userRepository.findByEmail("owner@example.com"))
+            .thenReturn(Optional.of(owner));
+    when(commentRepository.findByIdAndDecisionId(100L, 10L))
+            .thenReturn(Optional.of(comment));
+    when(commentRepository.save(any(DiscussionComment.class)))
+            .thenAnswer(invocation -> invocation.getArgument(0));
+
+    CommentResponse result = service.updateExpertAdvice(
+            "owner@example.com", 10L, 100L, true);
+
+    assertTrue(result.expertAdvice());
+}
+
+@Test
+void normalUserCannotMarkCommentAsExpertAdvice() {
+    author.setRole(Role.USER);
+
+    when(userRepository.findByEmail("author@example.com"))
+            .thenReturn(Optional.of(author));
+
+    assertThrows(ForbiddenException.class, () ->
+            service.updateExpertAdvice(
+                    "author@example.com", 10L, 100L, true));
+
+    verify(commentRepository, never()).save(any());
+}
     private static User user(Long id, String name, String email) {
         User user = new User();
         user.setId(id);

@@ -1,5 +1,8 @@
 package com.decisionhub.service;
-
+import com.decisionhub.entity.CommunityMembership;
+import com.decisionhub.entity.CommunityRole;
+import com.decisionhub.entity.Role;
+import com.decisionhub.repository.CommunityMembershipRepository;
 import com.decisionhub.dto.DiscussionDtos.CommentResponse;
 import com.decisionhub.dto.DiscussionDtos.CreateCommentRequest;
 import com.decisionhub.entity.DecisionBoard;
@@ -22,7 +25,7 @@ public class DiscussionService {
     private final UserRepository userRepository;
     private final DecisionBoardService boardService;
     private final NotificationService notificationService;
-
+    private final CommunityMembershipRepository membershipRepository;
     @Transactional(readOnly = true)
     public List<CommentResponse> list(String email, Long decisionId) {
         boardService.accessibleBoard(email, decisionId);
@@ -90,6 +93,55 @@ public CommentResponse update(
     comment.setText(request.text().trim());
 
     return CommentResponse.from(commentRepository.save(comment));
+}
+@Transactional
+public CommentResponse updateExpertAdvice(
+        String email,
+        Long decisionId,
+        Long commentId,
+        boolean expertAdvice) {
+
+    DecisionBoard board = boardService.accessibleBoard(email, decisionId);
+
+    User user = userRepository.findByEmail(email)
+            .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+
+    requireExpertAdvicePermission(user, board);
+
+    DiscussionComment comment = commentRepository
+            .findByIdAndDecisionId(commentId, decisionId)
+            .orElseThrow(() -> new ResourceNotFoundException("Comment not found"));
+
+    comment.setExpertAdvice(expertAdvice);
+
+    return CommentResponse.from(commentRepository.save(comment));
+}
+
+private void requireExpertAdvicePermission(User user, DecisionBoard board) {
+
+    if (user.getRole() == Role.ADMIN) {
+        return;
+    }
+
+    if (board.getCreatedBy().getId().equals(user.getId())) {
+        return;
+    }
+
+    if (board.getCommunity() != null) {
+        CommunityMembership membership = membershipRepository
+                .findByCommunityIdAndUserId(
+                        board.getCommunity().getId(), user.getId())
+                .orElse(null);
+
+        if (membership != null &&
+                (membership.getRole() == CommunityRole.MODERATOR ||
+                 membership.getRole() == CommunityRole.OWNER)) {
+            return;
+        }
+    }
+
+    throw new ForbiddenException(
+            "Only the decision owner, community moderator or admin can update expert advice");
 }
     @Transactional
     public void delete(String email, Long decisionId, Long commentId) {

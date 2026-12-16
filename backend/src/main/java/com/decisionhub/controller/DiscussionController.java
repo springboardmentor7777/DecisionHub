@@ -1,5 +1,5 @@
 package com.decisionhub.controller;
-
+import com.decisionhub.dto.DiscussionDtos.ExpertAdviceRequest;
 import com.decisionhub.dto.DiscussionDtos.CommentResponse;
 import com.decisionhub.dto.DiscussionDtos.CreateCommentRequest;
 import com.decisionhub.service.DiscussionService;
@@ -44,5 +44,19 @@ public CommentResponse update(
 
     return discussionService.update(
             auth.getName(), decisionId, commentId, request);
+}
+@PatchMapping("/{commentId}/expert-advice")
+public CommentResponse updateExpertAdvice(
+        Authentication auth,
+        @PathVariable Long decisionId,
+        @PathVariable Long commentId,
+        @RequestBody ExpertAdviceRequest request) {
+
+    return discussionService.updateExpertAdvice(
+            auth.getName(),
+            decisionId,
+            commentId,
+            request.expertAdvice()
+    );
 }
 }

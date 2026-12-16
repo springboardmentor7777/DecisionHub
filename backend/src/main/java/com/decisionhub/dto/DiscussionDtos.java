@@ -14,7 +14,8 @@ public final class DiscussionDtos {
     public record CreateCommentRequest(
             @NotBlank @Size(max = 5000) String text,
             Long parentCommentId) {}
-
+    public record ExpertAdviceRequest(
+        boolean expertAdvice) {}
     public record CommentResponse(
             Long id,
             Long decisionId,
