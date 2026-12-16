@@ -43,9 +43,7 @@ public class EmailService {
     JavaMailSender sender = mailSender.getIfAvailable();
 
     if (sender == null) {
-        log.warn("SMTP not configured. Email notification skipped for {}",
-                user.getEmail());
-        return;
+        throw new IllegalStateException("SMTP is not configured");
     }
 
     SimpleMailMessage mail = new SimpleMailMessage();
@@ -55,11 +53,7 @@ public class EmailService {
     mail.setText("Hi " + user.getName() + ",\n\n"
             + message + "\n\nRegards,\nDecisionHub Team");
 
-    try {
-        sender.send(mail);
-    } catch (org.springframework.mail.MailException ex) {
-        log.error("Failed to send notification email to {}",
-                user.getEmail(), ex);
-    }
-}
-}
+    sender.send(mail);
+
+    log.info("Notification email sent successfully to {}", user.getEmail());
+}}

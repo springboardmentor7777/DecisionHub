@@ -1,5 +1,6 @@
 package com.decisionhub.service;
-
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.mail.MailException;
 import com.decisionhub.dto.NotificationDtos.NotificationListResponse;
 import com.decisionhub.dto.NotificationDtos.NotificationResponse;
 import com.decisionhub.entity.User;
@@ -9,7 +10,7 @@ import com.decisionhub.repository.UserNotificationRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class NotificationService {
@@ -24,6 +25,29 @@ public void create(User recipient, String title, String message, String type) {
     notification.setType(type);
 
     notificationRepository.save(notification);
+
+    try {
+        emailService.sendNotification(recipient, title, message);
+    } catch (MailException | IllegalStateException ex) {
+        log.warn("Email notification failed for {}. In-app notification saved.",
+                recipient.getEmail(), ex);
+    }
+}
+@Transactional
+public void createInApp(
+        User recipient, String title, String message, String type) {
+
+    UserNotification notification = new UserNotification();
+    notification.setRecipient(recipient);
+    notification.setTitle(title);
+    notification.setMessage(message);
+    notification.setType(type);
+
+    notificationRepository.save(notification);
+}
+
+public void sendEmail(
+        User recipient, String title, String message) {
 
     emailService.sendNotification(recipient, title, message);
 }
