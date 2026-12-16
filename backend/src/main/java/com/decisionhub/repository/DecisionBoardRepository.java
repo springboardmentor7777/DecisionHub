@@ -6,7 +6,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import java.util.List;
 import java.util.Optional;
-
+import java.time.LocalDateTime;
 public interface DecisionBoardRepository extends JpaRepository<DecisionBoard, Long> {
     List<DecisionBoard> findAllByOrderByCreatedAtDesc();
     long countByCreatedBy_Email(String email);
@@ -22,4 +22,12 @@ public interface DecisionBoardRepository extends JpaRepository<DecisionBoard, Lo
         ORDER BY TO_CHAR(d.created_at, 'YYYY-MM')
         """, nativeQuery = true)
 List<Object[]> findMonthlyDecisionTrends(@Param("email") String email);
+List<DecisionBoard> findAllByDeadlineIsNotNullAndReminderSentFalseAndDeadlineBetween(
+        LocalDateTime start,
+        LocalDateTime end
+);
+List<DecisionBoard> findAllByDeadlineIsNotNullAndEmailReminderSentFalseAndDeadlineBetween(
+        LocalDateTime start,
+        LocalDateTime end
+);
 }
