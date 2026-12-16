@@ -37,7 +37,7 @@ public class DecisionBoardService {
         board.setCategory(CategoryCatalog.normalize(request.category()));
         board.setVisibility(request.visibility());
         board.setCreatedBy(owner);
-
+        board.setDeadline(request.deadline());
         if (request.options() != null) {
             request.options().forEach(input ->
                     board.getOptions().add(toOption(input, board)));
