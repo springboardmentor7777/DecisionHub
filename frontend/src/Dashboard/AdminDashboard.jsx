@@ -8,11 +8,13 @@ import {
 } from "../services/authApi.js";
 import RoleDashboardShell from "./RoleDashboardShell.jsx";
 import ModerationReports from "./pages/ModerationReports.jsx";
+import SystemLogs from "./pages/SystemLogs.jsx";
 
 const navigation = [
   { name: "Overview", icon: "⌂" },
   { name: "User Management", icon: "♙" },
   { name: "Content Moderation", icon: "⚑" },
+  { name: "System Logs", icon: "⌁" },
 ];
 
 const roles = ["USER", "COMMUNITY_MODERATOR", "ADMIN"];
@@ -299,8 +301,10 @@ function AdminDashboard() {
             </div>
           )}
         </div>
-      ) : (
+      ) : activePage === "Content Moderation" ? (
         <ModerationReports />
+      ) : (
+        <SystemLogs />
       )}
     </RoleDashboardShell>
   );

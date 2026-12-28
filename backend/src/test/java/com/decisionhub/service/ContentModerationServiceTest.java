@@ -47,6 +47,9 @@ class ContentModerationServiceTest {
     @Mock
     private DecisionBoardService boardService;
 
+    @Mock
+    private AuditLogService auditLogService;
+
     @InjectMocks
     private ContentModerationService moderationService;
 

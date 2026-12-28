@@ -34,7 +34,8 @@ class DecisionBoardAccessTest {
                 mock(DecisionOptionRepository.class),
                 mock(ComparisonFactorRepository.class),
                 mock(UserRepository.class),
-                mock(CommunityMembershipRepository.class)
+                mock(CommunityMembershipRepository.class),
+                mock(AuditLogService.class)
         );
     }
 

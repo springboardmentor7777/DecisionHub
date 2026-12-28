@@ -17,6 +17,7 @@ import java.util.List;
 @RequiredArgsConstructor
 public class UserService {
     private final UserRepository userRepository;
+    private final AuditLogService auditLogService;
 
     @Transactional(readOnly = true)
     public UserResponse getProfile(String email) {
@@ -44,8 +45,18 @@ public class UserService {
         if (target.getEmail().equals(actingAdminEmail)) {
             throw new BadRequestException("You cannot change your own role");
         }
+        Role previousRole = target.getRole();
         target.setRole(newRole);
-        return UserResponse.from(userRepository.save(target));
+        User updated = userRepository.save(target);
+        auditLogService.record(
+                actingAdminEmail,
+                "USER_ROLE_CHANGED",
+                "USER_MANAGEMENT",
+                userId,
+                "Changed account role from " + previousRole + " to " + newRole + ".",
+                "WARN"
+        );
+        return UserResponse.from(updated);
     }
     @Transactional
 public UserResponse changeAccountStatus(
@@ -60,9 +71,21 @@ public UserResponse changeAccountStatus(
         throw new BadRequestException("You cannot disable your own account");
     }
 
+    boolean previousStatus = target.isEnabled();
     target.setEnabled(enabled);
 
-    return UserResponse.from(userRepository.save(target));
+    User updated = userRepository.save(target);
+    auditLogService.record(
+            actingAdminEmail,
+            enabled ? "USER_ACCOUNT_ENABLED" : "USER_ACCOUNT_DISABLED",
+            "USER_MANAGEMENT",
+            userId,
+            "Changed account status from "
+                    + (previousStatus ? "enabled" : "disabled")
+                    + " to " + (enabled ? "enabled" : "disabled") + ".",
+            "WARN"
+    );
+    return UserResponse.from(updated);
 }
     private User findByEmail(String email) {
         return userRepository.findByEmail(email)

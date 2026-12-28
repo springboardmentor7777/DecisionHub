@@ -29,6 +29,7 @@ public class ContentModerationService {
     private final DiscussionCommentRepository commentRepository;
     private final UserRepository userRepository;
     private final DecisionBoardService boardService;
+    private final AuditLogService auditLogService;
 
     @Transactional
     public ContentReportResponse reportComment(
@@ -56,7 +57,16 @@ public class ContentModerationService {
         report.setDetails(request.details() == null || request.details().isBlank()
                 ? null
                 : request.details().trim());
-        return ContentReportResponse.from(reportRepository.save(report));
+        ContentReport savedReport = reportRepository.save(report);
+        auditLogService.record(
+                email,
+                "COMMENT_REPORTED",
+                "MODERATION",
+                savedReport.getId(),
+                "A discussion comment was reported for " + request.reason() + ".",
+                "WARN"
+        );
+        return ContentReportResponse.from(savedReport);
     }
 
     @Transactional(readOnly = true)
@@ -90,6 +100,18 @@ public class ContentModerationService {
         }
         report.setReviewedBy(moderator);
         report.setReviewedAt(LocalDateTime.now());
-        return ContentReportResponse.from(reportRepository.save(report));
+        ContentReport reviewedReport = reportRepository.save(report);
+        boolean removed = request.action() == ModerationAction.REMOVE_CONTENT;
+        auditLogService.record(
+                email,
+                removed ? "REPORTED_COMMENT_REMOVED" : "REPORT_DISMISSED",
+                "MODERATION",
+                reportId,
+                removed
+                        ? "Removed reported comment and its replies."
+                        : "Dismissed a content report.",
+                removed ? "WARN" : "INFO"
+        );
+        return ContentReportResponse.from(reviewedReport);
     }
 }

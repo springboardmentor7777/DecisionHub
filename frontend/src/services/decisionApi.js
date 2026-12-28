@@ -183,3 +183,7 @@ export function markAllNotificationsRead(token) {
 export function getDecisionReport(token, decisionId) {
   return request(`/api/decisions/${decisionId}/report`, token);
 }
+
+export function listAdminAuditLogs(token) {
+  return request("/api/admin/audit-logs", token);
+}

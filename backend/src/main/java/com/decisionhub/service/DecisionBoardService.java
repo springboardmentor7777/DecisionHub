@@ -25,6 +25,7 @@ public class DecisionBoardService {
     private final ComparisonFactorRepository factorRepository;
     private final UserRepository userRepository;
     private final CommunityMembershipRepository membershipRepository;
+    private final AuditLogService auditLogService;
 
     @Transactional
     public BoardResponse create(String email, CreateBoardRequest request) {
@@ -43,7 +44,16 @@ public class DecisionBoardService {
                     board.getOptions().add(toOption(input, board)));
         }
 
-        return BoardResponse.from(boardRepository.save(board));
+        DecisionBoard savedBoard = boardRepository.save(board);
+        auditLogService.record(
+                email,
+                "DECISION_BOARD_CREATED",
+                "DECISIONS",
+                savedBoard.getId(),
+                "Created a decision board.",
+                "INFO"
+        );
+        return BoardResponse.from(savedBoard);
     }
 
     @Transactional(readOnly = true)
@@ -115,12 +125,30 @@ public BoardResponse get(String email, Long id) {
         board.setVisibility(request.visibility());
         board.setStatus(request.status().trim().toUpperCase());
 
-        return BoardResponse.from(boardRepository.save(board));
+        DecisionBoard savedBoard = boardRepository.save(board);
+        auditLogService.record(
+                email,
+                "DECISION_BOARD_UPDATED",
+                "DECISIONS",
+                savedBoard.getId(),
+                "Updated a decision board.",
+                "INFO"
+        );
+        return BoardResponse.from(savedBoard);
     }
 
     @Transactional
     public void delete(String email, Long id) {
-        boardRepository.delete(ownedBoard(email, id));
+        DecisionBoard board = ownedBoard(email, id);
+        boardRepository.delete(board);
+        auditLogService.record(
+                email,
+                "DECISION_BOARD_DELETED",
+                "DECISIONS",
+                id,
+                "Deleted a decision board.",
+                "WARN"
+        );
     }
 
     @Transactional

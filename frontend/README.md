@@ -50,3 +50,15 @@ The backend exposes `POST /api/reports/comments/{commentId}` for reporting,
 `PATCH /api/moderator/reports/{reportId}/review` for moderator actions. Apply
 `database/migrations/V5__create_content_reports.sql` to the database before
 using this workflow when Flyway is disabled.
+
+## Admin audit logs
+
+Administrators can open **System Logs** from the administrator dashboard to
+review the latest audit events, filter by severity/module/time window, search
+the stream, and view activity charts. The API returns at most 250 recent
+records from `GET /api/admin/audit-logs`. Successful admin role/account-status
+changes, decision-board create/update/delete actions, and comment report/review
+actions are recorded. IP addresses are not currently captured.
+
+Flyway creates or updates the audit-log table and severity column with
+`database/migrations/V12__add_audit_log_severity.sql`.
