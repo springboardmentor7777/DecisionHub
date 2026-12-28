@@ -16,7 +16,6 @@ const COMMUNITY_MOD_ITEMS = [
 ];
 
 const NAV_BY_ROLE = {
-
     user: [
         { icon: LayoutDashboard, label: "Dashboard", to: "/dashboard" },
         { icon: ClipboardList, label: "All Boards", to: "/dashboard/boards" },
@@ -25,7 +24,6 @@ const NAV_BY_ROLE = {
         { icon: MessageSquare, label: "Discuss", to: "/dashboard/discuss" },
         { icon: Users, label: "Communities", to: "/dashboard/communities" },
     ],
-
     admin: [
         { icon: LayoutDashboard, label: "Overview", to: "/dashboard/admin" },
         { icon: Users, label: "Users", to: "/dashboard/admin/users" },
@@ -34,6 +32,7 @@ const NAV_BY_ROLE = {
         { icon: MessageSquare, label: "Discuss", to: "/dashboard/discuss" },
         { icon: Users, label: "Communities", to: "/dashboard/communities" },
         { icon: FileWarning, label: "Moderated Disc.", to: "/dashboard/moderator/discussions" },
+        { icon: ShieldCheck, label: "Audit Log", to: "/dashboard/admin/logs" },
     ],
     moderator: [
         { icon: LayoutDashboard, label: "Overview", to: "/dashboard/moderator" },
@@ -46,12 +45,22 @@ const NAV_BY_ROLE = {
     ],
 };
 
+const ROLE_BADGE_STYLES = {
+    admin: "bg-coral/25 text-white border-coral/50",
+    moderator: "bg-sunset/25 text-white border-sunset/50",
+    user: "bg-white/15 text-white border-white/25",
+};
+
 export default function Sidebar({ open, onClose }) {
     const { user, logout } = useAuth();
     const navigate = useNavigate();
     const [hasCommunityModScope, setHasCommunityModScope] = useState(false);
 
-    const role = user?.role ?? "user";
+    const rawRole = String(
+        user?.role ??
+        (user?.role_id === 3 ? "admin" : user?.role_id === 2 ? "moderator" : "user")
+    ).toLowerCase();
+    const role = ["admin", "moderator", "user"].includes(rawRole) ? rawRole : "user";
 
     useEffect(() => {
         if (!user || role !== "user") {
@@ -103,7 +112,19 @@ export default function Sidebar({ open, onClose }) {
                         <X className="h-5 w-5" />
                     </button>
                 </div>
-                <nav className="mt-5 flex-1 space-y-0.5 px-3 overflow-y-auto">
+
+                {/* Role Badge */}
+                <div className="px-5 pt-3 pb-1">
+                    <span
+                        className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider ${
+                            ROLE_BADGE_STYLES[role] ?? ROLE_BADGE_STYLES.user
+                        }`}
+                    >
+                        {role}
+                    </span>
+                </div>
+
+                <nav className="mt-4 flex-1 space-y-0.5 px-3 overflow-y-auto">
                     <p className="mb-2 px-3 text-[10px] font-bold uppercase tracking-widest text-ivory/30">Menu</p>
                     {navItems.map(({ icon: Icon, label, to }) => (
                         <NavLink

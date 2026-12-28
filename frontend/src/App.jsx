@@ -10,6 +10,7 @@ const AdminDashboard = lazy(() => import("./pages/dashboard/AdminDashboard.jsx")
 const AdminUsers = lazy(() => import("./pages/dashboard/AdminDashboard.jsx").then((module) => ({ default: module.AdminUsers })));
 const AdminAnalytics = lazy(() => import("./pages/dashboard/AdminDashboard.jsx").then((module) => ({ default: module.AdminAnalytics })));
 const AdminReports = lazy(() => import("./pages/dashboard/AdminDashboard.jsx").then((module) => ({ default: module.AdminReports })));
+const AdminAuditLogs = lazy(() => import("./pages/dashboard/AdminAuditLogs.jsx"));
 const ModeratorDashboard = lazy(() => import("./pages/dashboard/ModeratorDashboard.jsx"));
 const ModeratorFlagged = lazy(() => import("./pages/dashboard/ModeratorDashboard.jsx").then((module) => ({ default: module.ModeratorFlagged })));
 const ModeratorDiscussions = lazy(() => import("./pages/dashboard/ModeratorDashboard.jsx").then((module) => ({ default: module.ModeratorDiscussions })));
@@ -108,6 +109,7 @@ export default function App() {
                         <Route path="admin/users" element={<RequireRole allowed={["admin"]}><AdminUsers /></RequireRole>} />
                         <Route path="admin/analytics" element={<RequireRole allowed={["admin"]}><AdminAnalytics /></RequireRole>} />
                         <Route path="admin/reports" element={<RequireRole allowed={["admin"]}><AdminReports /></RequireRole>} />
+                        <Route path="admin/logs" element={<RequireRole allowed={["admin"]}><AdminAuditLogs /></RequireRole>} />
 
                         {/* Moderator routes — accessible to global moderators, admins, and community creators/moderators */}
                         <Route path="moderator" element={<RequireRole allowed={["moderator", "admin"]}><ModeratorDashboard /></RequireRole>} />
