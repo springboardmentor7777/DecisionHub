@@ -37,6 +37,12 @@ public class BoardAccess {
         }
     }
 
+    public void requireModerator(User actor, UUID community) {
+        if (!mayModerate(actor, community)) {
+            throw new ResponseStatusException(FORBIDDEN, "You do not moderate this community");
+        }
+    }
+
     public boolean mayModerate(User actor, UUID community) {
         if (actor.getRole() == Role.ADMINISTRATOR) return true;
         return actor.getRole() == Role.COMMUNITY_MODERATOR && community != null

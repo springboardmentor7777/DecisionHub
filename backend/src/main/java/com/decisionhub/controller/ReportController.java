@@ -15,7 +15,7 @@ import java.util.*;
 import static org.springframework.http.HttpStatus.*;
 
 @RestController
-@RequestMapping("/api/moderation/reports")
+@RequestMapping({"/api/moderation/reports", "/api/reports"})
 @RequiredArgsConstructor
 @Transactional
 public class ReportController {

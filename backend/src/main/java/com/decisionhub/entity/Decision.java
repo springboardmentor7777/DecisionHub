@@ -45,4 +45,7 @@ public class Decision {
 
     @Column(name = "closes_at")
     private LocalDateTime closesAt;
+    
+    @Column(nullable = false)
+    private boolean locked = false;
 }

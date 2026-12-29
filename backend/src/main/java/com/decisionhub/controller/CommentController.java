@@ -66,6 +66,7 @@ public class CommentController {
     }
 
     private Entry add(Decision board, Comment parent, Feedback body, User actor) {
+        if (board.isLocked()) throw new ResponseStatusException(FORBIDDEN, "This discussion is locked");
         var now = LocalDateTime.now();
         Comment c = comments.save(Comment.builder().decision(board).user(actor).parentComment(parent)
                 .content(body.content().trim()).commentType(body.type()).createdAt(now).updatedAt(now).build());

@@ -22,6 +22,7 @@ public class NotificationController {
     private final NotificationRepository notifications;
     private final UserRepository users;
     private final Inbox inbox;
+    private final com.decisionhub.service.EmailService email;
 
     @GetMapping
     public List<NotificationResponse> list(@AuthenticationPrincipal User actor) {
@@ -34,8 +35,9 @@ public class NotificationController {
     @PostMapping
     @Transactional
     public NotificationResponse create(@Valid @RequestBody Notice body) {
-        if (!users.existsById(body.userId())) throw new ResponseStatusException(NOT_FOUND);
+        var recipient = users.findById(body.userId()).orElseThrow(() -> new ResponseStatusException(NOT_FOUND));
         UUID id = inbox.send(body.userId(), "SYSTEM", body.message(), null);
+        email.sendEmail(recipient.getEmail(), "DecisionHub Notification", body.message());
         return NotificationResponse.from(notifications.findById(id).orElseThrow());
     }
 
