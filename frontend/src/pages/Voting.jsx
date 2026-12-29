@@ -24,7 +24,7 @@ function Voting() {
     const { setDecisions } = useDecisionContext()
 
     const [availableDecisions, setAvailableDecisions] = useState([])
-    const [decisionId, setDecisionId] = useState('')
+    const [decisionId, setDecisionId] = useState(() => new URLSearchParams(window.location.search).get('board') || '')
 
     const [selectedOptionId, setSelectedOptionId] = useState('')
     const [selectedOptionIds, setSelectedOptionIds] = useState([])
@@ -200,7 +200,16 @@ function Voting() {
             ? selectedOptionIds.length > 0
             : Boolean(selectedOptionId)
 
+    const [now, setNow] = useState(() => Date.now())
+    useEffect(() => {
+        if (!selectedDecision?.closesAt) return
+        const timer = setInterval(() => setNow(Date.now()), 1000)
+        return () => clearInterval(timer)
+    }, [selectedDecision?.closesAt])
+    const closed = selectedDecision?.status === "CLOSED" ||
+        (selectedDecision?.closesAt && new Date(selectedDecision.closesAt).getTime() <= now)
     const votingDisabled =
+        closed ||
         !results ||
         results.decisionId !== decisionId ||
         results.hasVoted ||
@@ -332,7 +341,7 @@ function Voting() {
                 } else {
                     setResults(data)
                 }
-            } catch (err) {
+            } catch {
                 console.warn(
                     'Automatic results refresh failed.'
                 )
@@ -577,7 +586,7 @@ function Voting() {
                         {selectedDecision.anonymous && (
                             <p className="mb-4 rounded-lg bg-purple-50 p-3 text-sm text-purple-700">
                                 This decision uses anonymous voting.
-                                Results are displayed in aggregate.
+                                Results are displayed in aggregate. Your account is stored to prevent duplicate votes.
                             </p>
                         )}
 
@@ -709,7 +718,7 @@ function Voting() {
                                 }
                                 className="mt-5 rounded-lg bg-indigo-600 px-6 py-3 font-semibold text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50"
                             >
-                                {submitting
+                                {closed ? "Voting closed" : submitting
                                     ? 'Submitting...'
                                     : results?.hasVoted
                                         ? 'Vote Submitted'

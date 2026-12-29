@@ -5,6 +5,7 @@ import { useDecisionContext } from '../context/DecisionContext'
 
 import {
     getCommunities,
+    inviteMember,
     createCommunity as createCommunityApi,
     joinCommunity,
     leaveCommunity,
@@ -19,6 +20,30 @@ const categories = [
     'Finance',
     'Lifestyle',
 ]
+
+function Invitation({ id }) {
+    const [status, setStatus] = useState('')
+    async function invite(event) {
+        event.preventDefault()
+        const form = event.currentTarget
+        try {
+            await inviteMember(id, new FormData(form).get('email').trim())
+            setStatus('Eligible members will receive an in-app invitation.')
+            form.reset()
+        } catch {
+            setStatus('Could not send the invitation. Please try again.')
+        }
+    }
+    return <details className="mb-4">
+        <summary className="cursor-pointer text-sm font-semibold text-indigo-700">Invite someone</summary>
+        <form className="mt-3 flex flex-wrap gap-2" onSubmit={invite}>
+            <input name="email" type="email" required aria-label="Member email" placeholder="Account email"
+                className="min-w-0 rounded-lg border p-2"/>
+            <button className="font-semibold text-indigo-700">Send invitation</button>
+        </form>
+        {status && <p role="status" className="mt-2 text-sm">{status}</p>}
+    </details>
+}
 
 function Communities() {
     const { communities, setCommunities } = useDecisionContext()
@@ -539,6 +564,7 @@ function Communities() {
                                 <p className="mb-4 text-sm font-medium text-slate-600">
                                     Members: {community.members}
                                 </p>
+                                {community.canDelete && <Invitation id={community.id}/>}
 
                                 <div className="flex flex-wrap gap-3">
 
@@ -559,6 +585,8 @@ function Communities() {
                                             : 'Join Community'}
                                     </button>
 
+                                    <Link className="rounded-lg bg-indigo-50 px-4 py-2 font-semibold text-indigo-700"
+                                        to={'/decisions?community='+community.id}>View boards</Link>
                                     {community.canDelete && (
                                         <button
                                             type="button"

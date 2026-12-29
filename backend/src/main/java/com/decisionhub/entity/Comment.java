@@ -32,4 +32,14 @@ public class Comment {
 
     @Column(name = "created_at")
     private LocalDateTime createdAt;
+
+    @Column(name = "updated_at")
+    private LocalDateTime updatedAt;
+
+    // Preserve child replies despite the database cascade on hard delete.
+    public void redact() {
+        content = "[Comment removed]";
+        commentType = "REMOVED";
+        updatedAt = LocalDateTime.now();
+    }
 }

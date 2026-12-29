@@ -23,7 +23,9 @@ public record DecisionRequest(
         )
         String pollType,
 
-        Boolean anonymous
+        Boolean anonymous,
+        java.util.UUID communityId,
+        @Future java.time.OffsetDateTime closesAt
 
 ) {
 
@@ -32,6 +34,6 @@ public record DecisionRequest(
                 String visibility,
                 List<String> options
         ) {
-                this(title, visibility, options, null, null);
+                this(title, visibility, options, null, null, null, null);
         }
 }

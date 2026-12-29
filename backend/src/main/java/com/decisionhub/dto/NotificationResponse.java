@@ -9,7 +9,10 @@ public record NotificationResponse(
         UUID id,
         String message,
         boolean isRead,
-        LocalDateTime createdAt
+        LocalDateTime createdAt,
+        LocalDateTime readAt,
+        String type,
+        UUID relatedEntityId
 ) {
 
     public static NotificationResponse from(Notification notification) {
@@ -17,7 +20,8 @@ public record NotificationResponse(
                 notification.getId(),
                 notification.getMessage(),
                 notification.isRead(),
-                notification.getCreatedAt()
+                notification.getCreatedAt(), notification.getReadAt(),
+                notification.getType(), notification.getRelatedEntityId()
         );
     }
 }

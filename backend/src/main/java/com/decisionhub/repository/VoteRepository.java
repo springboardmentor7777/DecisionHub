@@ -36,6 +36,10 @@ public interface VoteRepository
             UUID userId
     );
 
+    @org.springframework.data.jpa.repository.Query(
+            "select v from Vote v join fetch v.decision where v.userId = ?1")
+    List<Vote> findAllWithDecisionByUserId(UUID userId);
+
     List<Vote> findAllByBallotId(UUID ballotId);
 
     List<Vote> findAllByDecision_IdAndOption_Id(

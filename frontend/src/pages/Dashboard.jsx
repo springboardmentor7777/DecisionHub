@@ -62,6 +62,8 @@ const moduleRoutes = {
   votes: '/voting',
   communities: '/communities',
   notifications: '/notifications',
+  reports: '/moderation',
+  moderation: '/moderation',
 }
 
 const sectionContent = {
@@ -144,7 +146,7 @@ const adminQuickActions = [
     title: 'Reports',
     description: 'Review platform reports and activities.',
     icon: '▤',
-    path: '/dashboard/reports',
+    path: '/moderation',
     color: 'bg-purple-100 text-purple-700',
   },
   {
@@ -189,7 +191,7 @@ const moderatorQuickActions = [
     title: 'Moderation',
     description: 'Review community moderation activities.',
     icon: '✓',
-    path: '/dashboard/moderation',
+    path: '/moderation',
     color: 'bg-blue-100 text-blue-700',
   },
   {
@@ -232,6 +234,7 @@ function Dashboard() {
 
   const [dashboardLoading, setDashboardLoading] = useState(true)
   const [dashboardError, setDashboardError] = useState('')
+  const [notificationCount, setNotificationCount] = useState(0)
   const [totalUsers, setTotalUsers] = useState(null)
   const [usersLoading, setUsersLoading] = useState(true)
   const [profileOpen, setProfileOpen] = useState(false)
@@ -249,6 +252,7 @@ function Dashboard() {
 
         if (!active) return
 
+        setNotificationCount(data.unread || 0)
         setDecisions(data.decisions)
         setCommunities(data.communities)
         setPolls(data.polls)
@@ -505,7 +509,7 @@ function Dashboard() {
     })),
   ]
 
-  const notificationCount = activities.length
+
 
   // Handle role-based dashboard navigation
   const handleNavigation = (path) => {
@@ -627,6 +631,8 @@ function Dashboard() {
 
             <div className="flex flex-wrap items-center gap-3">
 
+              {['COMMUNITY_MODERATOR','ADMINISTRATOR'].includes(actualRole) &&
+                <Link to="/moderation" className="text-sm font-semibold text-indigo-700">Review reports</Link>}
               {/* Notifications */}
               <Link
                   to="/notifications"

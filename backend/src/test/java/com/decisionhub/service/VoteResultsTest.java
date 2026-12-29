@@ -100,9 +100,10 @@ class VoteResultsTest {
         when(voteRepository.findAllByDecision_Id(decisionId))
                 .thenReturn(allVotes);
 
-        when(voteRepository.findAllByDecision_IdAndUserId(
-                decisionId, userId))
-                .thenReturn(userVotes);
+        // The service picks the user's votes out of all votes.
+        assertThat(allVotes.stream()
+                .filter(vote -> userId.equals(vote.getUserId())))
+                .containsExactlyElementsOf(userVotes);
     }
 
     private VoteResponse.OptionResult findResult(

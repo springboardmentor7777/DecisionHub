@@ -1,42 +1,31 @@
 package com.decisionhub.controller;
 
-import com.decisionhub.entity.Comment;
-import com.decisionhub.entity.Decision;
 import com.decisionhub.entity.User;
 import com.decisionhub.repository.CommentRepository;
-import com.decisionhub.repository.UserRepository;
+import com.decisionhub.service.BoardAccess;
 import lombok.RequiredArgsConstructor;
-import org.springframework.http.ResponseEntity;
-import org.springframework.security.access.prepost.PreAuthorize;
-import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
-
+import org.springframework.web.server.ResponseStatusException;
 import java.util.UUID;
+import static org.springframework.http.HttpStatus.*;
 
 @RestController
 @RequestMapping("/api/moderation")
 @RequiredArgsConstructor
 public class ModerationController {
+    private final CommentRepository comments;
+    private final BoardAccess access;
 
-    private final CommentRepository commentRepository;
-    private final UserRepository userRepository;
-
-    @PreAuthorize("hasAnyRole('COMMUNITY_MODERATOR', 'ADMINISTRATOR')")
     @DeleteMapping("/comments/{id}")
-    public ResponseEntity<?> deleteComment(@PathVariable UUID id) {
-        String email = SecurityContextHolder.getContext().getAuthentication().getName();
-        User user = userRepository.findByEmail(email).orElseThrow();
-
-        Comment comment = commentRepository.findById(id).orElseThrow();
-        Decision decision = comment.getDecision();
-
-        // 👇 Ownership check: Moderators can only delete in their own communities
-        // Administrators can delete anywhere
-        if (user.getRole().name().equals("COMMUNITY_MODERATOR")) {
-            // Check if the moderator created the community this decision belongs to
+    @Transactional
+    @ResponseStatus(NO_CONTENT)
+    public void remove(@PathVariable UUID id, @AuthenticationPrincipal User actor) {
+        var comment = comments.findById(id).orElseThrow(() -> new ResponseStatusException(NOT_FOUND));
+        if (!access.mayModerate(actor, comment.getDecision().getCommunityId())) {
+            throw new ResponseStatusException(FORBIDDEN);
         }
-
-        commentRepository.delete(comment);
-        return ResponseEntity.ok("Comment deleted");
+        comment.redact();
     }
 }

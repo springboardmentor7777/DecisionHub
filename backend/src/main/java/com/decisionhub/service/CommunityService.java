@@ -22,11 +22,50 @@ public class CommunityService {
     private final CommunityRepository communityRepository;
     private final JdbcTemplate jdbcTemplate;
 
+    @Transactional
+    public void invite(UUID communityId, UUID actor, String email) {
+        Community group = findCommunity(communityId);
+        if (!actor.equals(group.getCreatedBy())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only the owner can invite members");
+        }
+        // Return the same response whether or not this address has an account.
+        jdbcTemplate.update("""
+            INSERT INTO notifications(user_id,type,message,related_entity_id,delivery_status,sent_at)
+            SELECT u.id, 'INVITATION', ?, ?, 'SENT', now() FROM users u
+            WHERE u.email=? AND u.id<>?
+            AND NOT EXISTS (SELECT FROM community_members m WHERE m.community_id=? AND m.user_id=u.id)
+            AND NOT EXISTS (SELECT FROM notifications n WHERE n.type='INVITATION' AND n.user_id=u.id
+                           AND n.related_entity_id=? AND n.created_at>now()-interval '24 hours')
+            """, "Invitation to join " + group.getName(), communityId, email, actor, communityId, communityId);
+    }
+
     @Transactional(readOnly = true)
     public List<CommunityResponse> getCommunities(UUID userId) {
+        // One query for all member counts instead of two per community
+        java.util.Map<UUID, Long> members = new java.util.HashMap<>();
+        java.util.Set<UUID> joined = new java.util.HashSet<>();
+
+        jdbcTemplate.query(
+                """
+                SELECT community_id, COUNT(*) AS members,
+                       BOOL_OR(user_id = ?) AS joined
+                FROM community_members
+                GROUP BY community_id
+                """,
+                (org.springframework.jdbc.core.RowCallbackHandler) row -> {
+                    UUID id = row.getObject("community_id", UUID.class);
+                    members.put(id, row.getLong("members"));
+                    if (row.getBoolean("joined")) {
+                        joined.add(id);
+                    }
+                },
+                userId);
+
         return communityRepository.findAll()
                 .stream()
-                .map(community -> toResponse(community, userId))
+                .map(community -> toResponse(community, userId,
+                        members.getOrDefault(community.getId(), 0L),
+                        joined.contains(community.getId())))
                 .toList();
     }
 
@@ -52,6 +91,8 @@ public class CommunityService {
                 .build();
 
         community = communityRepository.saveAndFlush(community);
+        jdbcTemplate.update("INSERT INTO community_members(community_id, user_id, role) VALUES (?, ?, 'ADMIN')",
+                community.getId(), userId);
 
         return toResponse(community, userId);
     }
@@ -142,13 +183,21 @@ public class CommunityService {
                 community.getId(), userId
         );
 
+        return toResponse(community, userId,
+                members == null ? 0 : members,
+                Boolean.TRUE.equals(joined));
+    }
+
+    private CommunityResponse toResponse(
+            Community community, UUID userId, long members, boolean joined) {
+
         return new CommunityResponse(
                 community.getId(),
                 community.getName(),
                 community.getDescription(),
                 community.getCategory(),
-                Boolean.TRUE.equals(joined),
-                members == null ? 0 : members,
+                joined,
+                members,
                 community.getCreatedBy(),
                 userId.equals(community.getCreatedBy())
         );

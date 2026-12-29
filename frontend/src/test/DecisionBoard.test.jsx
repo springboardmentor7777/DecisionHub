@@ -12,6 +12,7 @@ import {
     deleteDecision,
 } from '../services/decisionService'
 
+vi.mock("../services/communityService", () => ({ getCommunities: async () => [] }))
 vi.mock('../services/decisionService', () => ({
     getDecisions: vi.fn(),
     createDecision: vi.fn(),

@@ -158,8 +158,7 @@ public class OptionService {
     private void checkAccess(
             Decision decision, UUID userId) {
 
-        if (!"PUBLIC".equals(decision.getVisibility())
-                && !userId.equals(decision.getCreatedBy())) {
+        if (!BoardAccess.canRead(decisionRepository, decision, userId)) {
 
             throw new ResponseStatusException(
                     HttpStatus.FORBIDDEN,

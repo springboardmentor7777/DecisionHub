@@ -22,7 +22,7 @@ function OptionComparison() {
     const { setDecisions } = useDecisionContext()
 
     const [availableDecisions, setAvailableDecisions] = useState([])
-    const [decisionId, setDecisionId] = useState('')
+    const [decisionId, setDecisionId] = useState(() => new URLSearchParams(window.location.search).get('board') || '')
     const [comparison, setComparison] = useState(null)
     const [criteria, setCriteria] = useState([])
     const [weights, setWeights] = useState({})

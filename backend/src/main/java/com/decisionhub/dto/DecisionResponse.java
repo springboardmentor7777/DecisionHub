@@ -12,7 +12,10 @@ public record DecisionResponse(
         UUID createdBy,
         boolean canEdit,
         String pollType,
-        boolean anonymous
+        boolean anonymous,
+        UUID communityId,
+        java.time.OffsetDateTime closesAt,
+        String status
 
 ) {
 
@@ -32,7 +35,7 @@ public record DecisionResponse(
                 createdBy,
                 canEdit,
                 "SINGLE_CHOICE",
-                false
+                false, null, null, "OPEN"
         );
     }
 

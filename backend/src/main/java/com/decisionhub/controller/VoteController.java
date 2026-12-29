@@ -1,6 +1,7 @@
 package com.decisionhub.controller;
 
 import com.decisionhub.dto.VoteRequest;
+import com.decisionhub.dto.MyBallotResponse;
 import com.decisionhub.dto.VoteResponse;
 import com.decisionhub.entity.User;
 import com.decisionhub.service.VoteService;
@@ -12,6 +13,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.List;
 import java.util.UUID;
 
 @RestController
@@ -31,6 +33,15 @@ public class VoteController {
                 voteService.castVote(request, user.getId());
 
         return ResponseEntity.ok(response);
+    }
+
+    // The current user's own votes, used by the dashboard
+    @GetMapping("/mine")
+    public ResponseEntity<List<MyBallotResponse>> getMyBallots(
+            @AuthenticationPrincipal User user) {
+
+        return ResponseEntity.ok(
+                voteService.getMyBallots(user.getId()));
     }
 
     // Retrieve voting results

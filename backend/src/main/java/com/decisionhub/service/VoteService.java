@@ -1,5 +1,6 @@
 package com.decisionhub.service;
 
+import com.decisionhub.dto.MyBallotResponse;
 import com.decisionhub.dto.VoteRequest;
 import com.decisionhub.dto.VoteResponse;
 import com.decisionhub.entity.*;
@@ -305,8 +306,9 @@ public class VoteService {
 
         // Retrieve only the current user's selections
         List<Vote> userVotes =
-                voteRepository.findAllByDecision_IdAndUserId(
-                        decisionId, userId);
+                allVotes.stream()
+                        .filter(vote -> userId.equals(vote.getUserId()))
+                        .toList();
 
         List<UUID> selectedOptionIds =
                 userVotes.stream()
@@ -333,9 +335,9 @@ public class VoteService {
                         : null;
 
         boolean hasVoted =
-                ballotRepository.existsByDecision_IdAndUserId(
-                        decisionId, userId)
-                        || !userVotes.isEmpty();
+                !userVotes.isEmpty()
+                        || ballotRepository.existsByDecision_IdAndUserId(
+                        decisionId, userId);
 
         return new VoteResponse(
                 decisionId,
@@ -349,6 +351,39 @@ public class VoteService {
                 selectedOptionIds,
                 selectedRatings
         );
+    }
+
+    // The current user's own selections across all decisions, in one query
+    @Transactional(readOnly = true)
+    public List<MyBallotResponse> getMyBallots(UUID userId) {
+
+        Map<Decision, List<Vote>> byDecision = new IdentityHashMap<>();
+
+        for (Vote vote : voteRepository.findAllWithDecisionByUserId(userId)) {
+            byDecision.computeIfAbsent(vote.getDecision(), d -> new ArrayList<>()).add(vote);
+        }
+
+        return byDecision.entrySet().stream().map(entry -> {
+
+            List<UUID> optionIds = entry.getValue().stream()
+                    .map(vote -> vote.getOption().getId())
+                    .toList();
+
+            Map<UUID, Integer> ratings = new HashMap<>();
+
+            for (Vote vote : entry.getValue()) {
+                if (vote.getRating() != null) {
+                    ratings.put(vote.getOption().getId(), vote.getRating());
+                }
+            }
+
+            return new MyBallotResponse(
+                    entry.getKey().getId(),
+                    "SINGLE_CHOICE".equals(getPollType(entry.getKey()))
+                            ? optionIds.get(0) : null,
+                    optionIds,
+                    ratings);
+        }).toList();
     }
 
     // Find decision
@@ -366,8 +401,7 @@ public class VoteService {
             Decision decision,
             UUID userId) {
 
-        if (!"PUBLIC".equals(decision.getVisibility())
-                && !userId.equals(decision.getCreatedBy())) {
+        if (!BoardAccess.canRead(decisionRepository, decision, userId)) {
 
             throw new ResponseStatusException(
                     HttpStatus.FORBIDDEN,

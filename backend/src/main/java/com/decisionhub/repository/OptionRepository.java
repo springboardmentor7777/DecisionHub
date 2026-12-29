@@ -12,5 +12,7 @@ public interface OptionRepository extends JpaRepository<Option, UUID> {
 
     List<Option> findByDecision_Id(UUID decisionId);
 
+    List<Option> findByDecision_IdIn(java.util.Collection<UUID> decisionIds);
+
     long countByDecision_Id(UUID decisionId);
 }

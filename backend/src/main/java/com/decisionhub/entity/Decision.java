@@ -30,7 +30,7 @@ public class Decision {
     private String status;
 
     @Builder.Default
-    @Column(nullable = false, length = 10)
+    @Column(nullable = false, length = 20)
     private String visibility = "PRIVATE";
 
     @Builder.Default
@@ -39,6 +39,9 @@ public class Decision {
 
     @Column(name = "created_by")
     private UUID createdBy;
+
+    @Column(name = "community_id")
+    private UUID communityId;
 
     @Column(name = "closes_at")
     private LocalDateTime closesAt;

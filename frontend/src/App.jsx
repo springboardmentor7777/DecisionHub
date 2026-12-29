@@ -9,6 +9,8 @@ import {
 import { DecisionProvider } from './context/DecisionContext'
 import { AuthProvider, useAuth } from './context/AuthContext'
 
+import Discussion from './pages/Discussion'
+import Moderation from './pages/Moderation'
 import Home from './pages/Home'
 import Login from './pages/Login'
 import Register from './pages/Register'
@@ -58,6 +60,9 @@ function App() {
                             path="/dashboard/:section"
                             element={<Dashboard />}
                         />
+
+                        <Route path="/discussion/:id" element={<Discussion />} />
+                        <Route path="/moderation" element={<Moderation />} />
 
                         {/* Milestone 2 Modules */}
                         <Route

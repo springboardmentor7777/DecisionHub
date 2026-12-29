@@ -23,3 +23,4 @@ export const leaveCommunity = async (id) => {
 export const deleteCommunity = async (id) => {
     await api.delete(`/communities/${id}`)
 }
+export const inviteMember = (id, email) => api.post(`/communities/${id}/invitations`, { email })

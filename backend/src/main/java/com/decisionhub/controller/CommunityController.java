@@ -20,6 +20,16 @@ public class CommunityController {
 
     private final CommunityService communityService;
 
+    public record Invite(@jakarta.validation.constraints.NotBlank
+                         @jakarta.validation.constraints.Email String email) {}
+
+    @PostMapping("/{id}/invitations")
+    @ResponseStatus(org.springframework.http.HttpStatus.ACCEPTED)
+    public void invite(@PathVariable UUID id, @Valid @RequestBody Invite invite,
+                       @AuthenticationPrincipal User actor) {
+        communityService.invite(id, actor.getId(), invite.email().trim());
+    }
+
     @GetMapping
     public ResponseEntity<List<CommunityResponse>> getCommunities(
             @AuthenticationPrincipal User user) {

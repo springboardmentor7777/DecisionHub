@@ -25,8 +25,15 @@ public class Report {
     private String reason;
 
     @Column(nullable = false)
+    @Builder.Default
     private String status = "PENDING";
 
     @Column(name = "created_at")
     private LocalDateTime createdAt;
+    private UUID resolvedBy;
+    private LocalDateTime resolvedAt;
+    private String resolutionNotes;
+
+    @Transient
+    private String targetPreview;
 }

@@ -25,6 +25,7 @@ import java.util.List;
 
 @Configuration
 @EnableWebSecurity
+@org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity
 public class SecurityConfig {
 
     private final CustomUserDetailsService userDetailsService;
@@ -52,14 +53,16 @@ public class SecurityConfig {
                                 SessionCreationPolicy.STATELESS))
 
                                 .authorizeHttpRequests(auth -> auth
+                                        .dispatcherTypeMatchers(jakarta.servlet.DispatcherType.ERROR).permitAll()
                                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
-                                        .requestMatchers("/api/auth/**").permitAll()
+                                        .requestMatchers(HttpMethod.POST, "/api/auth/register", "/api/auth/login").permitAll()
+                                        .requestMatchers(HttpMethod.POST, "/api/moderation/reports").authenticated()
+                                        .requestMatchers(HttpMethod.POST, "/api/notifications").hasRole("ADMINISTRATOR")
                                         .requestMatchers("/api/moderation/**").hasAnyRole("COMMUNITY_MODERATOR", "ADMINISTRATOR")
                                         .requestMatchers("/api/analytics/**").authenticated()
                                         .requestMatchers("/api/notifications/**").authenticated()
                                         .requestMatchers(HttpMethod.GET, "/api/users/me").authenticated()
                                         .requestMatchers("/api/users", "/api/users/**").hasRole("ADMINISTRATOR")
-                                        .requestMatchers("/api/**").permitAll()
                                         .anyRequest().authenticated()
                                 )
 

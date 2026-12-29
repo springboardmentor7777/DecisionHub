@@ -1,7 +1,8 @@
+import { getNotifications } from './collaboration'
 import api from './api'
 import { getDecisions } from './decisionService'
 import { getCommunities } from './communityService'
-import { getVotingResults } from './votingService'
+import { getMyBallots } from './votingService'
 
 export const getTotalUsers = async () => {
     const response = await api.get('/users/count')
@@ -14,16 +15,12 @@ export const getCurrentUserProfile = async () => {
 }
 
 export const getDashboardData = async () => {
-    const [decisions, communities] = await Promise.all([
+    const [decisions, communities, notices, myBallots] = await Promise.all([
         getDecisions(),
         getCommunities(),
+        getNotifications(),
+        getMyBallots(),
     ])
-
-    const votingResults = await Promise.all(
-        decisions.map((decision) =>
-            getVotingResults(decision.id)
-        )
-    )
 
     const polls = decisions.map((decision) => ({
         id: decision.id,
@@ -34,9 +31,10 @@ export const getDashboardData = async () => {
     }))
 
     const ballots = {}
+    const visibleIds = new Set(decisions.map((decision) => decision.id))
 
-    votingResults.forEach((result) => {
-        if (result.hasVoted) {
+    myBallots.forEach((result) => {
+        if (visibleIds.has(result.decisionId)) {
             ballots[result.decisionId] = {
                 selectedOptionId: result.selectedOptionId,
                 selectedOptionIds: result.selectedOptionIds || [],
@@ -54,6 +52,7 @@ export const getDashboardData = async () => {
     }))
 
     return {
+        unread: notices.filter(n => !n.isRead).length,
         decisions: normalizedDecisions,
         communities,
         polls,

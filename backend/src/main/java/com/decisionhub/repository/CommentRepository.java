@@ -8,5 +8,6 @@ import java.util.UUID;
 
 @Repository
 public interface CommentRepository extends JpaRepository<Comment, UUID> {
+    List<Comment> findByDecisionIdOrderByCreatedAtAsc(UUID decisionId);
     List<Comment> findByDecisionIdAndParentCommentIsNull(UUID decisionId);
 }

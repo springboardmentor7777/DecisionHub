@@ -16,7 +16,9 @@ import org.springframework.http.HttpStatus;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 import java.util.UUID;
 
 @Service
@@ -25,6 +27,7 @@ public class DecisionService {
 
     private final DecisionRepository decisionRepository;
     private final OptionRepository optionRepository;
+    private final Inbox inbox;
 
     private static final Set<String> VALID_POLL_TYPES =
             Set.of(
@@ -63,7 +66,13 @@ public class DecisionService {
 
         validateOptions(request.options());
 
+        if (request.communityId() != null && !decisionRepository.isMember(request.communityId(), userId)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Join this community first");
+        }
         Decision decision = Decision.builder()
+                .communityId(request.communityId())
+                .closesAt(request.closesAt() == null ? null :
+                        request.closesAt().withOffsetSameInstant(java.time.ZoneOffset.UTC).toLocalDateTime())
                 .title(request.title().trim())
                 .visibility(request.visibility())
                 .pollType(resolvePollType(request.pollType()))
@@ -75,20 +84,28 @@ public class DecisionService {
         decision = decisionRepository.save(decision);
 
         saveOptions(decision, request.options());
+        inbox.announce(decision, "NEW_POLL", "New community poll");
 
         return toResponse(decision, userId);
     }
 
-    // View public and own private decisions
+    // Include community boards while the viewer is a member
     @Transactional(readOnly = true)
     public List<DecisionResponse> getDecisions(UUID userId) {
 
-        return decisionRepository.findAll()
-                .stream()
-                .filter(decision ->
-                        "PUBLIC".equals(decision.getVisibility())
-                                || userId.equals(decision.getCreatedBy()))
-                .map(decision -> toResponse(decision, userId))
+        List<Decision> decisions = decisionRepository.findReadable(userId);
+
+        // Load every option at once instead of one query per decision
+        Map<UUID, List<Option>> optionsByDecision =
+                optionRepository.findByDecision_IdIn(
+                                decisions.stream().map(Decision::getId).toList())
+                        .stream()
+                        .collect(Collectors.groupingBy(
+                                option -> option.getDecision().getId()));
+
+        return decisions.stream()
+                .map(decision -> toResponse(decision, userId,
+                        optionsByDecision.getOrDefault(decision.getId(), List.of())))
                 .toList();
     }
 
@@ -99,8 +116,7 @@ public class DecisionService {
 
         Decision decision = findDecision(decisionId);
 
-        if (!"PUBLIC".equals(decision.getVisibility())
-                && !userId.equals(decision.getCreatedBy())) {
+        if (!BoardAccess.canRead(decisionRepository, decision, userId)) {
 
             throw new ResponseStatusException(
                     HttpStatus.FORBIDDEN,
@@ -164,6 +180,7 @@ public class DecisionService {
 
         decision.setTitle(request.title().trim());
         decision.setVisibility(request.visibility());
+        inbox.announce(decision, "DECISION_UPDATED", "Decision updated");
 
         decisionRepository.save(decision);
 
@@ -274,9 +291,15 @@ public class DecisionService {
     private DecisionResponse toResponse(
             Decision decision, UUID userId) {
 
+        return toResponse(decision, userId,
+                optionRepository.findByDecision_Id(decision.getId()));
+    }
+
+    private DecisionResponse toResponse(
+            Decision decision, UUID userId, List<Option> decisionOptions) {
+
         List<DecisionResponse.OptionResponse> options =
-                optionRepository
-                        .findByDecision_Id(decision.getId())
+                decisionOptions
                         .stream()
                         .map(option ->
                                 new DecisionResponse.OptionResponse(
@@ -292,7 +315,10 @@ public class DecisionService {
                 decision.getCreatedBy(),
                 userId.equals(decision.getCreatedBy()),
                 resolvePollType(decision.getPollType()),
-                decision.isAnonymous()
+                decision.isAnonymous(),
+                decision.getCommunityId(),
+                decision.getClosesAt() == null ? null : decision.getClosesAt().atOffset(java.time.ZoneOffset.UTC),
+                decision.getStatus()
         );
     }
 }

@@ -17,7 +17,7 @@ public class ComparisonFactor {
     @JoinColumn(name = "decision_id", nullable = false)
     private Decision decision;
 
-    @Column(nullable = false)
+    @Column(nullable = false, length = 100)
     private String name;
 
     @Column(nullable = false, precision = 5, scale = 2)

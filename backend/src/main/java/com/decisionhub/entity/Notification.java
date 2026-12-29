@@ -20,7 +20,10 @@ public class Notification {
     private String message;
 
     @Column(name = "is_read", nullable = false)
-    private boolean isRead = false;
+    private boolean isRead;
+    private String type;
+    private UUID relatedEntityId;
+    private LocalDateTime readAt;
 
     @Column(name = "created_at")
     private LocalDateTime createdAt;

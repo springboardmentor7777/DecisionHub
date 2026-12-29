@@ -15,6 +15,9 @@ public interface ProsConsRepository
 
     List<ProsCons> findByOption_Decision_Id(UUID decisionId);
 
+    List<ProsCons> findByOption_Decision_IdAndCreatedBy(
+            UUID decisionId, UUID createdBy);
+
     List<ProsCons> findByOption_IdAndCreatedBy(
             UUID optionId, UUID createdBy);
 }

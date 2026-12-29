@@ -1,5 +1,6 @@
 
 import { useState, useEffect } from 'react'
+import { getCommunities } from '../services/communityService'
 import { Link } from 'react-router-dom'
 import { useDecisionContext } from '../context/DecisionContext'
 
@@ -37,6 +38,11 @@ const pollLabels = {
 function DecisionBoard() {
     const { decisions, setDecisions } = useDecisionContext()
 
+    const [groups, setGroups] = useState([])
+    const [group, setGroup] = useState('')
+    const [deadline, setDeadline] = useState('')
+    const [filter, setFilter] = useState(() => new URLSearchParams(window.location.search).get('community') || '')
+    const [groupError, setGroupError] = useState('')
     const [title, setTitle] = useState('')
     const [visibility, setVisibility] = useState('PUBLIC')
     const [pollType, setPollType] = useState('SINGLE_CHOICE')
@@ -76,6 +82,8 @@ function DecisionBoard() {
         }
 
         loadDecisions()
+        getCommunities().then(data => { if (active) setGroups(data) })
+            .catch(() => { if (active) setGroupError('Communities unavailable. Reload to try again.') })
 
         return () => {
             active = false
@@ -279,6 +287,8 @@ function DecisionBoard() {
     // Reset form
     const resetForm = () => {
         setTitle('')
+        setGroup('')
+        setDeadline('')
         setVisibility('PUBLIC')
         setPollType('SINGLE_CHOICE')
         setAnonymous(false)
@@ -307,6 +317,8 @@ function DecisionBoard() {
             title: title.trim(),
             visibility,
             options: [...options],
+            ...(editingId === null && group ? { communityId: group } : {}),
+            ...(editingId === null && deadline ? { closesAt: new Date(deadline).toISOString() } : {}),
             ...(editingId === null
                 ? { pollType, anonymous }
                 : {}),
@@ -528,6 +540,24 @@ function DecisionBoard() {
                             </option>
                         </select>
 
+                        {editingId === null && <>
+                            {groupError && <p className="mb-3 text-sm text-amber-800">{groupError}</p>}
+                            <label className="mb-4 block font-medium">Community
+                                <select value={group} onChange={e => setGroup(e.target.value)}
+                                    className="mt-2 block w-full rounded-lg border border-slate-300 p-3">
+                                    <option value="">No community</option>
+                                    {groups.filter(g => g.joined).map(g => <option key={g.id} value={g.id}>{g.name}</option>)}
+                                </select>
+                            </label>
+                            {visibility === 'PRIVATE' && <p className="mb-4 text-sm text-slate-600">
+                                {group ? 'Visible to you and all current members. Anyone can join this community.' : 'Only you can view and vote on this board.'}
+                            </p>}
+                            <label className="mb-4 block font-medium">Voting deadline (optional, local time)
+                                <input type="datetime-local" value={deadline} onChange={e => setDeadline(e.target.value)}
+                                    className="mt-2 block w-full min-w-0 rounded-lg border border-slate-300 p-3"/>
+                            </label>
+                        </>}
+
                         {/* Voting Type */}
                         <label
                             htmlFor="pollType"
@@ -698,6 +728,13 @@ function DecisionBoard() {
                 <h2 className="mb-4 mt-8 text-xl font-semibold">
                     My Decisions
                 </h2>
+                {(groups.length > 0 || filter) && <select aria-label="Filter by community" className="mb-5 max-w-full rounded-lg border p-2"
+                    value={filter} onChange={e => setFilter(e.target.value)}>
+                    <option value="">All communities and personal boards</option>
+                    {groups.map(g => <option key={g.id} value={g.id}>{g.name}</option>)}
+                </select>}
+                {!loading && filter && !decisions.some(d => d.communityId === filter) &&
+                    <p className="mb-5">No visible boards in this community.</p>}
 
                 {loading && (
                     <p className="text-slate-500">
@@ -707,7 +744,7 @@ function DecisionBoard() {
 
                 <div className="space-y-4">
 
-                    {decisions.map((decision) => (
+                    {decisions.filter(d => !filter || d.communityId === filter).map((decision) => (
                         <div
                             key={decision.id}
                             className="rounded-xl bg-white p-5 shadow-sm"
@@ -723,7 +760,10 @@ function DecisionBoard() {
 
                                     <p className="mt-1 text-sm text-slate-500">
 
+                                        {decision.communityId ? (groups.find(g => g.id === decision.communityId)?.name || 'Community') + ' · ' : ''}
                                         {decision.visibility}
+                                        {decision.closesAt && ' · ' + (decision.status === 'CLOSED' ? 'Closed' :
+                                            'Closes ' + new Date(decision.closesAt).toLocaleString())}
 
                                         {' · '}
 
@@ -795,16 +835,20 @@ function DecisionBoard() {
 
                             {/* Decision Actions */}
                             <div className="mt-5 flex flex-wrap gap-3">
+                                <Link to={'/discussion/'+decision.id}
+                                    className="rounded-lg bg-indigo-600 px-4 py-2 font-semibold text-white">
+                                    Discussion &amp; activity
+                                </Link>
 
                                 <Link
-                                    to="/voting"
+                                    to={'/voting?board='+decision.id}
                                     className="rounded-lg bg-green-600 px-4 py-2 font-semibold text-white"
                                 >
                                     Vote Now
                                 </Link>
 
                                 <Link
-                                    to="/compare"
+                                    to={'/compare?board='+decision.id}
                                     className="rounded-lg bg-purple-600 px-4 py-2 font-semibold text-white"
                                 >
                                     Compare Options

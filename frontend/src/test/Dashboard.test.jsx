@@ -49,6 +49,7 @@ const emptyData = {
 }
 
 const sampleData = {
+    unread: 8,
     decisions: [
         {
             id: 'decision-1',
