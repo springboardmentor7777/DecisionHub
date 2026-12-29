@@ -3,7 +3,8 @@ import {
     Routes,
     Route,
     Navigate,
-    Outlet
+    Outlet,
+    useLocation
 } from 'react-router-dom'
 
 import { DecisionProvider } from './context/DecisionContext'
@@ -21,10 +22,12 @@ import Voting from './pages/Voting'
 import OptionComparison from './pages/OptionComparison'
 import Communities from './pages/Communities'
 import Notifications from './pages/Notifications'
+import NotificationBell from './components/NotificationBell'
 
 // Protected Routes
 function ProtectedRoute() {
     const { isAuthenticated } = useAuth()
+    const { pathname } = useLocation()
 
     if (!isAuthenticated) {
         return <Navigate to="/login" replace />
@@ -33,6 +36,9 @@ function ProtectedRoute() {
     return (
         <DecisionProvider>
             <Outlet />
+            {/* The dashboard and System Logs have their own bell in the header. */}
+            {!/^\/(dashboard|admin\/logs|notifications)(\/|$)/.test(pathname) &&
+                <NotificationBell key={pathname} floating />}
         </DecisionProvider>
     )
 }

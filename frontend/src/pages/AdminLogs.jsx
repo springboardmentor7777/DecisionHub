@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useState } from 'react'
 import { Link, Navigate } from 'react-router-dom'
 import LogCharts from '../components/LogCharts'
+import NotificationBell from '../components/NotificationBell'
 import { useAuth } from '../context/AuthContext'
 import { getLogAnalytics, getLogs, purgeLogs } from '../services/adminLogService'
 import { messageFor } from '../services/collaboration'
@@ -55,11 +56,12 @@ function LogsPage() {
           <h1 className="text-3xl font-bold">System logs</h1>
           <p className="mt-1 text-sm text-slate-600">Changes, sign-ins, refused requests and errors across DecisionHub.</p>
         </div>
+        <div className="flex items-center gap-4"><NotificationBell />
         <div className="flex rounded-xl border border-slate-200 bg-white p-1" role="group" aria-label="View">
           {[['stream', 'Audit stream'], ['analytics', 'Analytics']].map(([key, label]) =>
             <button key={key} type="button" aria-pressed={view === key} onClick={() => setView(key)}
               className={button + (view === key ? ' bg-indigo-600 text-white' : ' text-slate-600 hover:bg-slate-100')}>{label}</button>)}
-        </div>
+        </div></div>
       </header>
 
       <div className="grid items-end gap-4 rounded-xl border border-slate-200 bg-white p-5 shadow-sm sm:grid-cols-2 lg:grid-cols-[1fr_1fr_auto_auto]">
@@ -136,7 +138,7 @@ function Stream({ data, filters, loading, change }) {
   const [open, setOpen] = useState(null)
   const pages = Math.max(1, Math.ceil(data.total / data.size))
   return <section className="rounded-xl border border-slate-200 bg-white shadow-sm">
-    <div className="overflow-x-auto">
+    <div className="relative overflow-x-auto">
       <table className="w-full min-w-[56rem] text-left text-sm">
         <thead className="border-b border-slate-200 text-xs text-slate-600">
           <tr>

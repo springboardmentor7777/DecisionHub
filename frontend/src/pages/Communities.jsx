@@ -553,11 +553,11 @@ function Communities() {
 
                                 </div>
 
-                                <h3 className="mb-2 break-words text-xl font-bold text-slate-900">
+                                <h3 className="mb-2 wrap-anywhere text-xl font-bold text-slate-900">
                                     {community.name}
                                 </h3>
 
-                                <p className="mb-4 break-words text-slate-500">
+                                <p className="mb-4 wrap-anywhere text-slate-500">
                                     {community.description}
                                 </p>
 

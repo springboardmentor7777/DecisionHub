@@ -52,6 +52,11 @@ vi.mock('../pages/Notifications', () => ({
     default: () => <h1>Notifications Page</h1>,
 }))
 
+vi.mock('../services/collaboration', async original => ({
+    ...await original(),
+    getNotifications: vi.fn().mockResolvedValue([]),
+}))
+
 const STORAGE_KEY = 'decisionhub_auth'
 
 const testUser = {

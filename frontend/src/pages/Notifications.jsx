@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
+import NotificationCard from '../components/NotificationCard'
 import { getNotifications, markRead, messageFor } from '../services/collaboration'
 
 export default function Notifications() {
@@ -37,17 +38,8 @@ export default function Notifications() {
       {error && <p role="alert" className="mb-4 text-red-700">{error}</p>}
       {!items && !error && <p>Loading notifications…</p>}
       {items && !visible.length && <p>{unreadOnly ? 'All caught up.' : 'No notifications yet.'}</p>}
-      {visible?.map(n => <article key={n.id} className="mb-3 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-        <p className="text-xs font-semibold uppercase tracking-wide text-indigo-700">
-          {!n.isRead && '● '}{n.type.replaceAll('_',' ')} · {new Date(n.createdAt+'Z').toLocaleString()}
-        </p>
-        <p className="my-3 wrap-anywhere">{n.message}</p>
-        <div className="flex flex-wrap gap-5 text-sm font-semibold text-indigo-700">
-          {n.relatedEntityId && n.type !== 'REPORT' && <Link to={n.type === 'INVITATION'
-            ? '/communities' : '/discussion/'+n.relatedEntityId}>View {n.type === 'INVITATION' ? 'communities' : 'discussion'}</Link>}
-          {!n.isRead && <button onClick={() => read(n.id)}>Mark as read</button>}
-        </div>
-      </article>)}
+      {visible?.map(n => <NotificationCard key={n.id} notification={n} onRead={read}
+        className="mb-3 rounded-xl border border-slate-200 bg-white p-5 shadow-sm" />)}
     </div>
   </main>
 }

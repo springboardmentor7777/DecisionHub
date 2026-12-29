@@ -1,6 +1,7 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import Brand from '../components/Brand'
+import NotificationDrawer from '../components/NotificationDrawer'
 import {
   getDashboardData,
   getTotalUsers,
@@ -244,6 +245,14 @@ function Dashboard() {
   const [dashboardLoading, setDashboardLoading] = useState(true)
   const [dashboardError, setDashboardError] = useState('')
   const [notificationCount, setNotificationCount] = useState(0)
+  const [notificationsOpen, setNotificationsOpen] = useState(false)
+  const closeNotifications = useCallback(() => setNotificationsOpen(false), [])
+  // Open the panel on this page; Ctrl/Cmd/Shift+click still opens the full page in a new tab.
+  const openNotifications = (event) => {
+    if (event.ctrlKey || event.metaKey || event.shiftKey) return
+    event.preventDefault()
+    setNotificationsOpen(true)
+  }
   const [totalUsers, setTotalUsers] = useState(null)
   const [usersLoading, setUsersLoading] = useState(true)
   const [profileOpen, setProfileOpen] = useState(false)
@@ -531,7 +540,9 @@ function Dashboard() {
       return
     }
 
-    if (path === 'overview') {
+    if (path === 'notifications') {
+      setNotificationsOpen(true)
+    } else if (path === 'overview') {
       navigate('/dashboard')
     } else if (moduleRoutes[path]) {
       navigate(moduleRoutes[path])
@@ -620,6 +631,9 @@ function Dashboard() {
 
           </aside>
 
+        {notificationsOpen && <NotificationDrawer
+            onClose={closeNotifications} onUnread={setNotificationCount} />}
+
         {/* Main Content */}
         <main className="min-w-0 flex-1">
 
@@ -645,6 +659,8 @@ function Dashboard() {
               {/* Notifications */}
               <Link
                   to="/notifications"
+                  onClick={openNotifications}
+                  aria-haspopup="dialog"
                   className="relative rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
               >
                 🔔 Notifications
@@ -951,6 +967,7 @@ function Dashboard() {
                           <Link
                               key={action.path}
                               to={action.path}
+                              onClick={action.path === '/notifications' ? openNotifications : undefined}
                               className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm transition hover:border-indigo-300 hover:shadow-md"
                           >
 
@@ -997,6 +1014,7 @@ function Dashboard() {
 
                       <Link
                           to="/notifications"
+                          onClick={openNotifications}
                           className="text-sm font-semibold text-indigo-600 hover:text-indigo-700"
                       >
                         View All Updates →
