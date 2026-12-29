@@ -8,6 +8,7 @@ import Alert from "../components/common/Alert";
 import Spinner from "../components/common/Spinner";
 import Button from "../components/common/Button";
 import Input from "../components/common/Input";
+import { isPasswordAcceptable } from "../components/auth/PasswordStrengthMeter";
 import NotificationCenter from "../components/notifications/NotificationCenter";
 import DashboardAnalytics from "../components/analytics/DashboardAnalytics";
 import {
@@ -184,17 +185,17 @@ function Empty({ children }) {
   return <p className="py-10 text-center text-sm text-slate-500">{children}</p>;
 }
 
-function ProfileView() {
-  const [profile, setProfile] = useState({ email: "", displayName: "", bio: "", interests: "" });
-  const [password, setPassword] = useState({ currentPassword: "", newPassword: "" });
+function useProfileData() {
+  const [profile, setProfile] = useState({
+    email: "",
+    displayName: "",
+    role: "",
+    bio: "",
+    interests: "",
+    createdAt: null,
+  });
   const [loading, setLoading] = useState(true);
-  const [savingProfile, setSavingProfile] = useState(false);
-  const [changingPassword, setChangingPassword] = useState(false);
   const [loadError, setLoadError] = useState("");
-  const [profileError, setProfileError] = useState("");
-  const [profileSuccess, setProfileSuccess] = useState("");
-  const [passwordError, setPasswordError] = useState("");
-  const [passwordSuccess, setPasswordSuccess] = useState("");
 
   useEffect(() => {
     let active = true;
@@ -203,22 +204,90 @@ function ProfileView() {
         setProfile({
           email: data.email || "",
           displayName: data.displayName || "",
+          role: data.role || "",
           bio: data.bio || "",
           interests: data.interests || "",
+          createdAt: data.createdAt || null,
         });
       }
     }).catch((error) => {
-      if (active) setLoadError(error.message);
+      if (active) setLoadError(error.message || "Unable to load your profile.");
     }).finally(() => {
       if (active) setLoading(false);
     });
     return () => { active = false; };
   }, []);
 
+  return { profile, setProfile, loading, loadError };
+}
+
+function ProfileView() {
+  const { profile, loading, loadError } = useProfileData();
+
+  if (loading) {
+    return <section className={panel}><div className="flex justify-center py-10"><Spinner size="lg" className="text-indigo-600" /></div></section>;
+  }
+
+  if (loadError) {
+    return <section className={panel}><Heading title="My Profile" subtitle="Your account information." /><Alert type="error" className="mt-4">{loadError}</Alert></section>;
+  }
+
+  const roles = { USER: "User", MODERATOR: "Moderator", ADMIN: "Administrator" };
+  const role = roles[String(profile.role).toUpperCase()] || "User";
+  const memberSince = profile.createdAt && !Number.isNaN(new Date(profile.createdAt).getTime())
+    ? new Date(profile.createdAt).toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" })
+    : "-";
+
+  return (
+    <section className={panel}>
+      <Heading title="My Profile" subtitle="Your account information." />
+      <dl className="mt-6 grid gap-5 sm:grid-cols-2">
+        <div>
+          <dt className="text-sm font-semibold text-slate-500">Email</dt>
+          <dd className="mt-1 break-words text-sm text-slate-900">{profile.email || "-"}</dd>
+        </div>
+        <div>
+          <dt className="text-sm font-semibold text-slate-500">Display name</dt>
+          <dd className="mt-1 text-sm text-slate-900">{profile.displayName || "-"}</dd>
+        </div>
+        <div>
+          <dt className="text-sm font-semibold text-slate-500">Role</dt>
+          <dd className="mt-1 text-sm text-slate-900">{role}</dd>
+        </div>
+        <div>
+          <dt className="text-sm font-semibold text-slate-500">Member since</dt>
+          <dd className="mt-1 text-sm text-slate-900">{memberSince}</dd>
+        </div>
+        <div className="sm:col-span-2">
+          <dt className="text-sm font-semibold text-slate-500">Bio</dt>
+          <dd className="mt-1 whitespace-pre-wrap text-sm text-slate-900">{profile.bio || "-"}</dd>
+        </div>
+        <div className="sm:col-span-2">
+          <dt className="text-sm font-semibold text-slate-500">Interests</dt>
+          <dd className="mt-1 whitespace-pre-wrap text-sm text-slate-900">{profile.interests || "-"}</dd>
+        </div>
+      </dl>
+    </section>
+  );
+}
+
+function SettingsView() {
+  const { profile, setProfile, loading, loadError } = useProfileData();
+  const [password, setPassword] = useState({ currentPassword: "", newPassword: "", confirmNewPassword: "" });
+  const [savingProfile, setSavingProfile] = useState(false);
+  const [changingPassword, setChangingPassword] = useState(false);
+  const [profileError, setProfileError] = useState("");
+  const [profileSuccess, setProfileSuccess] = useState("");
+  const [passwordError, setPasswordError] = useState("");
+  const [passwordSuccess, setPasswordSuccess] = useState("");
+  const requestRunning = savingProfile || changingPassword;
+
   const saveProfile = async (event) => {
     event.preventDefault();
     setProfileError("");
     setProfileSuccess("");
+    setPasswordError("");
+    setPasswordSuccess("");
     setSavingProfile(true);
     try {
       const updated = await profileApi.update({
@@ -226,15 +295,10 @@ function ProfileView() {
         bio: profile.bio,
         interests: profile.interests,
       });
-      setProfile({
-        email: updated.email || profile.email,
-        displayName: updated.displayName || "",
-        bio: updated.bio || "",
-        interests: updated.interests || "",
-      });
+      setProfile((current) => ({ ...current, ...updated }));
       setProfileSuccess("Profile updated.");
     } catch (error) {
-      setProfileError(error.message);
+      setProfileError(error.message || "Unable to save your profile.");
     } finally {
       setSavingProfile(false);
     }
@@ -244,13 +308,36 @@ function ProfileView() {
     event.preventDefault();
     setPasswordError("");
     setPasswordSuccess("");
+    setProfileError("");
+    setProfileSuccess("");
+    const newPassword = password.newPassword;
+    const meetsPasswordRules =
+      isPasswordAcceptable(newPassword) &&
+      newPassword.length <= 72 &&
+      /[A-Z]/.test(newPassword) &&
+      /[a-z]/.test(newPassword) &&
+      /[0-9]/.test(newPassword) &&
+      /[^A-Za-z0-9]/.test(newPassword);
+
+    if (!meetsPasswordRules) {
+      setPasswordError("Use 8-72 characters with an uppercase letter, a lowercase letter, a number, and a symbol.");
+      return;
+    }
+    if (newPassword !== password.confirmNewPassword) {
+      setPasswordError("The new passwords do not match.");
+      return;
+    }
+
     setChangingPassword(true);
     try {
-      await profileApi.changePassword(password);
-      setPassword({ currentPassword: "", newPassword: "" });
+      await profileApi.changePassword({
+        currentPassword: password.currentPassword,
+        newPassword,
+      });
+      setPassword({ currentPassword: "", newPassword: "", confirmNewPassword: "" });
       setPasswordSuccess("Password changed.");
     } catch (error) {
-      setPasswordError(error.message);
+      setPasswordError(error.message || "Unable to change your password.");
     } finally {
       setChangingPassword(false);
     }
@@ -261,35 +348,32 @@ function ProfileView() {
   }
 
   if (loadError) {
-    return <section className={panel}><Heading title="My Profile" subtitle="Manage your account profile." /><Alert type="error" className="mt-4">{loadError}</Alert></section>;
+    return <section className={panel}><Heading title="Settings" subtitle="Manage your account settings." /><Alert type="error" className="mt-4">{loadError}</Alert></section>;
   }
 
   return (
     <div className="space-y-6">
       <section className={panel}>
-        <Heading title="My Profile" subtitle="Manage your account profile." />
+        <Heading title="Settings" subtitle="Manage your account settings." />
         <form className="mt-6 space-y-4" onSubmit={saveProfile}>
           {profileError && <Alert type="error">{profileError}</Alert>}
           {profileSuccess && <Alert type="success">{profileSuccess}</Alert>}
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Input id="profile-email" label="Email" type="email" value={profile.email} disabled />
-            <Input id="profile-display-name" label="Display name" value={profile.displayName}
-              onChange={(event) => setProfile({ ...profile, displayName: event.target.value })}
-              maxLength={80} required />
-          </div>
+          <Input id="profile-display-name" label="Display name" value={profile.displayName}
+            onChange={(event) => setProfile({ ...profile, displayName: event.target.value })}
+            maxLength={80} disabled={requestRunning} required />
           <div>
             <label htmlFor="profile-bio" className="mb-1.5 block text-sm font-semibold text-slate-700">Bio</label>
             <textarea id="profile-bio" value={profile.bio} maxLength={1000}
               onChange={(event) => setProfile({ ...profile, bio: event.target.value })}
-              rows={4} className={`${field} resize-y`} />
+              rows={4} className={`${field} resize-y`} disabled={requestRunning} />
           </div>
           <div>
             <label htmlFor="profile-interests" className="mb-1.5 block text-sm font-semibold text-slate-700">Interests</label>
             <textarea id="profile-interests" value={profile.interests} maxLength={500}
               onChange={(event) => setProfile({ ...profile, interests: event.target.value })}
-              rows={3} className={`${field} resize-y`} />
+              rows={3} className={`${field} resize-y`} disabled={requestRunning} />
           </div>
-          <Button type="submit" loading={savingProfile}>Save profile</Button>
+          <Button type="submit" loading={savingProfile} disabled={requestRunning}>Save</Button>
         </form>
       </section>
 
@@ -300,12 +384,17 @@ function ProfileView() {
           {passwordSuccess && <Alert type="success">{passwordSuccess}</Alert>}
           <Input id="current-password" label="Current password" type="password"
             autoComplete="current-password" value={password.currentPassword}
-            onChange={(event) => setPassword({ ...password, currentPassword: event.target.value })} required />
+            onChange={(event) => setPassword({ ...password, currentPassword: event.target.value })}
+            disabled={requestRunning} required />
           <Input id="new-password" label="New password" type="password"
             autoComplete="new-password" value={password.newPassword}
             onChange={(event) => setPassword({ ...password, newPassword: event.target.value })}
-            minLength={8} maxLength={72} required />
-          <Button type="submit" loading={changingPassword}>Change password</Button>
+            minLength={8} maxLength={72} disabled={requestRunning} required />
+          <Input id="confirm-new-password" label="Confirm new password" type="password"
+            autoComplete="new-password" value={password.confirmNewPassword}
+            onChange={(event) => setPassword({ ...password, confirmNewPassword: event.target.value })}
+            minLength={8} maxLength={72} disabled={requestRunning} required />
+          <Button type="submit" loading={changingPassword} disabled={requestRunning}>Change password</Button>
         </form>
       </section>
     </div>
@@ -358,7 +447,7 @@ export function UserDashboard() {
       {activePage === "Profile" ? (
         <ProfileView />
       ) : activePage === "Settings" ? (
-        <section className={panel}><Heading title="Settings" subtitle="Account preferences." /><p className="mt-4 text-sm text-slate-500">Settings can be connected to your backend.</p></section>
+        <SettingsView />
       ) : (
         <>
           <Heading
