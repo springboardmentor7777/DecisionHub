@@ -25,7 +25,10 @@ public class AuthController {
     }
 
     @PostMapping("/login")
-    public ResponseEntity<AuthResponse> login(@Valid @RequestBody LoginRequest request) {
-        return ResponseEntity.ok(authService.login(request));
+    public ResponseEntity<AuthResponse> login(@Valid @RequestBody LoginRequest request,
+                                              jakarta.servlet.http.HttpServletRequest http) {
+        AuthResponse response = authService.login(request);
+        http.setAttribute(com.decisionhub.service.ActivityLog.ACTOR_EMAIL, request.getEmail());
+        return ResponseEntity.ok(response);
     }
 }

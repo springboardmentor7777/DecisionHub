@@ -30,13 +30,16 @@ public class SecurityConfig {
 
     private final CustomUserDetailsService userDetailsService;
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
+    private final com.decisionhub.service.ActivityLog activityLog;
 
     public SecurityConfig(
             CustomUserDetailsService userDetailsService,
-            JwtAuthenticationFilter jwtAuthenticationFilter) {
+            JwtAuthenticationFilter jwtAuthenticationFilter,
+            com.decisionhub.service.ActivityLog activityLog) {
 
         this.userDetailsService = userDetailsService;
         this.jwtAuthenticationFilter = jwtAuthenticationFilter;
+        this.activityLog = activityLog;
     }
 
     @Bean
@@ -90,6 +93,8 @@ public class SecurityConfig {
                         // Return 403 for insufficient permissions
                         .accessDeniedHandler(
                                 (request, response, accessDeniedException) -> {
+
+                                    activityLog.record(request, HttpServletResponse.SC_FORBIDDEN);
 
                                     response.setStatus(
                                             HttpServletResponse.SC_FORBIDDEN);

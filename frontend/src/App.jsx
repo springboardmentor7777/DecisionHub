@@ -11,6 +11,7 @@ import { AuthProvider, useAuth } from './context/AuthContext'
 
 import Discussion from './pages/Discussion'
 import Moderation from './pages/Moderation'
+import AdminLogs from './pages/AdminLogs'
 import Home from './pages/Home'
 import Login from './pages/Login'
 import Register from './pages/Register'
@@ -63,6 +64,7 @@ function App() {
 
                         <Route path="/discussion/:id" element={<Discussion />} />
                         <Route path="/moderation" element={<Moderation />} />
+                        <Route path="/admin/logs" element={<AdminLogs />} />
 
                         {/* Milestone 2 Modules */}
                         <Route

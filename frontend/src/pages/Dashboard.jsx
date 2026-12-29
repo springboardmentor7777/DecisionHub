@@ -31,6 +31,7 @@ const dashboardConfig = {
       { label: 'User Management', path: 'users' },
       { label: 'Communities', path: 'communities' },
       { label: 'Reports', path: 'reports' },
+      { label: 'System Logs', path: 'logs' },
       { label: 'Settings', path: 'settings' },
       { label: 'Notifications', path: 'notifications' },
     ],
@@ -63,6 +64,7 @@ const moduleRoutes = {
   communities: '/communities',
   notifications: '/notifications',
   reports: '/moderation',
+  logs: '/admin/logs',
   moderation: '/moderation',
 }
 
@@ -148,6 +150,13 @@ const adminQuickActions = [
     icon: '▤',
     path: '/moderation',
     color: 'bg-purple-100 text-purple-700',
+  },
+  {
+    title: 'System Logs',
+    description: 'See activity, refused requests and errors.',
+    icon: '≡',
+    path: '/admin/logs',
+    color: 'bg-slate-200 text-slate-700',
   },
   {
     title: 'Settings',

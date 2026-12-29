@@ -20,12 +20,19 @@ public class AuditService {
 
     public void logAction(UUID userId, String action, String details) {
         String ip = null;
+        String module = null;
         try {
             ServletRequestAttributes attrs = (ServletRequestAttributes)
                     RequestContextHolder.getRequestAttributes();
             if (attrs != null) {
                 HttpServletRequest request = attrs.getRequest();
                 ip = request.getRemoteAddr();
+                // This entry replaces the general activity entry for the same request.
+                request.setAttribute(ActivityLog.ALREADY_LOGGED, true);
+                if (request.getAttribute(org.springframework.web.servlet.HandlerMapping.BEST_MATCHING_HANDLER_ATTRIBUTE)
+                        instanceof org.springframework.web.method.HandlerMethod handler) {
+                    module = handler.getBeanType().getSimpleName();
+                }
             }
         } catch (Exception ignored) {}
 
@@ -34,6 +41,8 @@ public class AuditService {
                 .action(action)
                 .details(details)
                 .ipAddress(ip)
+                .module(module)
+                .severity(action.startsWith("BAN_") || action.startsWith("PURGE_") ? "WARN" : "INFO")
                 .createdAt(LocalDateTime.now())
                 .build();
         auditLogRepository.save(log);

@@ -12,7 +12,7 @@ public class AuditLog {
     @Id @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
 
-    @Column(name = "user_id", nullable = false)
+    @Column(name = "user_id")
     private UUID userId;
 
     @Column(nullable = false)
@@ -23,6 +23,13 @@ public class AuditLog {
 
     @Column(name = "ip_address")
     private String ipAddress;
+
+    @Builder.Default
+    @Column(nullable = false, length = 10)
+    private String severity = "INFO"; // INFO, WARN, ERROR
+
+    @Column(length = 100)
+    private String module;
 
     @Column(name = "created_at")
     private LocalDateTime createdAt;
