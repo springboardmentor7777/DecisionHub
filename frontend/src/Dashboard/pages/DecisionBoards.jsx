@@ -53,31 +53,11 @@ function DecisionBoards() {
       setLoading(false);
     }
   }, [token]);
-
   useEffect(() => {
-    let active = true;
-    Promise.all([getCurrentUser(token), listDecisionBoards(token)])
-      .then(([profile, items]) => {
-        if (active) {
-          setBoards(items.filter((board) => board.ownerId === profile.id));
-          setError("");
-        }
-      })
-      .catch((requestError) => {
-        if (active) {
-          setError(requestError.message);
-        }
-      })
-      .finally(() => {
-        if (active) {
-          setLoading(false);
-        }
-      });
-
-    return () => {
-      active = false;
-    };
-  }, [token]);
+    if(token){
+      loadBoards();
+    }
+  },[token, loadBoards]);
 
   const filteredBoards = useMemo(() => {
     const query = search.trim().toLowerCase();
