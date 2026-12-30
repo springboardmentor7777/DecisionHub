@@ -1,3 +1,4 @@
+
 import { useEffect, useMemo, useState } from "react";
 import {
   ArcElement,
@@ -138,8 +139,8 @@ function SystemLogs() {
         datasets: [{
           label: "Events",
           data: dailyCounts,
-          borderColor: "#a78bfa",
-          backgroundColor: "rgba(139, 92, 246, 0.18)",
+          borderColor: "#9575cd",
+          backgroundColor: "rgba(149, 117, 205, 0.15)",
           fill: true,
           tension: 0.35,
         }],
@@ -157,7 +158,7 @@ function SystemLogs() {
         datasets: [{
           label: "Events",
           data: moduleCounts,
-          backgroundColor: "#8b5cf6",
+          backgroundColor: "#9575cd",
           borderRadius: 5,
         }],
       },
@@ -165,19 +166,19 @@ function SystemLogs() {
   }, [filteredLogs, modules, now]);
 
   return (
-    <section className="min-h-full space-y-5 rounded-2xl bg-[#0b0714] p-4 text-slate-100 sm:p-6">
+    <section className="min-h-full space-y-5 rounded-2xl bg-[#faf8ff] p-4 text-slate-800 sm:p-6">
       <header className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-violet-300">
+          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-violet-600">
             Admin panel / Audit
           </p>
-          <h1 className="mt-2 text-2xl font-bold text-white sm:text-3xl">System Logs</h1>
-          <p className="mt-1 text-sm text-slate-400">
+          <h1 className="mt-2 text-2xl font-bold text-slate-900 sm:text-3xl">System Logs</h1>
+          <p className="mt-1 text-sm text-slate-500">
             Review recorded administrative, decision-board and moderation activity.
           </p>
         </div>
         <button
-          className="inline-flex items-center gap-2 rounded-lg border border-violet-500/40 bg-violet-500/10 px-4 py-2 text-sm font-semibold text-violet-100 hover:bg-violet-500/20 disabled:opacity-50"
+          className="inline-flex items-center gap-2 rounded-lg border border-violet-200 bg-white px-4 py-2 text-sm font-semibold text-violet-700 shadow-sm transition hover:bg-violet-50 disabled:opacity-50"
           disabled={loading}
           onClick={() => {
             setError("");
@@ -191,11 +192,11 @@ function SystemLogs() {
         </button>
       </header>
 
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-violet-900/70 bg-[#120c20] p-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-violet-100 bg-white p-3 shadow-sm">
         <div className="flex gap-2" role="tablist" aria-label="Log views">
           <button
             aria-selected={view === "stream"}
-            className={`rounded-lg px-3 py-2 text-sm font-semibold ${view === "stream" ? "bg-violet-600 text-white" : "text-slate-400 hover:bg-white/5"}`}
+            className={`rounded-lg px-3 py-2 text-sm font-semibold transition ${view === "stream" ? "bg-violet-600 text-white shadow-sm" : "text-slate-500 hover:bg-violet-50 hover:text-violet-700"}`}
             onClick={() => setView("stream")}
             role="tab"
             type="button"
@@ -204,7 +205,7 @@ function SystemLogs() {
           </button>
           <button
             aria-selected={view === "analytics"}
-            className={`rounded-lg px-3 py-2 text-sm font-semibold ${view === "analytics" ? "bg-violet-600 text-white" : "text-slate-400 hover:bg-white/5"}`}
+            className={`rounded-lg px-3 py-2 text-sm font-semibold transition ${view === "analytics" ? "bg-violet-600 text-white shadow-sm" : "text-slate-500 hover:bg-violet-50 hover:text-violet-700"}`}
             onClick={() => setView("analytics")}
             role="tab"
             type="button"
@@ -215,7 +216,7 @@ function SystemLogs() {
         <div className="flex flex-wrap gap-2">
           <select
             aria-label="Filter by severity"
-            className="rounded-lg border border-violet-900 bg-[#0b0714] px-3 py-2 text-sm text-slate-200"
+            className="rounded-lg border border-violet-200 bg-white px-3 py-2 text-sm text-slate-700 outline-none focus:border-violet-500 focus:ring-2 focus:ring-violet-100"
             onChange={(event) => setSeverity(event.target.value)}
             value={severity}
           >
@@ -226,7 +227,7 @@ function SystemLogs() {
           </select>
           <select
             aria-label="Filter by time"
-            className="rounded-lg border border-violet-900 bg-[#0b0714] px-3 py-2 text-sm text-slate-200"
+            className="rounded-lg border border-violet-200 bg-white px-3 py-2 text-sm text-slate-700 outline-none focus:border-violet-500 focus:ring-2 focus:ring-violet-100"
             onChange={(event) => setTimeRange(event.target.value)}
             value={timeRange}
           >
@@ -237,7 +238,7 @@ function SystemLogs() {
           </select>
           <select
             aria-label="Filter by module"
-            className="rounded-lg border border-violet-900 bg-[#0b0714] px-3 py-2 text-sm text-slate-200"
+            className="rounded-lg border border-violet-200 bg-white px-3 py-2 text-sm text-slate-700 outline-none focus:border-violet-500 focus:ring-2 focus:ring-violet-100"
             onChange={(event) => setModule(event.target.value)}
             value={module}
           >
@@ -250,7 +251,7 @@ function SystemLogs() {
       <label className="block">
         <span className="sr-only">Search audit events</span>
         <input
-          className="w-full rounded-lg border border-violet-900/70 bg-[#120c20] px-4 py-3 text-sm text-white placeholder:text-slate-500 focus:border-violet-500 focus:outline-none"
+          className="w-full rounded-lg border border-violet-200 bg-white px-4 py-3 text-sm text-slate-700 shadow-sm outline-none placeholder:text-slate-400 focus:border-violet-500 focus:ring-2 focus:ring-violet-100"
           onChange={(event) => setSearch(event.target.value)}
           placeholder="Search actor, event, module or details..."
           type="search"
@@ -266,7 +267,7 @@ function SystemLogs() {
       </div>
 
       {error && (
-        <p className="rounded-lg border border-rose-500/30 bg-rose-500/10 p-4 text-sm text-rose-200" role="alert">
+        <p className="rounded-lg border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700" role="alert">
           {error}
         </p>
       )}
@@ -277,7 +278,7 @@ function SystemLogs() {
             <Line
               aria-label="Audit events over the last seven days"
               data={chartData.daily}
-              options={darkChartOptions}
+              options={lightChartOptions}
             />
           </ChartCard>
           <ChartCard title="Severity index">
@@ -285,7 +286,7 @@ function SystemLogs() {
               <Doughnut
                 aria-label="Audit events grouped by severity"
                 data={chartData.severity}
-                options={{ ...darkChartOptions, cutout: "68%" }}
+                options={{ ...lightChartOptions, cutout: "68%" }}
               />
             ) : <EmptyState loading={loading} />}
           </ChartCard>
@@ -294,30 +295,30 @@ function SystemLogs() {
               <Bar
                 aria-label="Audit events grouped by module"
                 data={chartData.modules}
-                options={{ ...darkChartOptions, indexAxis: "y" }}
+                options={{ ...lightChartOptions, indexAxis: "y" }}
               />
             ) : <EmptyState loading={loading} />}
           </ChartCard>
           <ChartCard title="Data coverage">
-            <div className="flex h-full flex-col justify-center gap-4 text-sm text-slate-300">
-              <p><span className="font-semibold text-white">{filteredLogs.length}</span> events in the selected view.</p>
-              <p><span className="font-semibold text-white">{stats.actors}</span> unique actors recorded.</p>
-              <p className="text-slate-500">IP addresses are not currently captured by this audit stream.</p>
+            <div className="flex h-full flex-col justify-center gap-4 text-sm text-slate-600">
+              <p><span className="font-semibold text-violet-700">{filteredLogs.length}</span> events in the selected view.</p>
+              <p><span className="font-semibold text-violet-700">{stats.actors}</span> unique actors recorded.</p>
+              <p className="text-slate-400">IP addresses are not currently captured by this audit stream.</p>
             </div>
           </ChartCard>
         </div>
       ) : (
-        <div className="overflow-hidden rounded-xl border border-violet-900/70 bg-[#120c20]">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-violet-900/70 px-4 py-3">
-            <h2 className="font-semibold text-white">Audit event stream</h2>
-            <span className="text-xs text-slate-400">Showing up to 250 recent records</span>
+        <div className="overflow-hidden rounded-xl border border-violet-100 bg-white shadow-sm">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-violet-100 px-4 py-3">
+            <h2 className="font-semibold text-slate-800">Audit event stream</h2>
+            <span className="text-xs text-slate-500">Showing up to 250 recent records</span>
           </div>
           {loading ? (
-            <p className="p-8 text-center text-sm text-slate-400" role="status">Loading audit events...</p>
+            <p className="p-8 text-center text-sm text-slate-500" role="status">Loading audit events...</p>
           ) : filteredLogs.length ? (
             <div className="overflow-x-auto">
               <table className="w-full min-w-[850px] text-left text-sm">
-                <thead className="bg-white/[0.03] text-xs uppercase tracking-wide text-slate-400">
+                <thead className="bg-violet-50 text-xs uppercase tracking-wide text-violet-700">
                   <tr>
                     <th className="px-4 py-3">Timestamp</th>
                     <th className="px-4 py-3">Severity</th>
@@ -327,22 +328,22 @@ function SystemLogs() {
                     <th className="px-4 py-3">Details</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-violet-950">
+                <tbody className="divide-y divide-violet-100">
                   {filteredLogs.map((log) => (
-                    <tr className="hover:bg-violet-500/[0.04]" key={log.id}>
-                      <td className="whitespace-nowrap px-4 py-3 text-slate-400">
+                    <tr className="transition hover:bg-violet-50/70" key={log.id}>
+                      <td className="whitespace-nowrap px-4 py-3 text-slate-500">
                         {formatTimestamp(log.createdAt)}
                       </td>
                       <td className="px-4 py-3">
                         <SeverityBadge severity={log.severity} />
                       </td>
                       <td className="px-4 py-3">
-                        <span className="block font-medium text-slate-200">{log.actorName || "System"}</span>
+                        <span className="block font-medium text-slate-800">{log.actorName || "System"}</span>
                         {log.actorEmail && <span className="text-xs text-slate-500">{log.actorEmail}</span>}
                       </td>
-                      <td className="px-4 py-3 text-violet-200">{log.module}</td>
-                      <td className="px-4 py-3 font-medium text-slate-200">{formatAction(log.action)}</td>
-                      <td className="max-w-sm px-4 py-3 text-slate-400">{log.description || "—"}</td>
+                      <td className="px-4 py-3 text-violet-700">{log.module}</td>
+                      <td className="px-4 py-3 font-medium text-slate-700">{formatAction(log.action)}</td>
+                      <td className="max-w-sm px-4 py-3 text-slate-500">{log.description || "—"}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -359,20 +360,20 @@ function SystemLogs() {
 
 function StatCard({ icon: Icon, label, value }) {
   return (
-    <article className="rounded-xl border border-violet-900/70 bg-[#120c20] p-4">
+    <article className="rounded-xl border border-violet-100 bg-white p-4 shadow-sm">
       <div className="flex items-center justify-between">
-        <span className="text-sm text-slate-400">{label}</span>
-        <Icon aria-hidden="true" className="text-violet-300" size={18} />
+        <span className="text-sm text-slate-500">{label}</span>
+        <Icon aria-hidden="true" className="text-violet-500" size={18} />
       </div>
-      <p className="mt-3 text-2xl font-bold text-white">{value}</p>
+      <p className="mt-3 text-2xl font-bold text-slate-900">{value}</p>
     </article>
   );
 }
 
 function ChartCard({ children, title }) {
   return (
-    <section className="min-h-72 rounded-xl border border-violet-900/70 bg-[#120c20] p-4">
-      <h2 className="mb-4 text-sm font-bold uppercase tracking-wide text-slate-200">{title}</h2>
+    <section className="min-h-72 rounded-xl border border-violet-100 bg-white p-4 shadow-sm">
+      <h2 className="mb-4 text-sm font-bold uppercase tracking-wide text-violet-800">{title}</h2>
       <div className="h-56">{children}</div>
     </section>
   );
@@ -380,7 +381,7 @@ function ChartCard({ children, title }) {
 
 function EmptyState({ loading }) {
   return (
-    <p className="p-8 text-center text-sm text-slate-400" role={loading ? "status" : undefined}>
+    <p className="p-8 text-center text-sm text-slate-500" role={loading ? "status" : undefined}>
       {loading ? "Loading audit data..." : "No audit events match the selected filters."}
     </p>
   );
@@ -409,15 +410,15 @@ function formatTimestamp(value) {
   return Number.isNaN(date.getTime()) ? "Unknown time" : date.toLocaleString();
 }
 
-const darkChartOptions = {
+const lightChartOptions = {
   maintainAspectRatio: false,
   plugins: {
-    legend: { labels: { color: "#cbd5e1" } },
+    legend: { labels: { color: "#64748b" } },
     tooltip: { enabled: true },
   },
   scales: {
-    x: { ticks: { color: "#94a3b8" }, grid: { color: "rgba(148, 163, 184, 0.12)" } },
-    y: { beginAtZero: true, ticks: { color: "#94a3b8", precision: 0 }, grid: { color: "rgba(148, 163, 184, 0.12)" } },
+    x: { ticks: { color: "#64748b" }, grid: { color: "rgba(139, 92, 246, 0.10)" } },
+    y: { beginAtZero: true, ticks: { color: "#64748b", precision: 0 }, grid: { color: "rgba(139, 92, 246, 0.10)" } },
   },
 };
 
