@@ -7,6 +7,7 @@ import com.google.firebase.messaging.FirebaseMessaging;
 import com.google.firebase.messaging.Message;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
@@ -16,11 +17,17 @@ import java.util.List;
 @RequiredArgsConstructor
 public class FirebasePushService {
 
-    private final FirebaseMessaging firebaseMessaging;
+    private final ObjectProvider<FirebaseMessaging> firebaseMessagingProvider;
     private final DeviceTokenRepository deviceTokenRepository;
 
     public void sendPushNotification(
             String email, String title, String body) {
+
+        FirebaseMessaging firebaseMessaging = firebaseMessagingProvider.getIfAvailable();
+        if (firebaseMessaging == null) {
+            log.debug("Firebase is not configured; skipping push notification for {}", email);
+            return;
+        }
 
         List<DeviceToken> devices =
                 deviceTokenRepository.findAllByUser_Email(email);
