@@ -1,4 +1,3 @@
-
 import { getApp, getApps, initializeApp } from "firebase/app";
 import { getMessaging, isSupported } from "firebase/messaging";
 
@@ -11,10 +10,18 @@ const firebaseConfig = {
   appId: import.meta.env.VITE_FIREBASE_APP_ID,
 };
 
-export const firebaseApp = getApps().length
-  ? getApp()
-  : initializeApp(firebaseConfig);
+const firebaseConfigured = Object.values(firebaseConfig).every(
+  (value) => typeof value === "string" && value.trim().length > 0,
+);
 
-export const messagingPromise = isSupported().then((supported) => {
-  return supported ? getMessaging(firebaseApp) : null;
-});
+export const firebaseApp = firebaseConfigured
+  ? getApps().length
+    ? getApp()
+    : initializeApp(firebaseConfig)
+  : null;
+
+export const messagingPromise = firebaseConfigured
+  ? isSupported()
+      .then((supported) => (supported ? getMessaging(firebaseApp) : null))
+      .catch(() => null)
+  : Promise.resolve(null);
