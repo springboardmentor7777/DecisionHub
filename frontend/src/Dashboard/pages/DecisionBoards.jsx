@@ -25,13 +25,17 @@ const categories = [
   "Lifestyle",
 ];
 
-function DecisionBoards() {
+function DecisionBoards({ initialSearch = "" }) {
   const { token } = useAuth();
   const [boards, setBoards] = useState([]);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useState(initialSearch);
+
+useEffect(() => {
+  setSearch(initialSearch);
+}, [initialSearch]);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
