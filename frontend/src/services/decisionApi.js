@@ -180,6 +180,22 @@ export function markAllNotificationsRead(token) {
   return request("/api/notifications/read-all", token, { method: "PATCH" });
 }
 
+
+export function registerDeviceToken(authToken, fcmToken) {
+  return request("/api/device-tokens", authToken, {
+    method: "POST",
+    body: { token: fcmToken },
+  });
+}
+
+export function removeDeviceToken(authToken, fcmToken) {
+  return request("/api/device-tokens", authToken, {
+    method: "DELETE",
+    body: { token: fcmToken },
+  });
+}
+
+
 export function getDecisionReport(token, decisionId) {
   return request(`/api/decisions/${decisionId}/report`, token);
 }
