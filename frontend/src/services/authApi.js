@@ -1,5 +1,5 @@
 const API_BASE_URL = (
-  import.meta.env.VITE_API_BASE_URL || "http://localhost:8080"
+  import.meta.env.VITE_API_BASE_URL || ""
 ).replace(/\/+$/, "");
 
 export class ApiError extends Error {
@@ -31,7 +31,7 @@ async function request(path, { body, method, token } = {}) {
     });
   } catch (error) {
     throw new Error(
-      `Could not connect to the backend at ${API_BASE_URL}. Start the Spring Boot API and try again.`,
+      `Could not connect to the backend via ${API_BASE_URL || "the local Vite proxy (http://localhost:8080)"}. Start the Spring Boot API and try again.`,
       { cause: error },
     );
   }
