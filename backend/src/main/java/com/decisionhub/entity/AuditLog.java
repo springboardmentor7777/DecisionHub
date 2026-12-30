@@ -28,7 +28,24 @@ public class AuditLog {
     @Column(nullable = false, updatable = false)
     private Instant createdAt = Instant.now();
 
+    // Nullable so rows written before these columns existed stay valid.
+    @Column(length = 10)
+    private String severity;
+    @Column(length = 80)
+    private String module;
+    @Column(length = 64)
+    private String ipAddress;
+
     protected AuditLog() {}
+
+    public void describe(String severity, String module, String ipAddress) {
+        this.severity = severity;
+        this.module = module;
+        this.ipAddress = ipAddress;
+    }
+    public String getSeverity() { return severity == null ? "INFO" : severity; }
+    public String getModule() { return module == null ? targetType : module; }
+    public String getIpAddress() { return ipAddress; }
 
     public AuditLog(String actorEmail, String action, String targetType, Long targetId, String details) {
         this.actorEmail = actorEmail;

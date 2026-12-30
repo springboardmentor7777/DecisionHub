@@ -15,6 +15,8 @@ import java.util.Locale;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.userdetails.UserDetails;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -64,6 +66,13 @@ public class AdminUserController {
                                            @Valid @RequestBody UserStatusRequest request,
                                            @AuthenticationPrincipal UserDetails admin) {
         return userManagement.updateStatus(admin.getUsername(), id, request.enabled());
+    }
+
+    @DeleteMapping("/audit-logs")
+    @PreAuthorize("hasRole('ADMIN')")
+    @ResponseStatus(org.springframework.http.HttpStatus.NO_CONTENT)
+    public void purgeLogs(@AuthenticationPrincipal UserDetails admin) {
+        audit.purgeRequests(admin.getUsername());
     }
 
     @GetMapping("/audit-logs")

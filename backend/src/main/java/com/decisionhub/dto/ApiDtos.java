@@ -31,7 +31,8 @@ public final class ApiDtos {
     public record UserStatusRequest(@NotNull Boolean enabled) {}
     public record UserStatusResponse(Long id, String email, boolean enabled) {}
     public record AuditLogResponse(Long id, String actorEmail, String action, String targetType,
-                                   Long targetId, String details, Instant createdAt) {}
+                                   Long targetId, String details, Instant createdAt,
+                                   String severity, String module, String ipAddress) {}
     public record ModerationCommentResponse(Long id, Long boardId, String boardTitle, Long parentId,
                                             Long authorId, String authorName, String content, Instant createdAt) {}
 
