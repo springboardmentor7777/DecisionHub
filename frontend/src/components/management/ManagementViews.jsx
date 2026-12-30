@@ -19,9 +19,9 @@ import Spinner from "../common/Spinner";
 
 const panel = "rounded-2xl border border-slate-200 bg-white p-5 shadow-sm";
 const field =
-  "rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100";
+  "rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100";
 const primaryButton =
-  "rounded-lg bg-indigo-600 px-3 py-2 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-50";
+  "rounded-lg bg-brand-800 px-3 py-2 text-sm font-semibold text-white hover:bg-brand-900 disabled:opacity-50";
 const secondaryButton =
   "rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50";
 const dangerButton =
@@ -42,7 +42,7 @@ const BADGE_TONES = {
   green: "bg-emerald-50 text-emerald-700",
   red: "bg-red-50 text-red-700",
   amber: "bg-amber-50 text-amber-800",
-  indigo: "bg-indigo-50 text-indigo-700",
+  indigo: "bg-brand-50 text-brand-700",
 };
 const Badge = ({ tone = "slate", children }) => (
   <span
@@ -131,7 +131,7 @@ function Async({ state, children }) {
   if (state.data === null && state.loading) {
     return (
       <div className="flex justify-center py-10">
-        <Spinner size="lg" className="text-indigo-600" />
+        <Spinner size="lg" className="text-brand-600" />
       </div>
     );
   }
@@ -416,7 +416,7 @@ function LogExplorer({ entries, onScan, onPurge }) {
             key={id}
             type="button"
             onClick={() => setTab(id)}
-            className={`${control} ${tab === id ? "!bg-indigo-600 text-white" : ""}`}
+            className={`${control} ${tab === id ? "!bg-brand-800 text-white" : ""}`}
           >
             {name}
           </button>
@@ -474,7 +474,7 @@ function LogExplorer({ entries, onScan, onPurge }) {
             <LogChart
               title="Traffic pulse"
               type="line"
-              color="#4f46e5"
+              color="#1f726b"
               counts={tally([...found].reverse(), (e) =>
                 new Date(e.createdAt).toLocaleDateString(),
               )}
@@ -488,7 +488,7 @@ function LogExplorer({ entries, onScan, onPurge }) {
             <LogChart
               title="Most active modules"
               type="bar"
-              color="#4f46e5"
+              color="#1f726b"
               counts={top((e) => e.module)}
             />
             <LogChart
@@ -543,7 +543,7 @@ function LogExplorer({ entries, onScan, onPurge }) {
                         {e.ipAddress || "Not recorded"}
                       </span>
                     </td>
-                    <td className="p-2 font-semibold text-indigo-600">
+                    <td className="p-2 font-semibold text-brand-600">
                       {e.module}
                     </td>
                     <td className="max-w-md p-2">
@@ -836,7 +836,7 @@ export function CommentsView() {
                     <p className="text-xs text-slate-500">
                       {comment.authorName} on{" "}
                       <Link
-                        className="font-semibold text-indigo-700 hover:underline"
+                        className="font-semibold text-brand-700 hover:underline"
                         to={`/boards/${comment.boardId}#comment-${comment.id}`}
                       >
                         {comment.boardTitle}

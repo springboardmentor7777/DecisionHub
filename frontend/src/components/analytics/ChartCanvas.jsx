@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef } from "react";
 import {
   ArcElement,
   BarController,
@@ -13,26 +13,54 @@ import {
   LinearScale,
   PointElement,
   Tooltip,
-} from 'chart.js';
+} from "chart.js";
 
 // Register only what the preview charts use so the bundle stays small.
 Chart.register(
-  ArcElement, BarController, BarElement, CategoryScale, DoughnutController, Filler,
-  Legend, LineController, LineElement, LinearScale, PointElement, Tooltip,
+  ArcElement,
+  BarController,
+  BarElement,
+  CategoryScale,
+  DoughnutController,
+  Filler,
+  Legend,
+  LineController,
+  LineElement,
+  LinearScale,
+  PointElement,
+  Tooltip,
 );
 
-export const PALETTE = ['#1f726b', '#e9a014', '#4f46e5', '#c2410c', '#0e7490', '#7c3aed', '#be185d', '#65a30d'];
-export const paletteFor = (count) => Array.from({ length: count }, (_, index) => PALETTE[index % PALETTE.length]);
+export const PALETTE = [
+  "#1f726b",
+  "#e9a014",
+  "#49ada3",
+  "#c2410c",
+  "#0e7490",
+  "#7c3aed",
+  "#be185d",
+  "#65a30d",
+];
+export const paletteFor = (count) =>
+  Array.from({ length: count }, (_, index) => PALETTE[index % PALETTE.length]);
 
 const prefersReducedMotion = () =>
-  typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  typeof window !== "undefined" &&
+  window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 
 /**
  * Thin Chart.js wrapper. `type`, `data` and `options` are standard Chart.js config.
  * `label` describes the chart for screen readers, and `rows` ([name, value] pairs) is exposed
  * as a text table for them, because a canvas cannot be read.
  */
-export const ChartCanvas = ({ type, data, options, label, rows = [], height = 260 }) => {
+export const ChartCanvas = ({
+  type,
+  data,
+  options,
+  label,
+  rows = [],
+  height = 260,
+}) => {
   const canvasRef = useRef(null);
   const chartRef = useRef(null);
   const signature = JSON.stringify([type, data, options]);
@@ -61,13 +89,20 @@ export const ChartCanvas = ({ type, data, options, label, rows = [], height = 26
   return (
     <div>
       <div style={{ height }} className="relative">
-        <canvas ref={canvasRef} role="img" aria-label={label}>{label}</canvas>
+        <canvas ref={canvasRef} role="img" aria-label={label}>
+          {label}
+        </canvas>
       </div>
       {rows.length > 0 && (
         <table className="sr-only">
           <caption>{label}</caption>
           <tbody>
-            {rows.map(([name, value]) => <tr key={name}><th scope="row">{name}</th><td>{value}</td></tr>)}
+            {rows.map(([name, value]) => (
+              <tr key={name}>
+                <th scope="row">{name}</th>
+                <td>{value}</td>
+              </tr>
+            ))}
           </tbody>
         </table>
       )}
@@ -76,7 +111,9 @@ export const ChartCanvas = ({ type, data, options, label, rows = [], height = 26
 };
 
 export const ChartEmpty = ({ children }) => (
-  <p className="grid h-40 place-items-center rounded-xl border border-dashed border-slate-300 px-4 text-center text-sm text-slate-500">{children}</p>
+  <p className="grid h-40 place-items-center rounded-xl border border-dashed border-slate-300 px-4 text-center text-sm text-slate-500">
+    {children}
+  </p>
 );
 
 export default ChartCanvas;
