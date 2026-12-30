@@ -36,7 +36,18 @@ async function request(path, { body, method, token } = {}) {
     );
   }
 
-  const data = await response.json();
+  const responseText = await response.text();
+  let data = null;
+  if (responseText) {
+    try {
+      data = JSON.parse(responseText);
+    } catch {
+      const message = response.ok
+        ? "The backend returned an invalid response. Check the Spring Boot terminal."
+        : `The backend returned a non-JSON error (${response.status}). Check the Spring Boot terminal.`;
+      throw new ApiError(message, response.status);
+    }
+  }
 
   if (!response.ok) {
     const fieldErrors = data?.fieldErrors ?? {};
