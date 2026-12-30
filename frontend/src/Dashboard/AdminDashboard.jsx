@@ -9,7 +9,7 @@ import {
 import RoleDashboardShell from "./RoleDashboardShell.jsx";
 import ModerationReports from "./pages/ModerationReports.jsx";
 import SystemLogs from "./pages/SystemLogs.jsx";
-
+import MyProfile from "./pages/MyProfile.jsx";
 const navigation = [
   { name: "Overview", icon: "⌂" },
   { name: "User Management", icon: "♙" },
@@ -301,11 +301,13 @@ function AdminDashboard() {
             </div>
           )}
         </div>
-      ) : activePage === "Content Moderation" ? (
+            ) : activePage === "Content Moderation" ? (
         <ModerationReports />
-      ) : (
+      ) : activePage === "System Logs" ? (
         <SystemLogs />
-      )}
+      ) : activePage === "My Profile" ? (
+        <MyProfile />
+      ) : null}
     </RoleDashboardShell>
   );
 }
