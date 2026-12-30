@@ -5,7 +5,7 @@ import Communities from "./pages/Communities.jsx";
 import Discussions from "./pages/Discussions.jsx";
 import ModerationReports from "./pages/ModerationReports.jsx";
 import RoleDashboardShell from "./RoleDashboardShell.jsx";
-
+import MyProfile from "./pages/MyProfile.jsx";
 const navigation = [
   { name: "Overview", icon: "⌂" },
   { name: "Communities", icon: "♧" },
@@ -98,14 +98,16 @@ function ModeratorDashboard() {
           {accessStatus.error && (
             <p className="role-dashboard-error" role="alert">{accessStatus.error}</p>
           )}
-        </div>
+               </div>
       ) : activePage === "Communities" ? (
         <Communities />
       ) : activePage === "Discussions" ? (
         <Discussions />
-      ) : (
+      ) : activePage === "Content Moderation" ? (
         <ModerationReports />
-      )}
+      ) : activePage === "My Profile" ? (
+        <MyProfile />
+      ) : null}
     </RoleDashboardShell>
   );
 }
