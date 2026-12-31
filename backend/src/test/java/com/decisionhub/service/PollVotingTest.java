@@ -9,6 +9,7 @@ import com.decisionhub.exception.BadRequestException;
 import com.decisionhub.repository.PollOptionRepository;
 import com.decisionhub.repository.PollRepository;
 import com.decisionhub.repository.PollVoteRepository;
+import com.decisionhub.repository.CommunityMembershipRepository;
 import com.decisionhub.repository.UserRepository;
 import org.junit.jupiter.api.Test;
 
@@ -45,7 +46,7 @@ class PollVotingTest {
 
         PollService service = new PollService(
                 polls, mock(PollOptionRepository.class), votes, boards, users,
-                mock(NotificationService.class));
+                mock(NotificationService.class), mock(CommunityMembershipRepository.class));
 
         assertThrows(BadRequestException.class,
                 () -> service.castVote("voter@example.com", 2L,
