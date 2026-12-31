@@ -27,6 +27,7 @@ public class PollService {
     private final DecisionBoardService boardService;
     private final UserRepository userRepository;
     private final NotificationService notificationService;
+    private final CommunityMembershipRepository membershipRepository;
 
     @Transactional
     public PollResponse create(String email, Long boardId, CreatePollRequest request) {
@@ -86,6 +87,13 @@ public class PollService {
 
         User voter = userRepository.findByEmail(email)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+
+        Community community = poll.getBoard().getCommunity();
+        if (community != null
+                && !membershipRepository.existsByCommunityIdAndUserId(
+                        community.getId(), voter.getId())) {
+            throw new ForbiddenException("Join the community before voting in its poll");
+        }
 
         if (voteRepository.existsByPollIdAndVoterId(pollId, voter.getId())) {
             throw new BadRequestException("You have already voted in this poll");
@@ -151,6 +159,35 @@ public class PollService {
     public PollResults results(String email, Long pollId) {
         Poll poll = accessiblePoll(email, pollId);
 
+        return calculateResults(poll);
+    }
+
+    @Transactional(readOnly = true)
+    public List<ModeratorPollResponse> monitorCommunityPolls() {
+        return pollRepository.findAllByOrderByCreatedAtDesc().stream()
+                .filter(poll -> poll.getBoard().getCommunity() != null)
+                .map(poll -> {
+                    Community community = poll.getBoard().getCommunity();
+                    return new ModeratorPollResponse(
+                            poll.getId(),
+                            community.getId(),
+                            community.getName(),
+                            membershipRepository.countByCommunityId(community.getId()),
+                            poll.getBoard().getId(),
+                            poll.getBoard().getTitle(),
+                            poll.getQuestion(),
+                            poll.getType(),
+                            poll.isAnonymous(),
+                            poll.isActive(),
+                            poll.getCreatedAt(),
+                            calculateResults(poll)
+                    );
+                })
+                .toList();
+    }
+
+    private PollResults calculateResults(Poll poll) {
+        Long pollId = poll.getId();
         List<PollVote> votes = voteRepository.findAllByPollId(pollId);
         long totalVotes = votes.size();
 

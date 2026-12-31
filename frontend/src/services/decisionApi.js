@@ -155,6 +155,10 @@ export function listModerationReports(token, status) {
   return request(`/api/moderator/reports${query}`, token);
 }
 
+export function listModeratorPolls(token) {
+  return request("/api/moderator/polls", token);
+}
+
 export function reviewModerationReport(token, reportId, action) {
   return request(`/api/moderator/reports/${reportId}/review`, token, {
     method: "PATCH",

@@ -10,5 +10,6 @@ public interface CommunityMembershipRepository extends JpaRepository<CommunityMe
     Optional<CommunityMembership> findByCommunityIdAndUserId(Long communityId, Long userId);
     boolean existsByCommunityIdAndUserId(Long communityId, Long userId);
     List<CommunityMembership> findAllByCommunityIdOrderByJoinedAtAsc(Long communityId);
+    long countByCommunityId(Long communityId);
     long countByUser_Email(String email);
 }

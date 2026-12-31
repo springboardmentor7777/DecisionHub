@@ -4,6 +4,7 @@ import { getModeratorStatus } from "../services/authApi.js";
 import Communities from "./pages/Communities.jsx";
 import Discussions from "./pages/Discussions.jsx";
 import ModerationReports from "./pages/ModerationReports.jsx";
+import ModeratorPolls from "./pages/ModeratorPolls.jsx";
 import RoleDashboardShell from "./RoleDashboardShell.jsx";
 import MyProfile from "./pages/MyProfile.jsx";
 const navigation = [
@@ -11,6 +12,7 @@ const navigation = [
   { name: "Communities", icon: "♧" },
   { name: "Discussions", icon: "☷" },
   { name: "Content Moderation", icon: "⚑" },
+  { name: "Poll Monitoring", icon: "◉" },
 ];
 
 function ModeratorDashboard() {
@@ -103,6 +105,8 @@ function ModeratorDashboard() {
         <Communities />
       ) : activePage === "Discussions" ? (
         <Discussions />
+      ) : activePage === "Poll Monitoring" ? (
+        <ModeratorPolls />
       ) : activePage === "Content Moderation" ? (
         <ModerationReports />
       ) : activePage === "My Profile" ? (

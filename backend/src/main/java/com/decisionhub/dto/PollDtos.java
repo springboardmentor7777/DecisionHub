@@ -49,4 +49,18 @@ public final class PollDtos {
 
     public record PollResults(Long pollId, long totalVotes, BigDecimal averageRating,
                               List<PollOptionResult> options) {}
+
+    public record ModeratorPollResponse(
+            Long pollId,
+            Long communityId,
+            String communityName,
+            long eligibleMembers,
+            Long decisionId,
+            String decisionTitle,
+            String question,
+            PollType type,
+            boolean anonymous,
+            boolean active,
+            LocalDateTime createdAt,
+            PollResults results) {}
 }
