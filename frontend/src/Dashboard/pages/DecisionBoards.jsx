@@ -13,7 +13,9 @@ import { getCurrentUser } from "../../services/authApi.js";
 import {
   createDecisionBoard,
   deleteDecisionBoard,
+  getCommunity,
   listDecisionBoards,
+  listCommunities,
 } from "../../services/decisionApi.js";
 
 const categories = [
@@ -28,6 +30,7 @@ const categories = [
 function DecisionBoards({ initialSearch = "" }) {
   const { token } = useAuth();
   const [boards, setBoards] = useState([]);
+  const [memberCommunities, setMemberCommunities] = useState([]);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
@@ -41,16 +44,24 @@ useEffect(() => {
   const [description, setDescription] = useState("");
   const [category, setCategory] = useState("Career");
   const [visibility, setVisibility] = useState("PRIVATE");
+  const [communityId, setCommunityId] = useState("");
 
   const loadBoards = useCallback(async () => {
     setLoading(true);
     setError("");
     try {
-      const [profile, items] = await Promise.all([
+      const [profile, items, listedCommunities] = await Promise.all([
         getCurrentUser(token),
         listDecisionBoards(token),
+        listCommunities(token),
       ]);
+      const communityDetails = await Promise.all(
+        listedCommunities.map((community) => getCommunity(token, community.id)),
+      );
       setBoards(items.filter((board) => board.ownerId === profile.id));
+      setMemberCommunities(communityDetails.filter((community) =>
+        community.members?.some((member) => member.userId === profile.id),
+      ));
     } catch (requestError) {
       setError(requestError.message);
     } finally {
@@ -82,12 +93,14 @@ useEffect(() => {
         description: description.trim(),
         category,
         visibility,
+        communityId: communityId || null,
         options: [],
       });
       setTitle("");
       setDescription("");
       setCategory("Career");
       setVisibility("PRIVATE");
+      setCommunityId("");
       setIsModalOpen(false);
       await loadBoards();
     } catch (requestError) {
@@ -261,6 +274,24 @@ useEffect(() => {
                 <option value="PRIVATE">Private</option>
                 <option value="PUBLIC">Public</option>
               </select>
+            </label>
+            <label className="block text-sm font-medium text-slate-700">
+              Community (optional)
+              <select
+                value={communityId}
+                onChange={(event) => setCommunityId(event.target.value)}
+                className="mt-2 w-full rounded-xl border border-slate-200 bg-white px-4 py-3"
+              >
+                <option value="">Personal decision</option>
+                {memberCommunities.map((community) => (
+                  <option key={community.id} value={community.id}>
+                    {community.name}
+                  </option>
+                ))}
+              </select>
+              <span className="mt-1 block text-xs text-slate-500">
+                Community members can access this board and vote on its polls.
+              </span>
             </label>
             <div className="flex justify-end gap-3 border-t border-slate-100 pt-4">
               <button

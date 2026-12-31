@@ -25,6 +25,7 @@ public class DecisionBoardService {
     private final ComparisonFactorRepository factorRepository;
     private final UserRepository userRepository;
     private final CommunityMembershipRepository membershipRepository;
+    private final CommunityRepository communityRepository;
     private final AuditLogService auditLogService;
 
     @Transactional
@@ -39,6 +40,15 @@ public class DecisionBoardService {
         board.setVisibility(request.visibility());
         board.setCreatedBy(owner);
         board.setDeadline(request.deadline());
+        if (request.communityId() != null) {
+            Community community = communityRepository.findById(request.communityId())
+                    .orElseThrow(() -> new ResourceNotFoundException("Community not found"));
+            if (!membershipRepository.existsByCommunityIdAndUserId(
+                    community.getId(), owner.getId())) {
+                throw new ForbiddenException("Join the community before creating a community decision");
+            }
+            board.setCommunity(community);
+        }
         if (request.options() != null) {
             request.options().forEach(input ->
                     board.getOptions().add(toOption(input, board)));

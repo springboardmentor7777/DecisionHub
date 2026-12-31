@@ -48,7 +48,7 @@ function ModeratorPolls() {
       </div>
 
       {error && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">{error}</p>}
-      {loading ? (
+      {error ? null : loading ? (
         <p className="rounded-2xl bg-white p-8 text-slate-600">Loading community polls…</p>
       ) : polls.length === 0 ? (
         <div className="rounded-2xl border border-slate-200 bg-white p-10 text-center">

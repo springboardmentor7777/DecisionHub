@@ -8,6 +8,7 @@ import com.decisionhub.exception.ForbiddenException;
 import com.decisionhub.exception.ResourceNotFoundException;
 import com.decisionhub.repository.ComparisonFactorRepository;
 import com.decisionhub.repository.CommunityMembershipRepository;
+import com.decisionhub.repository.CommunityRepository;
 import com.decisionhub.repository.DecisionBoardRepository;
 import com.decisionhub.repository.DecisionOptionRepository;
 import com.decisionhub.repository.UserRepository;
@@ -35,6 +36,7 @@ class DecisionBoardAccessTest {
                 mock(ComparisonFactorRepository.class),
                 mock(UserRepository.class),
                 mock(CommunityMembershipRepository.class),
+                mock(CommunityRepository.class),
                 mock(AuditLogService.class)
         );
     }

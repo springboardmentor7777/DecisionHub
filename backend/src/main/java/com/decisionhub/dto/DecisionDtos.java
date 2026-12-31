@@ -32,7 +32,8 @@ public final class DecisionDtos {
         @Size(max = 100) String category,
         @NotNull BoardVisibility visibility,
         @Size(max = 30) List<@Valid OptionRequest> options,
-        LocalDateTime deadline) {}
+        LocalDateTime deadline,
+        Long communityId) {}
 
     public record UpdateBoardRequest(
             @NotBlank @Size(max = 200) String title,
